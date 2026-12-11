@@ -11,4 +11,15 @@ Write every commit subject as `action(scope) - Description`.
 - `scope` is the area of the code: `di`, `ci`, `domain`, `data`, `ui`, or a module name.
 - After ` - ` write a normal description. Start it with a capital letter and name the change, as in `fix(di) - Fix inject module_name`.
 
-Split a large diff into separate commits by what each part does. One commit covers one concern. Do not mix a fix, a new feature, and a cleanup in the same commit.
+Split a large diff into separate commits before committing. One commit covers one concern a reviewer can understand from the subject and the diff alone. Do not mix a fix, a new feature, and a cleanup in the same commit.
+
+A change that touches several layers, replaces a host, or is hard to read in one pass is too big. Stage and commit it as a sequence. Each step should leave the tree buildable.
+
+For a host replacement, commit in this order:
+
+1. `clean(domain) - Drop serialization from movie rules`
+2. `feature(server) - Host the movie use cases over HTTP`
+3. `feature(ui) - Open the folder picker in the page`
+4. `delete(tauri) - Remove the desktop shell`
+
+Do not land that whole sequence as one commit.
