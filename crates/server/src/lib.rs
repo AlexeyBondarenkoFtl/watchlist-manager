@@ -19,11 +19,16 @@ pub async fn run() -> Result<(), String> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", options.port))
         .await
         .map_err(|error| error.to_string())?;
-    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+    let port = listener
+        .local_addr()
+        .map_err(|error| error.to_string())?
+        .port();
     let url = format!("http://127.0.0.1:{port}");
     println!("Watchlist {url}");
     if options.static_dir.is_some() && !options.no_open {
-        let _ = open::that(&url);
+        if let Err(error) = open::that(&url) {
+            eprintln!("could not open the browser: {error}");
+        }
     }
     axum::serve(listener, app)
         .await
