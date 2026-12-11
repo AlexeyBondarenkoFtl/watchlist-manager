@@ -1,0 +1,14 @@
+---
+description: Commit message format and how to split commits
+alwaysApply: true
+---
+
+# Commits
+
+Write every commit subject as `action(scope) - Description`.
+
+- `action` is what the change does: `fix`, `feature`, `clean`, `delete`, and the same kind of verb when none of those fit.
+- `scope` is the area of the code: `di`, `ci`, `domain`, `data`, `ui`, or a module name.
+- After ` - ` write a normal description. Start it with a capital letter and name the change, as in `fix(di) - Fix inject module_name`.
+
+Split a large diff into separate commits by what each part does. One commit covers one concern. Do not mix a fix, a new feature, and a cleanup in the same commit.
