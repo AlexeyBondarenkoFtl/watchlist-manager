@@ -32,11 +32,13 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
         titles,
         vec![
             "Pizza Poltergeist, Grey Print",
+            "Аплодисменты из соседней квартиры",
             "Белый",
             "Жених и три неразрезанных торта",
             "Кетчуп, поднятый из-под земли",
             "Кукла с вешалки секонд-хенда",
             "Тёща молчит, пылесос работает",
+            "Холодильник, который пережил всех",
             "Черновик немого крика",
             "Шашлык, поданный на поминках",
         ]
@@ -49,7 +51,7 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
         .unwrap();
     assert_eq!(white.year, Some(2000));
     assert!(white.watched);
-    assert_eq!(white.tags, vec!["Йоу"]);
+    assert_eq!(white.tags, vec!["3/10", "Йоу"]);
 
     let draft = list
         .movies
@@ -58,7 +60,7 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
         .unwrap();
     assert_eq!(draft.year, None);
     assert!(!draft.watched);
-    assert_eq!(draft.tags, vec!["хоррор"]);
+    assert_eq!(draft.tags, vec!["8/10", "хоррор"]);
     assert_eq!(draft.id.as_str(), "Черновик немого крика.md");
 
     let vacuum = list
@@ -67,7 +69,7 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
         .find(|movie| movie.title == "Тёща молчит, пылесос работает")
         .unwrap();
     assert_eq!(vacuum.year, Some(2014));
-    assert_eq!(vacuum.tags, vec!["комедия", "быт"]);
+    assert_eq!(vacuum.tags, vec!["5/10", "комедия", "быт"]);
 
     assert!(list
         .warnings
