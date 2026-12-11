@@ -9,6 +9,26 @@
   --accent-soft: #f3ddd6;
   --card: #fffdf8;
   --warn: #8a5a12;
+  --score-1: #8c3a2f;
+  --score-soft-1: #f3ddd6;
+  --score-2: #8c4228;
+  --score-soft-2: #f3e0d5;
+  --score-3: #8b4a21;
+  --score-soft-3: #f4e4d3;
+  --score-4: #8b5219;
+  --score-soft-4: #f4e7d2;
+  --score-5: #8a5a12;
+  --score-soft-5: #f4ead0;
+  --score-6: #7d5e1a;
+  --score-soft-6: #f1ebd1;
+  --score-7: #706221;
+  --score-soft-7: #eeebd2;
+  --score-8: #646629;
+  --score-soft-8: #eaecd4;
+  --score-9: #576a30;
+  --score-soft-9: #e7ecd5;
+  --score-10: #4a6e38;
+  --score-soft-10: #e4edd6;
   --shadow: 0 1px 0 rgb(31 26 22 / 6%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -27,6 +47,26 @@
     --accent-soft: #3a2a26;
     --card: #24211d;
     --warn: #e6c27a;
+    --score-1: #e7a08f;
+    --score-soft-1: #3a2a26;
+    --score-2: #e7a98a;
+    --score-soft-2: #3a2c25;
+    --score-3: #e7b185;
+    --score-soft-3: #3a2e23;
+    --score-4: #e6ba7f;
+    --score-soft-4: #3a3022;
+    --score-5: #e6c27a;
+    --score-soft-5: #3a3220;
+    --score-6: #ddc37d;
+    --score-soft-6: #373221;
+    --score-7: #d3c580;
+    --score-soft-7: #343222;
+    --score-8: #cac684;
+    --score-soft-8: #303322;
+    --score-9: #c0c887;
+    --score-soft-9: #2d3323;
+    --score-10: #b7c98a;
+    --score-soft-10: #2a3324;
     --shadow: 0 1px 0 rgb(0 0 0 / 30%);
   }
 }
@@ -212,14 +252,67 @@ th button {
   gap: 6px;
 }
 
-.tag,
-.chip {
+.tag {
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 12px;
+}
+
+.tag.rating {
+  font-weight: 650;
+}
+
+.tag.rating-1 {
+  background: var(--score-soft-1);
+  color: var(--score-1);
+}
+
+.tag.rating-2 {
+  background: var(--score-soft-2);
+  color: var(--score-2);
+}
+
+.tag.rating-3 {
+  background: var(--score-soft-3);
+  color: var(--score-3);
+}
+
+.tag.rating-4 {
+  background: var(--score-soft-4);
+  color: var(--score-4);
+}
+
+.tag.rating-5 {
+  background: var(--score-soft-5);
+  color: var(--score-5);
+}
+
+.tag.rating-6 {
+  background: var(--score-soft-6);
+  color: var(--score-6);
+}
+
+.tag.rating-7 {
+  background: var(--score-soft-7);
+  color: var(--score-7);
+}
+
+.tag.rating-8 {
+  background: var(--score-soft-8);
+  color: var(--score-8);
+}
+
+.tag.rating-9 {
+  background: var(--score-soft-9);
+  color: var(--score-9);
+}
+
+.tag.rating-10 {
+  background: var(--score-soft-10);
+  color: var(--score-10);
 }
 
 .warnings {

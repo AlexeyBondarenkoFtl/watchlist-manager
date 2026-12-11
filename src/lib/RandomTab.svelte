@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type Movie } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import Tags from "$lib/Tags.svelte";
 
   let {
     sourcePath,
@@ -98,11 +99,7 @@
         <h3>{picked.title}</h3>
         <p class="muted">{picked.year ?? "Год не указан"}</p>
         {#if picked.tags.length > 0}
-          <span class="tags">
-            {#each picked.tags as tag}
-              <span class="chip">{tag}</span>
-            {/each}
-          </span>
+          <Tags tags={picked.tags} />
         {/if}
         <label class="check">
           <input

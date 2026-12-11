@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import Tags from "$lib/Tags.svelte";
 
   let {
     sourcePath,
@@ -214,11 +215,7 @@
                     {#if movie.tags.length === 0}
                       —
                     {:else}
-                      <span class="tags">
-                        {#each movie.tags as tag}
-                          <span class="tag">{tag}</span>
-                        {/each}
-                      </span>
+                      <Tags tags={movie.tags} />
                     {/if}
                   </td>
                 </tr>
