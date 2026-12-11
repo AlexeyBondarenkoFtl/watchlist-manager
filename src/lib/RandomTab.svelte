@@ -16,6 +16,13 @@
   let looked = $state(false);
   let error = $state<string | null>(null);
 
+  $effect(() => {
+    sourcePath;
+    picked = null;
+    looked = false;
+    error = null;
+  });
+
   function bound(value: string | number | null): number | null {
     const trimmed = String(value ?? "").trim();
     if (!trimmed) {
@@ -96,7 +103,7 @@
           <input
             type="checkbox"
             checked={picked.watched}
-            onchange={(event) => toggle(event.currentTarget.checked)}
+            onclick={(event) => toggle(event.currentTarget.checked)}
           />
           Просмотрен
         </label>

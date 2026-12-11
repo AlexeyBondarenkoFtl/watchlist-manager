@@ -1,8 +1,5 @@
-use serde::{Deserialize, Serialize};
-
 /// File name inside the library folder. The title can change later without renaming the file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MovieId(String);
 
 impl MovieId {
@@ -15,7 +12,7 @@ impl MovieId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Movie {
     pub id: MovieId,
     pub title: String,
