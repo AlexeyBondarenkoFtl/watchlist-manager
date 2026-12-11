@@ -1,0 +1,297 @@
+:root {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --sidebar: #e6e0d4;
+  --ink: #1f1a16;
+  --muted: #6d655c;
+  --line: #d5ccbf;
+  --accent: #8c3a2f;
+  --accent-soft: #f3ddd6;
+  --card: #fffdf8;
+  --warn: #8a5a12;
+  --shadow: 0 1px 0 rgb(31 26 22 / 6%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141311;
+    --sidebar: #1d1c19;
+    --ink: #f4efe6;
+    --muted: #b1a89c;
+    --line: #34322c;
+    --accent: #e7a08f;
+    --accent-soft: #3a2a26;
+    --card: #24211d;
+    --warn: #e6c27a;
+    --shadow: 0 1px 0 rgb(0 0 0 / 30%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 14px 16px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tab {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  background: transparent;
+}
+
+.tab[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.source {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.source-path {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ghost,
+.primary {
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: white;
+}
+
+@media (prefers-color-scheme: dark) {
+  .primary {
+    color: #1a120f;
+  }
+}
+
+.content {
+  min-width: 0;
+  overflow: auto;
+  padding: 28px 32px 40px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 920px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.muted,
+.empty {
+  color: var(--muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.table-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+th button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-weight: 650;
+}
+
+.sort-mark {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag,
+.chip {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.form,
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.check {
+  flex-direction: row;
+  align-items: center;
+}
+
+input[type="text"],
+input[type="number"] {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--card);
+}
+
+.filters {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: end;
+  max-width: none;
+}
+
+.filters label {
+  width: 140px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.banner {
+  margin: 0;
+  color: var(--accent);
+}
+
+.status {
+  margin: 0;
+  color: var(--muted);
+}

@@ -1,0 +1,9 @@
+[package]
+name = "watchlist-domain"
+version = "0.1.0"
+edition = "2021"
+description = "Movie list rules and ports. No file access and no UI."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
