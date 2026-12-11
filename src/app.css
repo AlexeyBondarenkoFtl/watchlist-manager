@@ -399,22 +399,214 @@ input[type="number"] {
   flex: 0 0 auto;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: 520px;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
+/* Registered so the angle eases back instead of jumping when the pointer leaves. */
+@property --tilt-x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
 
-.card h3 {
+@property --tilt-y {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lift {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.card-stage {
+  --tilt-x: 0;
+  --tilt-y: 0;
+  --lift: 0;
+  position: relative;
+  width: min(260px, 100%);
+  perspective: 800px;
+  transition:
+    --tilt-x 0.45s ease,
+    --tilt-y 0.45s ease,
+    --lift 0.45s ease;
+}
+
+.card-stage.is-lifted {
+  --lift: 1;
+  transition:
+    --tilt-x 0.06s linear,
+    --tilt-y 0.06s linear,
+    --lift 0.2s ease;
+}
+
+.card-shadow {
+  position: absolute;
+  z-index: 0;
+  inset: 14% 10% -4%;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 38%);
+  pointer-events: none;
+  filter: blur(calc(14px + var(--lift) * 8px));
+  opacity: calc(0.32 + var(--lift) * 0.28);
+  transform: translate(calc(var(--tilt-x) * -14px), calc(10px + var(--lift) * 8px + var(--tilt-y) * -12px))
+    scale(calc(0.9 + var(--lift) * 0.05));
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 5 / 7;
   margin: 0;
-  font-size: 28px;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  transform: rotateX(calc(var(--tilt-y) * 8deg)) rotateY(calc(var(--tilt-x) * -8deg))
+    translateZ(calc(var(--lift) * 12px));
+  transform-origin: center;
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    80% 60% at calc(50% + var(--tilt-x) * 36%) calc(22% + var(--tilt-y) * 40%),
+    rgb(255 255 255 / 42%),
+    transparent 62%
+  );
+  opacity: calc(0.08 + hypot(var(--tilt-x), var(--tilt-y)) * 0.14);
+}
+
+.card-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.card-art {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  text-align: center;
+}
+
+.card-art h3 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 22px;
   font-weight: 650;
+  line-height: 1.25;
   letter-spacing: -0.02em;
+  text-align: center;
+  line-clamp: 5;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+.card-year {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-frame .tags {
+  justify-content: center;
+}
+
+.card-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.card:has(.tags > .rating-1:first-of-type) {
+  background: color-mix(in srgb, var(--score-1) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-2:first-of-type) {
+  background: color-mix(in srgb, var(--score-2) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-3:first-of-type) {
+  background: color-mix(in srgb, var(--score-3) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-4:first-of-type) {
+  background: color-mix(in srgb, var(--score-4) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-5:first-of-type) {
+  background: color-mix(in srgb, var(--score-5) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-6:first-of-type) {
+  background: color-mix(in srgb, var(--score-6) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-7:first-of-type) {
+  background: color-mix(in srgb, var(--score-7) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-8:first-of-type) {
+  background: color-mix(in srgb, var(--score-8) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-9:first-of-type) {
+  background: color-mix(in srgb, var(--score-9) 12%, var(--card));
+}
+
+.card:has(.tags > .rating-10:first-of-type) {
+  background: color-mix(in srgb, var(--score-10) 12%, var(--card));
+}
+
+@media (prefers-color-scheme: dark) {
+  .card-shadow {
+    background: rgb(0 0 0 / 62%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-stage {
+    transition: none;
+  }
+
+  .card {
+    transform: none;
+  }
+
+  .card-shadow {
+    opacity: 0.4;
+    filter: blur(14px);
+    transform: translateY(10px) scale(0.92);
+  }
+
+  .card::after {
+    opacity: 0;
+  }
 }
 
 .banner {
