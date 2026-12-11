@@ -1,17 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import AddTab from "$lib/AddTab.svelte";
   import { api, ApiError, type Source } from "$lib/api";
   import FolderPicker from "$lib/FolderPicker.svelte";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
 
-  type Tab = "list" | "add" | "random";
+  type Tab = "list" | "random";
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "list", label: "Список" },
-    { id: "add", label: "Добавить" },
     { id: "random", label: "Случайный фильм" },
   ];
 
@@ -77,8 +75,6 @@
   <main class="content">
     {#if tab === "list"}
       <ListTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
-    {:else if tab === "add"}
-      <AddTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
     {:else}
       <RandomTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
     {/if}

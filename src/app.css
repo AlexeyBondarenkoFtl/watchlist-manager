@@ -229,7 +229,6 @@ th button {
   font-size: 13px;
 }
 
-.form,
 .filters {
   display: flex;
   flex-direction: column;
@@ -266,6 +265,45 @@ input[type="number"] {
 
 .filters label {
   width: 140px;
+}
+
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+
+.add-row .field-title,
+.add-row .field-tags {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 160px;
+}
+
+.add-row .field-year {
+  flex: 0 0 96px;
+  width: 96px;
+}
+
+.add-row .field-status {
+  flex: 0 0 auto;
+}
+
+.add-row .field-status input {
+  width: 16px;
+  height: 16px;
+  margin: 10px 0;
+}
+
+.add-row input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+}
+
+.add-row button {
+  flex: 0 0 auto;
 }
 
 .card {

@@ -14,8 +14,15 @@
   let warnings = $state<string[]>([]);
   let error = $state<string | null>(null);
   let ready = $state(false);
-  let sortKey = $state<SortKey>("title");
+  let sortKey = $state<SortKey>("year");
   let ascending = $state(true);
+  let title = $state("");
+  let year = $state("");
+  let tags = $state("");
+  let watched = $state(false);
+  let formError = $state<string | null>(null);
+  let saved = $state(false);
+  let request = 0;
 
   const columns: { key: SortKey; label: string }[] = [
     { key: "title", label: "Название" },
@@ -25,9 +32,10 @@
   ];
 
   async function load(path: string, key: SortKey, asc: boolean) {
+    const current = ++request;
     try {
       const list = await api.listMovies(key, asc);
-      if (path !== sourcePath || key !== sortKey || asc !== ascending) {
+      if (current !== request || path !== sourcePath || key !== sortKey || asc !== ascending) {
         return;
       }
       movies = list.movies;
@@ -35,7 +43,7 @@
       error = null;
       ready = true;
     } catch (caught) {
-      if (path !== sourcePath) {
+      if (current !== request || path !== sourcePath) {
         return;
       }
       movies = [];
@@ -50,6 +58,7 @@
     const key = sortKey;
     const asc = ascending;
     if (!path) {
+      request += 1;
       movies = [];
       warnings = [];
       error = null;
@@ -85,6 +94,42 @@
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    saved = false;
+    const path = sourcePath;
+    if (!path) {
+      return;
+    }
+    if (title.trim() === "") {
+      formError = "Введите название.";
+      return;
+    }
+    const yearText = String(year ?? "").trim();
+    const parsedYear = Number(yearText);
+    if (yearText === "" || !Number.isInteger(parsedYear)) {
+      formError = "Введите год.";
+      return;
+    }
+    try {
+      await api.addMovie({
+        title,
+        year: parsedYear,
+        watched,
+        tags: tags.split(","),
+      });
+      title = "";
+      year = "";
+      tags = "";
+      watched = false;
+      formError = null;
+      saved = true;
+      void load(path, sortKey, ascending);
+    } catch (caught) {
+      formError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
 </script>
 
 <section class="panel">
@@ -94,69 +139,101 @@
       <p>Выберите папку с Markdown-файлами.</p>
       <button class="primary" type="button" onclick={onChoose}>Выбрать папку</button>
     </div>
-  {:else if !ready}
-    <p class="muted">Загрузка…</p>
   {:else}
-    {#if error}
-      <p class="banner">{error}</p>
+    <form class="add-row" onsubmit={submit}>
+      <label class="field-title">
+        Название
+        <input bind:value={title} type="text" name="title" autocomplete="off" />
+      </label>
+      <label class="field-status">
+        Статус
+        <input bind:checked={watched} type="checkbox" name="watched" aria-label="Просмотрен" />
+      </label>
+      <label class="field-year">
+        Год
+        <input bind:value={year} type="text" inputmode="numeric" name="year" />
+      </label>
+      <label class="field-tags">
+        Теги
+        <input
+          bind:value={tags}
+          type="text"
+          name="tags"
+          autocomplete="off"
+          placeholder="через запятую"
+        />
+      </label>
+      <button class="primary" type="submit">Добавить</button>
+    </form>
+    {#if formError}
+      <p class="banner">{formError}</p>
+    {:else if saved}
+      <p class="status">Фильм добавлен.</p>
     {/if}
-    {#if movies.length === 0 && warnings.length === 0}
-      {#if !error}
-        <p class="empty">В этой папке пока нет фильмов.</p>
-      {/if}
+    {#if !ready}
+      <p class="muted">Загрузка…</p>
     {:else}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {#each columns as column}
-              <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
-                <button type="button" onclick={() => chooseSort(column.key)}>
-                  {column.label}
-                  {#if sortKey === column.key}
-                    <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
-                  {/if}
-                </button>
-              </th>
+      {#if error}
+        <p class="banner">{error}</p>
+      {/if}
+      {#if movies.length === 0 && warnings.length === 0}
+        {#if !error}
+          <p class="empty">В этой папке пока нет фильмов.</p>
+        {/if}
+      {:else}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {#each columns as column}
+                  <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
+                    <button type="button" onclick={() => chooseSort(column.key)}>
+                      {column.label}
+                      {#if sortKey === column.key}
+                        <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
+                      {/if}
+                    </button>
+                  </th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each movies as movie (movie.id)}
+                <tr>
+                  <td>{movie.title}</td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={movie.watched}
+                      aria-label={`Просмотрен: ${movie.title}`}
+                      onclick={(event) => toggle(movie, event.currentTarget.checked)}
+                    />
+                  </td>
+                  <td>{movie.year ?? "—"}</td>
+                  <td>
+                    {#if movie.tags.length === 0}
+                      —
+                    {:else}
+                      <span class="tags">
+                        {#each movie.tags as tag}
+                          <span class="tag">{tag}</span>
+                        {/each}
+                      </span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+        {#if warnings.length > 0}
+          <ul class="warnings">
+            {#each warnings as warning}
+              <li>Не удалось прочитать {warning}</li>
             {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each movies as movie (movie.id)}
-            <tr>
-              <td>{movie.title}</td>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={movie.watched}
-                  aria-label={`Просмотрен: ${movie.title}`}
-                  onclick={(event) => toggle(movie, event.currentTarget.checked)}
-                />
-              </td>
-              <td>{movie.year ?? "—"}</td>
-              <td>
-                {#if movie.tags.length === 0}
-                  —
-                {:else}
-                  <span class="tags">
-                    {#each movie.tags as tag}
-                      <span class="tag">{tag}</span>
-                    {/each}
-                  </span>
-                {/if}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    {#if warnings.length > 0}
-      <ul class="warnings">
-        {#each warnings as warning}
-          <li>Не удалось прочитать {warning}</li>
-        {/each}
-      </ul>
-    {/if}
+          </ul>
+        {/if}
+      {/if}
     {/if}
   {/if}
 </section>
