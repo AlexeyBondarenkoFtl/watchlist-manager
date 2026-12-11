@@ -13,16 +13,3 @@ pub enum DomainError {
     #[error("{0}")]
     Io(String),
 }
-
-impl DomainError {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::EmptyTitle => "empty_title",
-            Self::YearOutOfRange => "year_out_of_range",
-            Self::SourceNotConfigured => "source_not_configured",
-            Self::NotADirectory => "not_a_directory",
-            Self::MovieNotFound => "movie_not_found",
-            Self::Io(_) => "io",
-        }
-    }
-}

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import AddTab from "$lib/AddTab.svelte";
   import { api, ApiError, type Source } from "$lib/api";
+  import FolderPicker from "$lib/FolderPicker.svelte";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -17,6 +18,7 @@
   let tab = $state<Tab>("list");
   let source = $state<Source | null>(null);
   let notice = $state<string | null>(null);
+  let picking = $state(false);
 
   onMount(() => {
     void api
@@ -34,17 +36,14 @@
     return parts.slice(-2).join("/");
   }
 
-  async function chooseFolder() {
-    const path = await api.pickFolder();
-    if (!path) {
-      return;
-    }
-    try {
-      source = await api.setSource(path);
-      notice = null;
-    } catch (caught) {
-      notice = messageFor(caught instanceof ApiError ? caught.code : "io");
-    }
+  function chooseFolder() {
+    picking = true;
+  }
+
+  async function useFolder(path: string) {
+    source = await api.setSource(path);
+    notice = null;
+    picking = false;
   }
 </script>
 
@@ -84,4 +83,7 @@
       <RandomTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
     {/if}
   </main>
+  {#if picking}
+    <FolderPicker onClose={() => (picking = false)} onSelect={useFolder} />
+  {/if}
 </div>

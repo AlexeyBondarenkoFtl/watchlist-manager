@@ -2,10 +2,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use watchlist_data::{FileLibrarySettings, FsPathAccess, MarkdownMovieRepository};
 use watchlist_domain::{
     AddMovie, DomainError, LibrarySettings, MovieRepository, NewMovie, SetLibraryPath, SetWatched,
 };
-use watchlist_data::{FileLibrarySettings, FsPathAccess, MarkdownMovieRepository};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library")
@@ -32,6 +32,7 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
         titles,
         vec![
             "Pizza Poltergeist, Grey Print",
+            "Белый",
             "Жених и три неразрезанных торта",
             "Кетчуп, поднятый из-под земли",
             "Кукла с вешалки секонд-хенда",
@@ -40,6 +41,15 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
             "Шашлык, поданный на поминках",
         ]
     );
+
+    let white = list
+        .movies
+        .iter()
+        .find(|movie| movie.title == "Белый")
+        .unwrap();
+    assert_eq!(white.year, Some(2000));
+    assert!(white.watched);
+    assert_eq!(white.tags, vec!["Йоу"]);
 
     let draft = list
         .movies
@@ -59,9 +69,18 @@ fn reads_the_festival_catalog_and_skips_what_is_not_a_movie() {
     assert_eq!(vacuum.year, Some(2014));
     assert_eq!(vacuum.tags, vec!["комедия", "быт"]);
 
-    assert!(list.warnings.iter().any(|warning| warning.contains("битый.md")));
-    assert!(list.warnings.iter().all(|warning| !warning.contains("заметка")));
-    assert!(list.movies.iter().all(|movie| !movie.id.as_str().ends_with(".txt")));
+    assert!(list
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("битый.md")));
+    assert!(list
+        .warnings
+        .iter()
+        .all(|warning| !warning.contains("заметка")));
+    assert!(list
+        .movies
+        .iter()
+        .all(|movie| !movie.id.as_str().ends_with(".txt")));
 }
 
 #[test]

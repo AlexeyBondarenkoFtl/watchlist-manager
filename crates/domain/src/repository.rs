@@ -1,9 +1,7 @@
-use serde::Serialize;
-
 use crate::error::DomainError;
 use crate::movie::{Movie, MovieId, NewMovie};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MovieList {
     pub movies: Vec<Movie>,
     pub warnings: Vec<String>,

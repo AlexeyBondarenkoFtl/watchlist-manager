@@ -1,5 +1,5 @@
-//! Movie rules and the ports the data layer implements.
-//! Nothing in this crate reads the filesystem or talks to Tauri.
+//! Movie rules and the ports outer layers implement.
+//! Nothing in this crate knows which host calls it.
 
 mod add_movie;
 mod error;

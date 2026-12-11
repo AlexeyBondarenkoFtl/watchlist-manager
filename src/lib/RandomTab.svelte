@@ -16,25 +16,37 @@
   let looked = $state(false);
   let error = $state<string | null>(null);
 
-  function bound(value: string | number | null): number | null {
-    const trimmed = String(value ?? "").trim();
-    if (!trimmed) {
-      return null;
+  $effect(() => {
+    sourcePath;
+    picked = null;
+    looked = false;
+    error = null;
+  });
+
+  type YearBound = { accepted: true; year: number | null } | { accepted: false };
+
+  function yearBound(text: string): YearBound {
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      return { accepted: true, year: null };
     }
     const parsed = Number(trimmed);
-    return Number.isInteger(parsed) ? parsed : Number.NaN;
+    if (!Number.isInteger(parsed)) {
+      return { accepted: false };
+    }
+    return { accepted: true, year: parsed };
   }
 
   async function choose() {
-    const from = bound(yearFrom);
-    const to = bound(yearTo);
-    if (Number.isNaN(from) || Number.isNaN(to)) {
-      error = "Введите год числом.";
+    const from = yearBound(yearFrom);
+    const to = yearBound(yearTo);
+    if (!from.accepted || !to.accepted) {
+      error = "Введите год.";
       looked = false;
       return;
     }
     try {
-      picked = await api.randomMovie(from, to);
+      picked = await api.randomMovie(from.year, to.year);
       looked = true;
       error = null;
     } catch (caught) {
@@ -96,7 +108,7 @@
           <input
             type="checkbox"
             checked={picked.watched}
-            onchange={(event) => toggle(event.currentTarget.checked)}
+            onclick={(event) => toggle(event.currentTarget.checked)}
           />
           Просмотрен
         </label>

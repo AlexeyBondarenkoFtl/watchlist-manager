@@ -130,7 +130,7 @@
                   type="checkbox"
                   checked={movie.watched}
                   aria-label={`Просмотрен: ${movie.title}`}
-                  onchange={(event) => toggle(movie, event.currentTarget.checked)}
+                  onclick={(event) => toggle(movie, event.currentTarget.checked)}
                 />
               </td>
               <td>{movie.year ?? "—"}</td>

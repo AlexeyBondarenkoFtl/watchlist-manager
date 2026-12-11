@@ -1,12 +1,10 @@
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
-
 use crate::error::DomainError;
 use crate::movie::Movie;
 use crate::repository::MovieRepository;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RandomQuery {
     pub year_from: Option<u16>,
     pub year_to: Option<u16>,

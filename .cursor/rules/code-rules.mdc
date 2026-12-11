@@ -1,0 +1,19 @@
+---
+description: Mandatory code standard for writing, changing, and refactoring
+alwaysApply: true
+---
+
+# Code
+
+When writing, changing, or refactoring code, follow `CODE_RULES.md`. Those rules are mandatory. Read the sections that cover the layer you touch before editing.
+
+Match the nearest file in the same crate. A new pattern needs a reason the nearest pattern cannot carry.
+
+- `watchlist-domain` holds movie rules and ports. It does not read files, speak HTTP, or know the page.
+- `watchlist-data` implements the ports on the filesystem.
+- `watchlist` maps HTTP to a use case and the result back to JSON. It listens on `127.0.0.1`.
+- `src` calls `api` and renders. Movie rules stay on the server.
+
+A use case is a type with `new` and `execute`. A new `DomainError` variant gets a branch in `error_code` and a line in `messages.ts`. A movie id is a single file name inside the library folder. An exception to a rule is a comment at that spot naming the practical cost.
+
+Leave Rust formatting to `cargo fmt`. Leave commit subjects to the commit rule.

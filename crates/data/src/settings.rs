@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use watchlist_domain::{DomainError, LibrarySettings, SourceConfig, SourceKind};
@@ -59,11 +59,5 @@ impl LibrarySettings for FileLibrarySettings {
         let text = serde_json::to_string_pretty(&stored)
             .map_err(|error| DomainError::Io(error.to_string()))?;
         std::fs::write(&self.path, text).map_err(|error| DomainError::Io(error.to_string()))
-    }
-}
-
-impl FileLibrarySettings {
-    pub fn config_path(&self) -> &Path {
-        &self.path
     }
 }

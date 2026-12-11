@@ -1,6 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
-
 export type Movie = {
   id: string;
   title: string;
@@ -19,6 +16,12 @@ export type SortKey = "title" | "watched" | "year" | "tags";
 export type Source = {
   kind: string;
   path: string;
+};
+
+export type DirectoryListing = {
+  path: string;
+  parent: string | null;
+  directories: string[];
 };
 
 export class ApiError extends Error {
@@ -41,30 +44,52 @@ function codeOf(error: unknown): string {
   return "io";
 }
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
   try {
-    return await invoke<T>(command, args);
-  } catch (error) {
-    throw new ApiError(codeOf(error));
+    response = await fetch(path, {
+      ...init,
+      headers: {
+        accept: "application/json",
+        ...(init?.body === undefined ? {} : { "content-type": "application/json" }),
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new ApiError("io");
   }
+  const text = await response.text();
+  let body: unknown = null;
+  if (text !== "") {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new ApiError("io");
+    }
+  }
+  if (!response.ok) {
+    throw new ApiError(codeOf(body));
+  }
+  return body as T;
 }
 
 export const api = {
-  getSource: () => call<Source | null>("get_source"),
-  setSource: (path: string) => call<Source>("set_source", { path }),
+  getSource: () => call<Source | null>("/api/source"),
+  setSource: (path: string) =>
+    call<Source>("/api/source", { method: "PUT", body: JSON.stringify({ path }) }),
   listMovies: (key: SortKey, ascending: boolean) =>
-    call<MovieList>("list_movies", { sort: { key, ascending } }),
+    call<MovieList>(`/api/movies?key=${key}&ascending=${ascending}`),
   addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[] }) =>
-    call<Movie>("add_movie", movie),
-  setWatched: (id: string, watched: boolean) => call<Movie>("set_watched", { id, watched }),
+    call<Movie>("/api/movies", { method: "POST", body: JSON.stringify(movie) }),
+  setWatched: (id: string, watched: boolean) =>
+    call<Movie>("/api/movies/watched", { method: "POST", body: JSON.stringify({ id, watched }) }),
   randomMovie: (yearFrom: number | null, yearTo: number | null) =>
-    call<Movie | null>("random_movie", { year_from: yearFrom, year_to: yearTo }),
-  pickFolder: async (): Promise<string | null> => {
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: "Папка с фильмами",
-    });
-    return typeof selected === "string" ? selected : null;
+    call<Movie | null>("/api/random", {
+      method: "POST",
+      body: JSON.stringify({ year_from: yearFrom, year_to: yearTo }),
+    }),
+  browse: (path: string | null) => {
+    const suffix = path === null ? "" : `?path=${encodeURIComponent(path)}`;
+    return call<DirectoryListing>(`/api/browse${suffix}`);
   },
 };
