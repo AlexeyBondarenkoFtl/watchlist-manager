@@ -178,6 +178,113 @@ fn rejects_an_empty_title_and_a_year_outside_1888_2100() {
 }
 
 #[test]
+fn shows_a_stored_score_first_without_rewriting_it() {
+    let repo = Arc::new(MemoryRepo {
+        movies: Mutex::new(vec![
+            film(
+                "Комедия с оценкой",
+                Some(2001),
+                false,
+                &["комедия", "8 / 10", "быт", "8/10", "2/10", "10 / 10"],
+            ),
+            film(
+                "Без оценки",
+                Some(2000),
+                false,
+                &["0/10", "11/10", "мой тег", "8 / 10 баллов"],
+            ),
+        ]),
+    });
+
+    let listed = ListMovies::new(repo.clone())
+        .execute(Sort {
+            key: SortKey::Title,
+            ascending: true,
+        })
+        .unwrap();
+    assert_eq!(
+        tags_of(&listed.movies, "Комедия с оценкой"),
+        vec!["8/10", "2/10", "10/10", "комедия", "быт"]
+    );
+    assert_eq!(
+        tags_of(&listed.movies, "Без оценки"),
+        vec!["0/10", "11/10", "мой тег", "8 / 10 баллов"]
+    );
+    assert_eq!(
+        tags_of(&repo.list().unwrap().movies, "Комедия с оценкой"),
+        vec!["комедия", "8 / 10", "быт", "8/10", "2/10", "10 / 10"]
+    );
+
+    let picked = PickRandomMovie::new(repo.clone(), Arc::new(FixedPicker(0)))
+        .execute(RandomQuery::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(picked.title, "Комедия с оценкой");
+    assert_eq!(picked.tags, vec!["8/10", "2/10", "10/10", "комедия", "быт"]);
+
+    let updated = SetWatched::new(repo.clone())
+        .execute(&picked.id, true)
+        .unwrap();
+    assert!(updated.watched);
+    assert_eq!(
+        updated.tags,
+        vec!["8/10", "2/10", "10/10", "комедия", "быт"]
+    );
+    assert_eq!(
+        tags_of(&repo.list().unwrap().movies, "Комедия с оценкой"),
+        vec!["комедия", "8 / 10", "быт", "8/10", "2/10", "10 / 10"]
+    );
+}
+
+#[test]
+fn stores_a_score_without_spaces_and_returns_it_first() {
+    let repo = empty_repo();
+    let saved = AddMovie::new(repo.clone())
+        .execute(draft(
+            "Ночной сеанс",
+            1999,
+            false,
+            vec!["хоррор".into(), "  8 / 10  ".into(), "8/10".into()],
+        ))
+        .unwrap();
+    assert_eq!(saved.tags, vec!["8/10", "хоррор"]);
+    assert_eq!(
+        tags_of(&repo.list().unwrap().movies, "Ночной сеанс"),
+        vec!["хоррор", "8/10"]
+    );
+}
+
+#[test]
+fn sorts_tags_by_the_stored_sequence_when_a_score_sits_in_the_middle() {
+    let repo = Arc::new(MemoryRepo {
+        movies: Mutex::new(vec![
+            film("Яблоко", Some(2001), false, &["комедия", "1/10"]),
+            film("Арбуз", Some(2002), false, &["драма", "9/10"]),
+        ]),
+    });
+    let titles = |ascending| {
+        ListMovies::new(repo.clone())
+            .execute(Sort {
+                key: SortKey::Tags,
+                ascending,
+            })
+            .unwrap()
+            .movies
+    };
+
+    let ascending = titles(true);
+    assert_eq!(
+        ascending
+            .iter()
+            .map(|movie| movie.title.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Арбуз", "Яблоко"]
+    );
+    assert_eq!(ascending[0].tags, vec!["9/10", "драма"]);
+    assert_eq!(ascending[1].tags, vec!["1/10", "комедия"]);
+}
+
+#[test]
 fn toggles_watched_through_the_repository() {
     let repo = catalog_repo();
     let id = MovieId::new("Жених и три неразрезанных торта.md");
@@ -286,14 +393,53 @@ fn empty_repo() -> Arc<MemoryRepo> {
 /// Random picks follow this order after unwatched films are filtered.
 fn catalog() -> Vec<Movie> {
     vec![
-        film("Тёща молчит, пылесос работает", Some(2014), false, &["комедия", "быт"]),
-        film("Шашлык, поданный на поминках", Some(2014), false, &["комедия"]),
-        film("Кукла с вешалки секонд-хенда", Some(2021), false, &["кукла", "хоррор"]),
-        film("Pizza Poltergeist, Grey Print", Some(2003), false, &["хоррор", "пицца"]),
-        film("Жених и три неразрезанных торта", Some(1998), true, &["комедия", "торт"]),
-        film("Кетчуп, поднятый из-под земли", Some(1986), true, &["хоррор"]),
+        film(
+            "Тёща молчит, пылесос работает",
+            Some(2014),
+            false,
+            &["комедия", "быт"],
+        ),
+        film(
+            "Шашлык, поданный на поминках",
+            Some(2014),
+            false,
+            &["комедия"],
+        ),
+        film(
+            "Кукла с вешалки секонд-хенда",
+            Some(2021),
+            false,
+            &["кукла", "хоррор"],
+        ),
+        film(
+            "Pizza Poltergeist, Grey Print",
+            Some(2003),
+            false,
+            &["хоррор", "пицца"],
+        ),
+        film(
+            "Жених и три неразрезанных торта",
+            Some(1998),
+            true,
+            &["комедия", "торт"],
+        ),
+        film(
+            "Кетчуп, поднятый из-под земли",
+            Some(1986),
+            true,
+            &["хоррор"],
+        ),
         film("Черновик немого крика", None, false, &["хоррор"]),
     ]
+}
+
+fn tags_of(movies: &[Movie], title: &str) -> Vec<String> {
+    movies
+        .iter()
+        .find(|movie| movie.title == title)
+        .unwrap()
+        .tags
+        .clone()
 }
 
 fn film(title: &str, year: Option<u16>, watched: bool, tags: &[&str]) -> Movie {
@@ -345,7 +491,11 @@ struct FixedPicker(usize);
 
 impl IndexPicker for FixedPicker {
     fn pick(&self, len: usize) -> Option<usize> {
-        if len == 0 { None } else { Some(self.0) }
+        if len == 0 {
+            None
+        } else {
+            Some(self.0)
+        }
     }
 }
 

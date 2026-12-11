@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use crate::error::DomainError;
-use crate::movie::Movie;
+use crate::movie::{rating_first, Movie};
 use crate::repository::{MovieList, MovieRepository};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +30,11 @@ impl ListMovies {
 
     pub fn execute(&self, sort: Sort) -> Result<MovieList, DomainError> {
         let mut list = self.repo.list()?;
-        list.movies.sort_by(|left, right| compare_movies(left, right, sort));
+        list.movies
+            .sort_by(|left, right| compare_movies(left, right, sort));
+        // Scores move first after the comparison. The tags column still compares
+        // the stored sequence, so a score in the middle does not change row order.
+        list.movies = list.movies.into_iter().map(rating_first).collect();
         Ok(list)
     }
 }

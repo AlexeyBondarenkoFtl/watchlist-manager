@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::error::DomainError;
-use crate::movie::Movie;
+use crate::movie::{rating_first, Movie};
 use crate::repository::MovieRepository;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -34,7 +34,7 @@ impl PickRandomMovie {
         let Some(index) = self.picker.pick(pool.len()) else {
             return Ok(None);
         };
-        Ok(pool.into_iter().nth(index))
+        Ok(pool.into_iter().nth(index).map(rating_first))
     }
 }
 
@@ -46,7 +46,9 @@ fn is_candidate(movie: &Movie, query: RandomQuery) -> bool {
         (None, None) => true,
         (Some(from), Some(to)) if from > to => false,
         (from, to) => match movie.year {
-            Some(year) => from.is_none_or(|bound| year >= bound) && to.is_none_or(|bound| year <= bound),
+            Some(year) => {
+                from.is_none_or(|bound| year >= bound) && to.is_none_or(|bound| year <= bound)
+            }
             // A year bound cannot include a film that never recorded one.
             None => false,
         },
