@@ -1,17 +1,36 @@
+export type Rarity =
+  | "common"
+  | "uncommon"
+  | "rare"
+  | "holo_rare"
+  | "ultra_rare"
+  | "secret_rare";
+
 export type Movie = {
   id: string;
   title: string;
   year: number | null;
   watched: boolean;
   tags: string[];
+  rarity: Rarity;
+  pattern: number;
 };
 
 export type MovieList = {
   movies: Movie[];
   warnings: string[];
+  total: number;
+  watched_count: number;
+  catalog_tags: string[];
 };
 
-export type SortKey = "title" | "watched" | "year" | "tags";
+export type SortKey = "title" | "watched" | "year" | "tags" | "rarity";
+
+export type MovieFilters = {
+  watched?: boolean;
+  tag?: string;
+  rarity?: Rarity;
+};
 
 export type Source = {
   kind: string;
@@ -77,8 +96,22 @@ export const api = {
   getSource: () => call<Source | null>("/api/source"),
   setSource: (path: string) =>
     call<Source>("/api/source", { method: "PUT", body: JSON.stringify({ path }) }),
-  listMovies: (key: SortKey, ascending: boolean) =>
-    call<MovieList>(`/api/movies?key=${key}&ascending=${ascending}`),
+  listMovies: (key: SortKey, ascending: boolean, filters: MovieFilters = {}) => {
+    const params = new URLSearchParams({
+      key,
+      ascending: String(ascending),
+    });
+    if (filters.watched !== undefined) {
+      params.set("watched", String(filters.watched));
+    }
+    if (filters.tag) {
+      params.set("tag", filters.tag);
+    }
+    if (filters.rarity) {
+      params.set("rarity", filters.rarity);
+    }
+    return call<MovieList>(`/api/movies?${params}`);
+  },
   addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[] }) =>
     call<Movie>("/api/movies", { method: "POST", body: JSON.stringify(movie) }),
   setWatched: (id: string, watched: boolean) =>

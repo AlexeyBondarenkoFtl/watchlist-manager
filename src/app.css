@@ -9,7 +9,44 @@
   --accent-soft: #f3ddd6;
   --card: #fffdf8;
   --warn: #8a5a12;
+  --score-1: #8c3a2f;
+  --score-soft-1: #f3ddd6;
+  --score-2: #8c4228;
+  --score-soft-2: #f3e0d5;
+  --score-3: #8b4a21;
+  --score-soft-3: #f4e4d3;
+  --score-4: #8b5219;
+  --score-soft-4: #f4e7d2;
+  --score-5: #8a5a12;
+  --score-soft-5: #f4ead0;
+  --score-6: #7d5e1a;
+  --score-soft-6: #f1ebd1;
+  --score-7: #706221;
+  --score-soft-7: #eeebd2;
+  --score-8: #646629;
+  --score-soft-8: #eaecd4;
+  --score-9: #576a30;
+  --score-soft-9: #e7ecd5;
+  --score-10: #4a6e38;
+  --score-soft-10: #e4edd6;
   --shadow: 0 1px 0 rgb(31 26 22 / 6%);
+  --foil-1: #c46a45;
+  --foil-2: #f4efe2;
+  --foil-3: #3f8f8a;
+  --foil-4: #7a5ea8;
+  --foil-5: #d4a24a;
+  --metal-steel: #8e98a3;
+  --metal-brass: #b8894a;
+  --metal-copper: #b5683d;
+  --metal-bronze: #a07848;
+  --metal-olive: #8a7a3a;
+  --metal-dark-brass: #6e542c;
+  --secret-ground: #12141c;
+  --secret-ink: #f4efe6;
+  --secret-star: #f6e7b2;
+  --secret-ring: #b9a4e6;
+  --emboss-light: rgb(255 255 255 / 70%);
+  --emboss-dark: rgb(40 28 18 / 28%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -27,7 +64,31 @@
     --accent-soft: #3a2a26;
     --card: #24211d;
     --warn: #e6c27a;
+    --score-1: #e7a08f;
+    --score-soft-1: #3a2a26;
+    --score-2: #e7a98a;
+    --score-soft-2: #3a2c25;
+    --score-3: #e7b185;
+    --score-soft-3: #3a2e23;
+    --score-4: #e6ba7f;
+    --score-soft-4: #3a3022;
+    --score-5: #e6c27a;
+    --score-soft-5: #3a3220;
+    --score-6: #ddc37d;
+    --score-soft-6: #373221;
+    --score-7: #d3c580;
+    --score-soft-7: #343222;
+    --score-8: #cac684;
+    --score-soft-8: #303322;
+    --score-9: #c0c887;
+    --score-soft-9: #2d3323;
+    --score-10: #b7c98a;
+    --score-soft-10: #2a3324;
     --shadow: 0 1px 0 rgb(0 0 0 / 30%);
+    --secret-ground: #0c0d14;
+    --secret-ink: #f4efe6;
+    --emboss-light: rgb(255 255 255 / 24%);
+    --emboss-dark: rgb(0 0 0 / 48%);
   }
 }
 
@@ -47,7 +108,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -137,6 +199,33 @@ button {
   }
 }
 
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .sidebar {
+    gap: 10px;
+    padding: 12px 12px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .source {
+    margin-top: 0;
+  }
+
+  .content {
+    padding: 16px;
+  }
+}
+
 .content {
   min-width: 0;
   overflow: auto;
@@ -148,6 +237,10 @@ button {
   flex-direction: column;
   gap: 18px;
   max-width: 920px;
+}
+
+.panel.collection {
+  max-width: 1120px;
 }
 
 h2 {
@@ -212,14 +305,67 @@ th button {
   gap: 6px;
 }
 
-.tag,
-.chip {
+.tag {
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 12px;
+}
+
+.tag.rating {
+  font-weight: 650;
+}
+
+.tag.rating-1 {
+  background: var(--score-soft-1);
+  color: var(--score-1);
+}
+
+.tag.rating-2 {
+  background: var(--score-soft-2);
+  color: var(--score-2);
+}
+
+.tag.rating-3 {
+  background: var(--score-soft-3);
+  color: var(--score-3);
+}
+
+.tag.rating-4 {
+  background: var(--score-soft-4);
+  color: var(--score-4);
+}
+
+.tag.rating-5 {
+  background: var(--score-soft-5);
+  color: var(--score-5);
+}
+
+.tag.rating-6 {
+  background: var(--score-soft-6);
+  color: var(--score-6);
+}
+
+.tag.rating-7 {
+  background: var(--score-soft-7);
+  color: var(--score-7);
+}
+
+.tag.rating-8 {
+  background: var(--score-soft-8);
+  color: var(--score-8);
+}
+
+.tag.rating-9 {
+  background: var(--score-soft-9);
+  color: var(--score-9);
+}
+
+.tag.rating-10 {
+  background: var(--score-soft-10);
+  color: var(--score-10);
 }
 
 .warnings {
@@ -229,7 +375,6 @@ th button {
   font-size: 13px;
 }
 
-.form,
 .filters {
   display: flex;
   flex-direction: column;
@@ -250,7 +395,8 @@ label {
 }
 
 input[type="text"],
-input[type="number"] {
+input[type="number"],
+select {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px;
@@ -268,22 +414,892 @@ input[type="number"] {
   width: 140px;
 }
 
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.add-row .field-title,
+.add-row .field-tags {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 160px;
+}
+
+.add-row .field-year {
+  flex: 0 0 96px;
+  width: 96px;
+}
+
+.add-row .field-status {
+  flex: 0 0 auto;
+}
+
+.add-row .field-status input {
+  width: 16px;
+  height: 16px;
+  margin: 10px 0;
+}
+
+.add-row input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+}
+
+.add-row button {
+  flex: 0 0 auto;
+}
+
+/* Registered so the angle eases back instead of jumping when the pointer leaves. */
+@property --tilt-x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --tilt-y {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lift {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --finish-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 18deg;
+}
+
+.card-stage {
+  --tilt-x: 0;
+  --tilt-y: 0;
+  --lift: 0;
+  position: relative;
+  width: min(260px, 100%);
+  perspective: 800px;
+  transition:
+    --tilt-x 0.45s ease,
+    --tilt-y 0.45s ease,
+    --lift 0.45s ease;
+}
+
+.card-stage.is-lifted,
+.card-stage.is-pressed {
+  --lift: 1;
+  transition:
+    --tilt-x 0.06s linear,
+    --tilt-y 0.06s linear,
+    --lift 0.2s ease;
+}
+
+.card-shadow {
+  position: absolute;
+  z-index: 0;
+  inset: 14% 10% -4%;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 38%);
+  pointer-events: none;
+  filter: blur(calc(14px + var(--lift) * 8px));
+  opacity: calc(0.32 + var(--lift) * 0.28);
+  transform: translate(calc(var(--tilt-x) * -14px), calc(10px + var(--lift) * 8px + var(--tilt-y) * -12px))
+    scale(calc(0.9 + var(--lift) * 0.05));
+}
+
 .card {
+  --metal: var(--metal-copper);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  transform: rotateX(calc(var(--tilt-y) * 8deg)) rotateY(calc(var(--tilt-x) * -8deg))
+    translateZ(calc(var(--lift) * 12px));
+  transform-origin: center;
+}
+
+.card-open:focus-visible .card {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.card-texture,
+.card-foil,
+.card-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card-texture {
+  z-index: 0;
+}
+
+.card-foil {
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.card-glare {
+  z-index: 2;
+  opacity: 0;
+}
+
+.card-frame {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 520px;
-  padding: 22px;
+  gap: 12px;
+  height: 100%;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.card-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+
+.card-rarity {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.card-art {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  text-align: center;
+}
+
+.card-art h3 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: inherit;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-align: center;
+  line-clamp: 5;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+.card-year {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-stamp {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.card.is-compact .card-frame {
+  gap: 8px;
+  padding: 12px 10px 10px;
+}
+
+.card.is-compact .card-art h3 {
+  font-size: 16px;
+}
+
+.tag-more {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.card-frame .tags {
+  justify-content: center;
+}
+
+.card-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.card[data-rarity="common"] .card-rarity {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.card[data-rarity="common"] .card-texture {
+  background-image:
+    repeating-linear-gradient(
+      var(--finish-angle),
+      transparent 0 2px,
+      rgb(80 60 40 / 6%) 2px 3px
+    ),
+    repeating-linear-gradient(
+      calc(var(--finish-angle) + 90deg),
+      transparent 0 4px,
+      rgb(80 60 40 / 4%) 4px 5px
+    );
+}
+
+.card[data-rarity="common"] .card-art {
+  background-color: color-mix(in srgb, var(--ink) 4%, var(--card));
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(100% - 1px),
+    rgb(90 70 45 / 18%) calc(100% - 1px)
+  );
+}
+
+.card[data-rarity="common"][data-pattern="0"] .card-art {
+  background-size: 100% 14px;
+}
+
+.card[data-rarity="common"][data-pattern="1"] .card-art {
+  background-size: 100% 18px;
+}
+
+.card[data-rarity="common"][data-pattern="2"] .card-art {
+  background-size: 100% 22px;
+}
+
+.card[data-rarity="common"][data-pattern="3"] .card-art {
+  background-size: 100% 12px;
+}
+
+.card[data-rarity="uncommon"] {
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+
+.card[data-rarity="uncommon"] .card-texture {
+  background-image: radial-gradient(rgb(70 45 28 / 22%) 0.8px, transparent 0.95px);
+  background-size: 6px 6px;
+}
+
+.card[data-rarity="uncommon"][data-pattern="1"] .card-texture {
+  background-size: 8px 8px;
+  background-position: 2px 1px;
+}
+
+.card[data-rarity="uncommon"][data-pattern="2"] .card-texture {
+  background-size: 5px 9px;
+}
+
+.card[data-rarity="uncommon"][data-pattern="3"] .card-texture {
+  background-size: 9px 5px;
+  background-position: 1px 3px;
+}
+
+.card[data-rarity="uncommon"] .card-frame {
+  border-color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ink),
+    inset 0 0 0 5px transparent,
+    inset 0 0 0 6px var(--ink);
+  background:
+    linear-gradient(var(--ink), var(--ink)) 10px 10px / 12px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 10px 10px / 1px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right 10px top 10px / 12px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right 10px top 10px / 1px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) left 10px bottom 10px / 12px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) left 10px bottom 10px / 1px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right 10px bottom 10px / 12px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right 10px bottom 10px / 1px 12px no-repeat;
+}
+
+.card[data-rarity="uncommon"] .card-rarity::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: var(--accent);
+  vertical-align: -1px;
+}
+
+.card[data-rarity="uncommon"] .card-art {
+  background:
+    linear-gradient(var(--accent), var(--accent)) left / 4px 100% no-repeat,
+    color-mix(in srgb, var(--ink) 8%, var(--card));
+}
+
+.card-stage.is-lifted .card[data-rarity="uncommon"] .card-glare,
+.card-stage.is-pressed .card[data-rarity="uncommon"] .card-glare {
+  background: radial-gradient(
+    70% 50% at calc(50% + var(--tilt-x) * 30%) calc(20% + var(--tilt-y) * 30%),
+    rgb(255 255 255 / 55%),
+    transparent 62%
+  );
+  opacity: 0.34;
+}
+
+.card[data-rarity="rare"][data-pattern="0"] {
+  --metal: var(--metal-copper);
+}
+
+.card[data-rarity="rare"][data-pattern="1"] {
+  --metal: var(--metal-bronze);
+}
+
+.card[data-rarity="rare"][data-pattern="2"] {
+  --metal: var(--metal-olive);
+}
+
+.card[data-rarity="rare"][data-pattern="3"] {
+  --metal: var(--metal-dark-brass);
+}
+
+.card[data-rarity="rare"] .card-texture {
+  background-image: repeating-linear-gradient(
+    var(--finish-angle),
+    transparent 0 3px,
+    color-mix(in srgb, var(--metal) 28%, transparent) 3px 4px
+  );
+}
+
+.card[data-rarity="rare"] .card-frame {
+  border-color: var(--metal);
+  box-shadow:
+    inset 1px 1px 0 var(--emboss-light),
+    inset -1px -1px 0 var(--emboss-dark);
+}
+
+.card[data-rarity="rare"] .card-art {
+  background: color-mix(in srgb, var(--metal) 12%, var(--card));
+  box-shadow: inset 0 2px 8px rgb(40 28 18 / 24%);
+}
+
+.card[data-rarity="rare"] .card-rarity::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--metal);
+  transform: rotate(45deg);
+  vertical-align: -1px;
+}
+
+.card[data-rarity="rare"] .card-foil {
+  background: linear-gradient(
+    calc(var(--finish-angle) + var(--tilt-x) * 28deg),
+    transparent 34%,
+    color-mix(in srgb, var(--metal) 75%, white) 48%,
+    transparent 62%
+  );
+  opacity: 0.22;
+}
+
+.card-stage.is-lifted .card[data-rarity="rare"] .card-foil,
+.card-stage.is-pressed .card[data-rarity="rare"] .card-foil {
+  opacity: 0.9;
+}
+
+.card[data-rarity="holo_rare"] {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(var(--finish-angle), var(--foil-1), var(--foil-3), var(--foil-5), var(--foil-2))
+      border-box;
+}
+
+.card[data-rarity="holo_rare"] .card-art h3 {
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+}
+
+.card[data-rarity="holo_rare"] .card-foil {
+  background: repeating-linear-gradient(
+    var(--finish-angle),
+    var(--foil-1),
+    var(--foil-2) 12%,
+    var(--foil-3) 24%,
+    var(--foil-4) 36%,
+    var(--foil-5) 48%,
+    var(--foil-1) 60%
+  );
+  background-size: 180% 180%;
+  background-position: calc(50% + var(--tilt-x) * 40%) calc(40% + var(--tilt-y) * 40%);
+  opacity: 0.38;
+}
+
+.card-stage.is-lifted .card[data-rarity="holo_rare"] .card-foil,
+.card-stage.is-pressed .card[data-rarity="holo_rare"] .card-foil {
+  opacity: 0.82;
+}
+
+.card[data-rarity="holo_rare"] .card-glare {
+  background:
+    radial-gradient(
+      circle at calc(30% + var(--tilt-x) * 20%) calc(28% + var(--tilt-y) * 16%),
+      white 0 1px,
+      transparent 2px
+    ),
+    radial-gradient(
+      circle at calc(68% + var(--tilt-x) * 14%) calc(62% + var(--tilt-y) * 18%),
+      white 0 1px,
+      transparent 2.2px
+    ),
+    radial-gradient(
+      circle at calc(46% + var(--tilt-y) * 12%) calc(40% + var(--tilt-x) * 10%),
+      white 0 0.8px,
+      transparent 1.8px
+    );
+  opacity: calc(hypot(var(--tilt-x), var(--tilt-y)) * 0.9);
+}
+
+.card-stage.is-pressed .card[data-rarity="holo_rare"] .card-glare {
+  opacity: 0.75;
+}
+
+.card[data-rarity="ultra_rare"][data-pattern="0"],
+.card[data-rarity="ultra_rare"][data-pattern="1"] {
+  --metal: var(--metal-steel);
+  --plate: #2c333c;
+}
+
+.card[data-rarity="ultra_rare"][data-pattern="2"],
+.card[data-rarity="ultra_rare"][data-pattern="3"] {
+  --metal: var(--metal-brass);
+  --plate: #3a3124;
+}
+
+.card[data-rarity="ultra_rare"][data-pattern="0"],
+.card[data-rarity="ultra_rare"][data-pattern="2"] {
+  --brush: 180deg;
+}
+
+.card[data-rarity="ultra_rare"][data-pattern="1"],
+.card[data-rarity="ultra_rare"][data-pattern="3"] {
+  --brush: 45deg;
+}
+
+.card[data-rarity="ultra_rare"] {
+  border-color: var(--metal);
+  background: var(--plate, #2c333c);
+  color: var(--secret-ink);
+}
+
+.card[data-rarity="ultra_rare"] .card-texture {
+  background-image:
+    repeating-linear-gradient(
+      var(--brush, 180deg),
+      transparent 0 1px,
+      rgb(255 255 255 / 8%) 1px 2px
+    ),
+    radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 16%), transparent 58%);
+}
+
+.card[data-rarity="ultra_rare"] .card-frame {
+  border-color: var(--metal);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 28%),
+    inset 0 0 0 4px color-mix(in srgb, var(--metal) 55%, black);
+  background:
+    linear-gradient(var(--metal), var(--metal)) 8px 8px / 14px 2px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) 8px 8px / 2px 14px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) right 8px top 8px / 14px 2px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) right 8px top 8px / 2px 14px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) left 8px bottom 8px / 14px 2px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) left 8px bottom 8px / 2px 14px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) right 8px bottom 8px / 14px 2px no-repeat,
+    linear-gradient(var(--metal), var(--metal)) right 8px bottom 8px / 2px 14px no-repeat;
+}
+
+.card[data-rarity="ultra_rare"] .card-art {
+  width: 86%;
+  margin-inline: auto;
+  border-color: var(--metal);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(0 0 0 / 28%), transparent 72%);
+  box-shadow: inset 0 0 0 2px var(--metal);
+}
+
+.card[data-rarity="ultra_rare"] .card-art h3 {
+  background: color-mix(in srgb, var(--plate, #2c333c) 78%, transparent);
+}
+
+.card[data-rarity="ultra_rare"] .card-year,
+.card[data-rarity="ultra_rare"] .card-status,
+.card[data-rarity="secret_rare"] .card-year,
+.card[data-rarity="secret_rare"] .card-status {
+  color: rgb(244 239 230 / 74%);
+}
+
+.card[data-rarity="ultra_rare"] .card-foil {
+  background: linear-gradient(
+    calc(108deg + var(--tilt-x) * 26deg),
+    transparent 36%,
+    rgb(255 255 255 / 78%) 49%,
+    transparent 60%
+  );
+  opacity: 0.18;
+}
+
+.card-stage.is-lifted .card[data-rarity="ultra_rare"] .card-foil,
+.card-stage.is-pressed .card[data-rarity="ultra_rare"] .card-foil {
+  opacity: 0.95;
+}
+
+.card[data-rarity="secret_rare"] {
+  border: 2px solid transparent;
+  color: var(--secret-ink);
+  background:
+    linear-gradient(var(--secret-ground), var(--secret-ground)) padding-box,
+    conic-gradient(
+      from var(--finish-angle),
+      var(--foil-1),
+      var(--foil-3),
+      var(--foil-5),
+      var(--foil-4),
+      var(--foil-1)
+    ) border-box;
+}
+
+.card[data-rarity="secret_rare"] .card-texture {
+  background-image:
+    radial-gradient(circle at var(--star-x, 18%) var(--star-y, 22%), var(--secret-star) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 72% 28%, rgb(255 255 255 / 55%) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 36% 74%, rgb(255 255 255 / 35%) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 80% 68%, rgb(255 255 255 / 28%) 0 1px, transparent 1.6px);
+}
+
+.card[data-rarity="secret_rare"][data-pattern="0"] {
+  --star-x: 18%;
+  --star-y: 22%;
+}
+
+.card[data-rarity="secret_rare"][data-pattern="1"] {
+  --star-x: 78%;
+  --star-y: 18%;
+}
+
+.card[data-rarity="secret_rare"][data-pattern="2"] {
+  --star-x: 20%;
+  --star-y: 76%;
+}
+
+.card[data-rarity="secret_rare"][data-pattern="3"] {
+  --star-x: 80%;
+  --star-y: 74%;
+}
+
+.card[data-rarity="secret_rare"] .card-art {
+  border-color: rgb(255 255 255 / 16%);
+  background:
+    radial-gradient(
+      circle at 50% 46%,
+      transparent 0 26%,
+      rgb(246 231 178 / 82%) 27% 29%,
+      transparent 30% 44%,
+      rgb(255 255 255 / 22%) 45% 46%,
+      transparent 47%
+    ),
+    radial-gradient(circle at 50% 46%, #1b1e2a 0 34%, transparent 35%);
+}
+
+.card[data-rarity="secret_rare"] .card-art h3,
+.card[data-rarity="ultra_rare"] .card-rarity,
+.card[data-rarity="secret_rare"] .card-rarity {
+  color: var(--secret-ink);
+}
+
+.card[data-rarity="secret_rare"] .card-art h3 {
+  background: color-mix(in srgb, var(--secret-ground) 76%, transparent);
+}
+
+.card[data-rarity="secret_rare"] .card-glare {
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgb(255 255 255 / 72%) 50%,
+    transparent 68%
+  );
+  opacity: 0;
+  transform: translateX(-130%);
+}
+
+.card-stage.is-lifted .card[data-rarity="secret_rare"] .card-glare,
+.card-stage.is-pressed .card[data-rarity="secret_rare"] .card-glare {
+  opacity: 0.9;
+  animation: card-sweep 0.8s ease;
+}
+
+@keyframes card-sweep {
+  from {
+    transform: translateX(-130%);
+  }
+
+  to {
+    transform: translateX(130%);
+  }
+}
+
+.collection-summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+.collection-filters label {
+  width: auto;
+  min-width: 160px;
+}
+
+.collection-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sorts,
+.view-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sorts button,
+.view-modes button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: transparent;
+}
+
+.sorts button[aria-pressed="true"],
+.view-modes button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.card-open {
+  display: block;
+  position: relative;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: inherit;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  overflow: visible;
+  padding: 12px 24px 36px;
+}
+
+.card-grid .card-open:hover,
+.card-grid .card-open:focus-within {
+  z-index: 2;
+}
+
+.card-grid .card-stage {
+  width: 100%;
+}
+
+.card-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(900px, calc(100vh - 32px));
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: inherit;
+}
+
+.card-dialog::backdrop {
+  background: rgb(20 16 12 / 45%);
+}
+
+.card-dialog .card-stage {
+  width: min(280px, 100%);
+  margin-inline: auto;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.flip {
+  display: grid;
+}
+
+.flip-face,
+.flip-back {
+  grid-area: 1 / 1;
+}
+
+.flip-back {
+  align-self: start;
+  visibility: hidden;
+}
+
+.flip.is-flipped .flip-face {
+  visibility: hidden;
+}
+
+.flip.is-flipped .flip-back {
+  visibility: visible;
+}
+
+.detail-back {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 180px;
+  padding: 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card);
 }
 
-.card h3 {
+.detail-label {
   margin: 0;
-  font-size: 28px;
   font-weight: 650;
-  letter-spacing: -0.02em;
+}
+
+@media (min-width: 720px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .card-shadow {
+    background: rgb(0 0 0 / 62%);
+  }
+
+  .card[data-rarity="secret_rare"] {
+    background:
+      linear-gradient(var(--secret-ground), var(--secret-ground)) padding-box,
+      conic-gradient(
+        from var(--finish-angle),
+        var(--secret-ring),
+        var(--foil-3),
+        var(--foil-1),
+        var(--secret-ring)
+      ) border-box;
+  }
+
+  .card[data-rarity="ultra_rare"] .card-frame {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 36%),
+      inset 0 0 0 4px color-mix(in srgb, var(--metal) 45%, black);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-stage {
+    transition: none;
+  }
+
+  .card {
+    transform: none;
+  }
+
+  .card-shadow {
+    opacity: 0.4;
+    filter: blur(14px);
+    transform: translateY(10px) scale(0.92);
+  }
+
+  .card-glare,
+  .card-foil {
+    transition: none;
+    animation: none;
+  }
+
+  .card-glare {
+    opacity: 0;
+  }
+
+  .card[data-rarity="holo_rare"] .card-foil {
+    opacity: 0.42;
+  }
+
+  .flip {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .flip-face,
+  .flip-back,
+  .flip.is-flipped .flip-face,
+  .flip.is-flipped .flip-back {
+    visibility: visible;
+  }
+
+  .flip-toggle {
+    display: none;
+  }
 }
 
 .banner {

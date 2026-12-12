@@ -44,6 +44,8 @@ async fn library_round_trip() {
     assert_eq!(alpha["title"], "alpha");
     assert_eq!(alpha["watched"], false);
     assert_eq!(alpha["tags"], json!(["night"]));
+    assert_eq!(alpha["rarity"], "uncommon");
+    assert_eq!(alpha["pattern"], 0);
 
     let (status, _) = send(
         &app,
@@ -60,10 +62,37 @@ async fn library_round_trip() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["movies"][0]["title"], "alpha");
     assert_eq!(body["movies"][1]["title"], "Zebra");
+    assert_eq!(body["total"], 2);
+    assert_eq!(body["watched_count"], 0);
+    assert_eq!(body["catalog_tags"], json!(["night"]));
+    assert_eq!(body["movies"][0]["rarity"], "uncommon");
+
+    let (status, filtered) = send(
+        &app,
+        get("/api/movies?key=title&ascending=true&tag=night&rarity=uncommon"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(filtered["movies"].as_array().unwrap().len(), 1);
+    assert_eq!(filtered["movies"][0]["title"], "alpha");
+    assert_eq!(filtered["total"], 2);
+
+    let (status, filtered) = send(
+        &app,
+        get("/api/movies?key=rarity&ascending=true&rarity=common"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(filtered["movies"].as_array().unwrap().is_empty());
+    assert_eq!(filtered["total"], 2);
 
     let (status, picked) = send(
         &app,
-        send_json("POST", "/api/random", json!({ "year_from": null, "year_to": null })),
+        send_json(
+            "POST",
+            "/api/random",
+            json!({ "year_from": null, "year_to": null }),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -129,7 +158,10 @@ async fn library_round_trip() {
     assert!(body["path"].as_str().is_some_and(|path| !path.is_empty()));
 
     let missing = library.path().join("missing");
-    let missing_uri = format!("/api/browse?path={}", encode_query(&missing.to_string_lossy()));
+    let missing_uri = format!(
+        "/api/browse?path={}",
+        encode_query(&missing.to_string_lossy())
+    );
     let (status, body) = send(&app, get(&missing_uri)).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "not_a_directory");
@@ -156,10 +188,7 @@ async fn missing_paths_serve_the_interface() {
         AppState::build(config.path()).unwrap(),
         Some(interface.path().to_path_buf()),
     );
-    let response = app
-        .oneshot(get("/missing"))
-        .await
-        .unwrap();
+    let response = app.oneshot(get("/missing")).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
@@ -183,7 +212,19 @@ async fn rejects_bad_input() {
 
     let (status, body) = send(
         &app,
-        send_json("PUT", "/api/source", json!({ "path": file.to_string_lossy() })),
+        get("/api/movies?key=title&ascending=true&rarity=mythic"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "bad_request");
+
+    let (status, body) = send(
+        &app,
+        send_json(
+            "PUT",
+            "/api/source",
+            json!({ "path": file.to_string_lossy() }),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);

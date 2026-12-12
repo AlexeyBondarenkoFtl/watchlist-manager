@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type Movie } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import MovieCard from "$lib/MovieCard.svelte";
 
   let {
     sourcePath,
@@ -56,20 +57,6 @@
     }
   }
 
-  async function toggle(watched: boolean) {
-    if (!picked) {
-      return;
-    }
-    const previous = picked.watched;
-    picked.watched = watched;
-    try {
-      picked = await api.setWatched(picked.id, watched);
-      error = null;
-    } catch (caught) {
-      picked.watched = previous;
-      error = messageFor(caught instanceof ApiError ? caught.code : "io");
-    }
-  }
 </script>
 
 <section class="panel">
@@ -94,25 +81,7 @@
     {#if error}
       <p class="banner">{error}</p>
     {:else if picked}
-      <article class="card">
-        <h3>{picked.title}</h3>
-        <p class="muted">{picked.year ?? "Год не указан"}</p>
-        {#if picked.tags.length > 0}
-          <span class="tags">
-            {#each picked.tags as tag}
-              <span class="chip">{tag}</span>
-            {/each}
-          </span>
-        {/if}
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={picked.watched}
-            onclick={(event) => toggle(event.currentTarget.checked)}
-          />
-          Просмотрен
-        </label>
-      </article>
+      <MovieCard movie={picked} />
     {:else if looked}
       <p class="empty">Нет непросмотренных фильмов по этим параметрам.</p>
     {/if}

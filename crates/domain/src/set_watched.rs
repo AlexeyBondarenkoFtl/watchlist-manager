@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::error::DomainError;
-use crate::movie::{Movie, MovieId};
+use crate::movie::{rating_first, Movie, MovieId};
 use crate::repository::MovieRepository;
 
 pub struct SetWatched {
@@ -14,6 +14,6 @@ impl SetWatched {
     }
 
     pub fn execute(&self, id: &MovieId, watched: bool) -> Result<Movie, DomainError> {
-        self.repo.set_watched(id, watched)
+        self.repo.set_watched(id, watched).map(rating_first)
     }
 }

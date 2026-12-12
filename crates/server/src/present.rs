@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use watchlist_domain::{
-    DomainError, Movie, MovieList, NewMovie, RandomQuery, SortKey, SourceConfig, SourceKind,
+    card_face, DomainError, Movie, MovieCatalog, NewMovie, RandomQuery, Rarity, SortKey,
+    SourceConfig, SourceKind,
 };
 
 use crate::browse::DirectoryPage;
@@ -50,28 +51,39 @@ pub struct MovieBody {
     pub year: Option<u16>,
     pub watched: bool,
     pub tags: Vec<String>,
+    pub rarity: &'static str,
+    pub pattern: u8,
 }
 
 #[derive(Debug, Serialize)]
 pub struct MovieListBody {
     pub movies: Vec<MovieBody>,
     pub warnings: Vec<String>,
+    pub total: usize,
+    pub watched_count: usize,
+    pub catalog_tags: Vec<String>,
 }
 
 pub fn present_movie(movie: Movie) -> MovieBody {
+    let face = card_face(&movie.title, movie.year);
     MovieBody {
         id: movie.id.as_str().to_string(),
         title: movie.title,
         year: movie.year,
         watched: movie.watched,
         tags: movie.tags,
+        rarity: face.rarity.code(),
+        pattern: face.pattern,
     }
 }
 
-pub fn present_list(list: MovieList) -> MovieListBody {
+pub fn present_list(list: MovieCatalog) -> MovieListBody {
     MovieListBody {
         warnings: list.warnings,
         movies: list.movies.into_iter().map(present_movie).collect(),
+        total: list.total,
+        watched_count: list.watched_count,
+        catalog_tags: list.catalog_tags,
     }
 }
 
@@ -117,6 +129,12 @@ pub fn random_query(request: RandomRequest) -> RandomQuery {
 pub struct MovieQuery {
     pub key: String,
     pub ascending: bool,
+    #[serde(default)]
+    pub watched: Option<bool>,
+    #[serde(default)]
+    pub tag: Option<String>,
+    #[serde(default)]
+    pub rarity: Option<String>,
 }
 
 pub fn sort_key(value: &str) -> Option<SortKey> {
@@ -125,8 +143,13 @@ pub fn sort_key(value: &str) -> Option<SortKey> {
         "watched" => Some(SortKey::Watched),
         "year" => Some(SortKey::Year),
         "tags" => Some(SortKey::Tags),
+        "rarity" => Some(SortKey::Rarity),
         _ => None,
     }
+}
+
+pub fn rarity_query(value: &str) -> Option<Rarity> {
+    Rarity::parse(value)
 }
 
 #[derive(Debug, Default, Deserialize)]
