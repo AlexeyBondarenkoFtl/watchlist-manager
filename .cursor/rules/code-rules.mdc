@@ -7,13 +7,13 @@ alwaysApply: true
 
 When writing, changing, or refactoring code, follow `CODE_RULES.md`. Those rules are mandatory. Read the sections that cover the layer you touch before editing.
 
-Match the nearest file in the same crate. A new pattern needs a reason the nearest pattern cannot carry.
+Match the nearest file in the same layer. A new pattern needs a reason the nearest pattern cannot carry.
 
-- `watchlist-domain` holds movie rules and ports. It does not read files, speak HTTP, or know the page.
-- `watchlist-data` implements the ports on the filesystem.
-- `watchlist` maps HTTP to a use case and the result back to JSON. It listens on `127.0.0.1`.
-- `src` calls `api` and renders. Movie rules stay on the server.
+- `domain` holds movie rules and ports. It does not read IndexedDB, parse YAML, or know the page.
+- `data` stores each movie as markdown text in IndexedDB and implements the ports.
+- `host` builds the adapters, calls `execute`, and turns a refusal into an error code.
+- `src` calls `api` and renders. Movie rules stay out of the component.
 
-A use case is a type with `new` and `execute`. A new `DomainError` variant gets a branch in `error_code` and a line in `messages.ts`. A movie id is a single file name inside the library folder. An exception to a rule is a comment at that spot naming the practical cost.
+A use case is a class with a constructor and `execute`. A new `DomainError` variant gets a branch in `errorCode` and a line in `messages.ts`. A movie id is a single markdown file name. An exception to a rule is a comment at that spot naming the practical cost.
 
-Leave Rust formatting to `cargo fmt`. Leave commit subjects to the commit rule.
+Leave TypeScript layout to the neighboring file. Leave commit subjects to the commit rule.
