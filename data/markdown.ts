@@ -5,6 +5,9 @@ import { MovieId, type Movie } from "../domain/movie";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
 
+// Personal notes spell this key with a Latin "c" (U+0063). A Cyrillic "с" would miss the field.
+const personalWatchedKey = "\u0063мотрел?";
+
 export function parseMovie(fileName: string, text: string): ParsedMovie {
   const parts = splitDocument(text);
   if (parts === null) {
@@ -20,15 +23,17 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
   if (!isRecord(value)) {
     return { ok: false, reason: "frontmatter is not a map" };
   }
-  const title = value.title;
-  if (typeof title !== "string" || title.trim() === "") {
-    return { ok: false, reason: "missing title" };
+  const title = titleField(value.title, fileName);
+  if (!title.ok) {
+    return title;
   }
-  const year = yearField(value.year);
+  const year = yearField(Object.hasOwn(value, "year") ? value.year : value.год);
   if (!year.ok) {
     return year;
   }
-  const watched = boolField(value.watched);
+  const watched = boolField(
+    Object.hasOwn(value, "watched") ? value.watched : value[personalWatchedKey],
+  );
   if (!watched.ok) {
     return watched;
   }
@@ -40,7 +45,7 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
     ok: true,
     movie: {
       id: MovieId.new(fileName),
-      title,
+      title: title.title,
       year: year.year,
       watched: watched.value ?? false,
       tags: tags.tags,
@@ -67,9 +72,10 @@ export function withWatched(text: string, watched: boolean): Result<string> {
   if (document.errors.length > 0 || !isMap(document.contents)) {
     return err({ kind: "io" });
   }
-  // Only `watched` changes. Unknown keys and the text under the header stay,
-  // so a later field or a note is not discarded by a checkbox.
-  document.set("watched", watched);
+  // Only the watched flag changes, on the key the file already uses (`watched` or
+  // `cмотрел?`). Unknown keys and the text under the header stay, so a later
+  // field or a note is not discarded by a checkbox.
+  document.set(document.has("watched") ? "watched" : personalWatchedKey, watched);
   return ok(joinDocument(document.toString(), parts.body));
 }
 
@@ -119,6 +125,21 @@ function isControl(code: number): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function titleField(
+  value: unknown,
+  fileName: string,
+): { ok: true; title: string } | { ok: false; reason: string } {
+  if (typeof value === "string" && value.trim() !== "") {
+    return { ok: true, title: value };
+  }
+  // A personal note has no title key. The file name is the title; an empty stem still fails.
+  const stem = fileName.endsWith(".md") ? fileName.slice(0, -3) : fileName;
+  if (stem.trim() === "") {
+    return { ok: false, reason: "missing title" };
+  }
+  return { ok: true, title: stem };
 }
 
 function yearField(

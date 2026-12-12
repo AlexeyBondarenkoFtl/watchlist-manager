@@ -85,6 +85,73 @@ it("toggling watched keeps unknown frontmatter and the body", async () => {
   expect(value.year).toBe(1998);
 });
 
+it("reads a personal note and keeps its keys when watched changes", async () => {
+  const watchedKey = "\u0063мотрел?";
+  const named = "2001 год: Космическая одиссея.md";
+  const namedText = `---
+год: 1968
+${watchedKey}: true
+tags:
+- космос
+награда: 🙈
+---
+Текст под шапкой.
+`;
+  const emptyTags = `---
+год: 2007
+${watchedKey}: false
+tags:
+---
+`;
+  const repo = new IndexedDbMovieRepository(databaseName());
+  unwrap(
+    await repo.replace([
+      { name: named, text: namedText },
+      { name: "Афросамурай.md", text: emptyTags },
+    ]),
+  );
+
+  const list = unwrap(await repo.list());
+  expect(list.warnings).toEqual([]);
+
+  const odyssey = list.movies.find((movie) => movie.id.asStr() === named);
+  if (odyssey === undefined) {
+    throw new Error("missing film");
+  }
+  expect(odyssey.title).toBe("2001 год: Космическая одиссея");
+  expect(odyssey.year).toBe(1968);
+  expect(odyssey.watched).toBe(true);
+  expect(odyssey.tags).toEqual(["космос"]);
+
+  const samurai = list.movies.find((movie) => movie.title === "Афросамурай");
+  if (samurai === undefined) {
+    throw new Error("missing film");
+  }
+  expect(samurai.year).toBe(2007);
+  expect(samurai.watched).toBe(false);
+  expect(samurai.tags).toEqual([]);
+
+  const updated = unwrap(await new SetWatched(repo).execute(odyssey.id, false));
+  expect(updated.watched).toBe(false);
+
+  const stored = unwrap(await repo.readAll()).find((document) => document.name === named);
+  if (stored === undefined) {
+    throw new Error("missing file");
+  }
+  expect(stored.text).toContain("Текст под шапкой.");
+  const frontmatter = stored.text.split("---")[1];
+  const value = parse(frontmatter);
+  if (!isRecord(value)) {
+    throw new Error("frontmatter");
+  }
+  expect(value[watchedKey]).toBe(false);
+  expect(value.год).toBe(1968);
+  expect(value.награда).toBe("🙈");
+  expect("watched" in value).toBe(false);
+  expect("title" in value).toBe(false);
+  expect("year" in value).toBe(false);
+});
+
 it("adds a sanitized file and avoids a name collision", async () => {
   const repo = new IndexedDbMovieRepository(databaseName());
   const add = new AddMovie(repo);
