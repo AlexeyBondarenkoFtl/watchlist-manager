@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
+  import CollectionTab from "$lib/CollectionTab.svelte";
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
 
@@ -23,6 +24,8 @@
   let watched = $state(false);
   let formError = $state<string | null>(null);
   let saved = $state(false);
+  let view = $state<"list" | "collection">("list");
+  let revision = $state(0);
   let request = 0;
 
   const columns: { key: SortKey; label: string }[] = [
@@ -58,12 +61,15 @@
     const path = sourcePath;
     const key = sortKey;
     const asc = ascending;
-    if (!path) {
+    const mode = view;
+    if (!path || mode !== "list") {
       request += 1;
-      movies = [];
-      warnings = [];
-      error = null;
-      ready = false;
+      if (!path) {
+        movies = [];
+        warnings = [];
+        error = null;
+        ready = false;
+      }
       return;
     }
     ready = false;
@@ -126,21 +132,20 @@
       watched = false;
       formError = null;
       saved = true;
-      void load(path, sortKey, ascending);
+      if (view === "collection") {
+        revision += 1;
+      } else {
+        void load(path, sortKey, ascending);
+      }
     } catch (caught) {
       formError = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
 </script>
 
-<section class="panel">
+<section class="panel" class:collection={view === "collection"}>
   <h2>Список</h2>
-  {#if !sourcePath}
-    <div class="empty">
-      <p>Выберите папку с Markdown-файлами.</p>
-      <button class="primary" type="button" onclick={onChoose}>Выбрать папку</button>
-    </div>
-  {:else}
+  {#if sourcePath}
     <form class="add-row" onsubmit={submit}>
       <label class="field-title">
         Название
@@ -171,7 +176,21 @@
     {:else if saved}
       <p class="status">Фильм добавлен.</p>
     {/if}
-    {#if !ready}
+    <div class="view-modes" role="group" aria-label="Режим показа">
+      <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
+        Список
+      </button>
+      <button
+        type="button"
+        aria-pressed={view === "collection"}
+        onclick={() => (view = "collection")}
+      >
+        Коллекция
+      </button>
+    </div>
+    {#if view === "collection"}
+      <CollectionTab {sourcePath} {revision} />
+    {:else if !ready}
       <p class="muted">Загрузка…</p>
     {:else}
       {#if error}
@@ -232,5 +251,10 @@
         {/if}
       {/if}
     {/if}
+  {:else}
+    <div class="empty">
+      <p>Выберите папку с Markdown-файлами.</p>
+      <button class="primary" type="button" onclick={onChoose}>Выбрать папку</button>
+    </div>
   {/if}
 </section>
