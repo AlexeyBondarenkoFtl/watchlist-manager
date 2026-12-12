@@ -9,7 +9,7 @@ export { MovieId } from "./movie";
 export type { Movie, NewMovie } from "./movie";
 export { PickRandomMovie } from "./pickRandom";
 export type { IndexPicker, RandomQuery } from "./pickRandom";
-export { cardFace, rarityFromCode } from "./rarity";
+export { cardFace, rarityFromCode, rarityShare } from "./rarity";
 export type { CardFace, Rarity } from "./rarity";
 export type { MovieList, MovieRepository } from "./repository";
 export { SetWatched } from "./setWatched";

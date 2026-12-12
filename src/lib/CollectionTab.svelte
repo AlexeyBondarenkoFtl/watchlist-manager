@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { api, ApiError, type Movie, type Rarity, type SortKey } from "$lib/api";
+  import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
-  import Tags from "$lib/Tags.svelte";
 
   let {
     generation,
@@ -26,9 +25,7 @@
   let tagFilter = $state("");
   let rarityFilter = $state("");
   let selected = $state<Movie | null>(null);
-  let flipped = $state(false);
-  let stacked = $state(false);
-  let dialog = $state<HTMLDialogElement | null>(null);
+  let origin = $state<HTMLElement | null>(null);
   let previousGeneration = $state<number | null>(null);
   let request = 0;
 
@@ -119,24 +116,6 @@
     void load(opened, key, asc, watched, tag, rarity, stamp);
   });
 
-  $effect(() => {
-    const node = dialog;
-    const movie = selected;
-    if (!node) {
-      return;
-    }
-    if (movie && !node.open) {
-      node.showModal();
-    }
-    if (!movie && node.open) {
-      node.close();
-    }
-  });
-
-  onMount(() => {
-    stacked = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
-
   function chooseSort(key: SortKey) {
     if (sortKey === key) {
       ascending = !ascending;
@@ -146,14 +125,18 @@
     }
   }
 
-  function open(movie: Movie) {
+  function open(movie: Movie, event: MouseEvent) {
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
+    origin = button;
     selected = movie;
-    flipped = false;
   }
 
   function close() {
     selected = null;
-    flipped = false;
+    origin = null;
   }
 
   function replace(id: string, watched: boolean) {
@@ -245,7 +228,7 @@
     {:else}
       <div class="card-grid">
         {#each movies as movie (movie.id)}
-          <button class="card-open" type="button" onclick={() => open(movie)}>
+          <button class="card-open" type="button" onclick={(event) => open(movie, event)}>
             <MovieCard {movie} compact />
           </button>
         {/each}
@@ -261,59 +244,4 @@
   {/if}
 </div>
 
-<dialog
-  bind:this={dialog}
-  class="card-dialog"
-  aria-label={selected?.title ?? "Карточка"}
-  oncancel={close}
-  onclick={(event) => {
-    if (!dialog) {
-      return;
-    }
-    const rect = dialog.getBoundingClientRect();
-    const inside =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
-    if (!inside) {
-      close();
-    }
-  }}
->
-  {#if selected}
-    <div class="dialog-actions">
-      <button class="ghost flip-toggle" type="button" onclick={() => (flipped = !flipped)}>
-        {flipped ? "Лицевая сторона" : "Оборот"}
-      </button>
-      <button class="ghost" type="button" onclick={close}>Закрыть</button>
-    </div>
-    <div class="flip" class:is-flipped={flipped}>
-      <div class="flip-face" inert={!stacked && flipped ? true : undefined}>
-        <MovieCard movie={selected} />
-      </div>
-      <div class="flip-back" inert={!stacked && !flipped ? true : undefined}>
-        <div class="detail-back">
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={selected.watched}
-              onclick={(event) => {
-                if (selected) {
-                  void toggle(selected, event.currentTarget.checked);
-                }
-              }}
-            />
-            Просмотрен
-          </label>
-          <p class="detail-label">Теги</p>
-          {#if selected.tags.length === 0}
-            <p class="muted">Тегов нет.</p>
-          {:else}
-            <Tags tags={selected.tags} />
-          {/if}
-        </div>
-      </div>
-    </div>
-  {/if}
-</dialog>
+<CardDialog movie={selected} {origin} onclose={close} onwatched={(movie, watched) => void toggle(movie, watched)} />

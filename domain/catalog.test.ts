@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   AddMovie,
   cardFace,
+  rarityShare,
   ImportLibrary,
   ListMovies,
   MovieId,
@@ -274,6 +275,23 @@ it("assigns each rarity band from the hash", () => {
   expect(band(1939).rarity).toBe("ultra_rare");
   expect(band(1972).rarity).toBe("secret_rare");
   expect(band(1972).pattern).toBe(3);
+});
+
+it("counts each rarity as the width of its band", () => {
+  expect(rarityShare("common")).toBe(50);
+  expect(rarityShare("uncommon")).toBe(25);
+  expect(rarityShare("rare")).toBe(15);
+  expect(rarityShare("holo_rare")).toBe(7);
+  expect(rarityShare("ultra_rare")).toBe(2);
+  expect(rarityShare("secret_rare")).toBe(1);
+  const total =
+    rarityShare("common") +
+    rarityShare("uncommon") +
+    rarityShare("rare") +
+    rarityShare("holo_rare") +
+    rarityShare("ultra_rare") +
+    rarityShare("secret_rare");
+  expect(total).toBe(100);
 });
 
 it("sorts and filters cards without shrinking the catalog summary", async () => {

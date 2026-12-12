@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, ApiError, type Movie } from "$lib/api";
+  import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
 
@@ -10,12 +11,16 @@
   let picked = $state<Movie | null>(null);
   let looked = $state(false);
   let error = $state<string | null>(null);
+  let opened = $state(false);
+  let origin = $state<HTMLElement | null>(null);
 
   $effect(() => {
     generation;
     picked = null;
     looked = false;
     error = null;
+    opened = false;
+    origin = null;
   });
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
@@ -50,6 +55,32 @@
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
+
+  function open(event: MouseEvent) {
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLElement) || !picked) {
+      return;
+    }
+    origin = button;
+    opened = true;
+  }
+
+  function close() {
+    opened = false;
+    origin = null;
+  }
+
+  async function toggle(movie: Movie, watched: boolean) {
+    const previous = movie.watched;
+    picked = { ...movie, watched };
+    try {
+      picked = await api.setWatched(movie.id, watched);
+      error = null;
+    } catch (caught) {
+      picked = { ...movie, watched: previous };
+      error = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
 </script>
 
 <section class="panel">
@@ -68,8 +99,16 @@
   {#if error}
     <p class="banner">{error}</p>
   {:else if picked}
-    <MovieCard movie={picked} />
+    <button class="card-open random-card" type="button" onclick={open}>
+      <MovieCard movie={picked} />
+    </button>
   {:else if looked}
     <p class="empty">Нет непросмотренных фильмов по этим параметрам.</p>
   {/if}
+  <CardDialog
+    movie={opened ? picked : null}
+    {origin}
+    onclose={close}
+    onwatched={(movie, watched) => void toggle(movie, watched)}
+  />
 </section>
