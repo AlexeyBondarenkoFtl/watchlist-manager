@@ -19,11 +19,16 @@
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@types/node": "^26.6.12",
     "concurrently": "^9.2.1",
+    "fake-indexeddb": "^6.2.9",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
-    "vitest": "^4.0.18",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }

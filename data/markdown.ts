@@ -1,0 +1,201 @@
+import { isMap, parse, parseDocument, stringify } from "yaml";
+
+import { err, ok, type Result } from "../domain/error";
+import { MovieId, type Movie } from "../domain/movie";
+
+type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
+
+export function parseMovie(fileName: string, text: string): ParsedMovie {
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return { ok: false, reason: "no frontmatter" };
+  }
+  let value: unknown;
+  try {
+    value = parse(parts.frontmatter);
+  } catch (caught) {
+    const reason = caught instanceof Error ? caught.message : "unreadable frontmatter";
+    return { ok: false, reason };
+  }
+  if (!isRecord(value)) {
+    return { ok: false, reason: "frontmatter is not a map" };
+  }
+  const title = value.title;
+  if (typeof title !== "string" || title.trim() === "") {
+    return { ok: false, reason: "missing title" };
+  }
+  const year = yearField(value.year);
+  if (!year.ok) {
+    return year;
+  }
+  const watched = boolField(value.watched);
+  if (!watched.ok) {
+    return watched;
+  }
+  const tags = tagsField(value.tags);
+  if (!tags.ok) {
+    return tags;
+  }
+  return {
+    ok: true,
+    movie: {
+      id: MovieId.new(fileName),
+      title,
+      year: year.year,
+      watched: watched.value ?? false,
+      tags: tags.tags,
+    },
+  };
+}
+
+export function renderMovie(movie: Movie): string {
+  const mapping: Record<string, unknown> = { title: movie.title };
+  if (movie.year !== null) {
+    mapping.year = movie.year;
+  }
+  mapping.watched = movie.watched;
+  mapping.tags = movie.tags;
+  return joinDocument(stringify(mapping), "");
+}
+
+export function withWatched(text: string, watched: boolean): Result<string> {
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "movie_not_found" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  // Only `watched` changes. Unknown keys and the text under the header stay,
+  // so a later field or a note is not discarded by a checkbox.
+  document.set("watched", watched);
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+/** Windows forbids `<>:"/\|?*` plus trailing dots and spaces. Other Unicode stays. */
+export function allocateFileName(names: ReadonlySet<string>, title: string): string {
+  const stem = sanitizeFileStem(title);
+  const first = `${stem}.md`;
+  if (!names.has(first)) {
+    return first;
+  }
+  let suffix = 2;
+  for (;;) {
+    const candidate = `${stem}-${suffix}.md`;
+    if (!names.has(candidate)) {
+      return candidate;
+    }
+    suffix += 1;
+  }
+}
+
+function sanitizeFileStem(title: string): string {
+  let stem = "";
+  for (const character of title) {
+    const code = character.codePointAt(0);
+    if (code === undefined) {
+      continue;
+    }
+    if ("<>:\"/\\|?*".includes(character) || isControl(code)) {
+      continue;
+    }
+    stem += character;
+  }
+  stem = stem.trim();
+  while (stem.endsWith(".") || stem.endsWith(" ")) {
+    stem = stem.slice(0, -1);
+  }
+  stem = stem.trim();
+  if (stem.length === 0) {
+    return "movie";
+  }
+  return stem;
+}
+
+function isControl(code: number): boolean {
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function yearField(
+  value: unknown,
+): { ok: true; year: number | null } | { ok: false; reason: string } {
+  if (value === undefined || value === null) {
+    return { ok: true, year: null };
+  }
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 0xffff) {
+    return { ok: false, reason: "year is not a number" };
+  }
+  return { ok: true, year: value };
+}
+
+function boolField(
+  value: unknown,
+): { ok: true; value: boolean | null } | { ok: false; reason: string } {
+  if (value === undefined || value === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof value !== "boolean") {
+    return { ok: false, reason: "watched is not a boolean" };
+  }
+  return { ok: true, value };
+}
+
+function tagsField(value: unknown): { ok: true; tags: string[] } | { ok: false; reason: string } {
+  if (value === undefined || value === null) {
+    return { ok: true, tags: [] };
+  }
+  if (!Array.isArray(value)) {
+    return { ok: false, reason: "tags are not a list" };
+  }
+  const tags: string[] = [];
+  for (const tag of value) {
+    if (typeof tag !== "string") {
+      return { ok: false, reason: "tag is not text" };
+    }
+    tags.push(tag);
+  }
+  return { ok: true, tags };
+}
+
+function splitDocument(text: string): { frontmatter: string; body: string } | null {
+  const source = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  let rest: string;
+  if (source.startsWith("---\r\n")) {
+    rest = source.slice(5);
+  } else if (source.startsWith("---\n")) {
+    rest = source.slice(4);
+  } else {
+    return null;
+  }
+  let lineStart = 0;
+  for (let index = 0; index < rest.length; index += 1) {
+    if (rest[index] !== "\n") {
+      continue;
+    }
+    let end = index;
+    if (end > 0 && rest[end - 1] === "\r") {
+      end -= 1;
+    }
+    if (rest.slice(lineStart, end) === "---") {
+      return { frontmatter: rest.slice(0, lineStart), body: rest.slice(index + 1) };
+    }
+    lineStart = index + 1;
+  }
+  if (rest.slice(lineStart) === "---") {
+    return { frontmatter: rest.slice(0, lineStart), body: "" };
+  }
+  return null;
+}
+
+function joinDocument(yaml: string, body: string): string {
+  let content = yaml.startsWith("---\n") ? yaml.slice(4) : yaml;
+  if (!content.endsWith("\n")) {
+    content += "\n";
+  }
+  return `---\n${content}---\n${body}`;
+}

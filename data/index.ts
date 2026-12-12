@@ -1,0 +1,1 @@
+export { IndexedDbMovieRepository } from "./indexedDb";
