@@ -5,9 +5,13 @@
   let {
     movie,
     compact = false,
+    flippable = false,
+    flipped = false,
   }: {
     movie: Movie;
     compact?: boolean;
+    flippable?: boolean;
+    flipped?: boolean;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
@@ -69,7 +73,7 @@
     if (!(card instanceof HTMLElement)) {
       return null;
     }
-    const parent = card.parentElement;
+    const parent = card.closest(".card-stage");
     return parent instanceof HTMLElement ? parent : null;
   }
 
@@ -78,6 +82,16 @@
       window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
+  }
+
+  function level(): void {
+    const node = stage;
+    if (!node) {
+      return;
+    }
+    node.classList.remove("is-lifted", "is-pressed");
+    node.style.setProperty("--tilt-x", "0");
+    node.style.setProperty("--tilt-y", "0");
   }
 
   // A new film reuses this node, so the previous angle would otherwise stay.
@@ -92,49 +106,73 @@
       return;
     }
     shownId = id;
-    node.classList.remove("is-lifted", "is-pressed");
-    node.style.setProperty("--tilt-x", "0");
-    node.style.setProperty("--tilt-y", "0");
+    level();
+  });
+
+  // A flip starts from a flat card. The tilt lives on the stage, not on the turning face.
+  $effect(() => {
+    flipped;
+    level();
   });
 </script>
 
-<div class="card-stage" bind:this={stage}>
+<div class="card-stage" bind:this={stage} style:--finish-angle={finishAngle(movie.pattern)}>
   <div class="card-shadow" aria-hidden="true"></div>
-  <article
-    class="card"
-    class:is-compact={compact}
-    data-rarity={movie.rarity}
-    data-pattern={movie.pattern}
-    style:--finish-angle={finishAngle(movie.pattern)}
-    onpointerdown={press}
-    onpointerup={release}
-    onpointermove={tilt}
-    onpointerleave={rest}
-    onpointercancel={rest}
-  >
-    <div class="card-texture" aria-hidden="true"></div>
-    <div class="card-foil" aria-hidden="true"></div>
-    <div class="card-glare" aria-hidden="true"></div>
-    <div class="card-frame">
-      <header class="card-head">
-        <p class="card-year">{movie.year ?? "Год не указан"}</p>
-        <p class="card-rarity">{labels[movie.rarity]}</p>
-      </header>
-      <div class="card-art">
-        <h3 title={movie.title}>{movie.title}</h3>
+  <div class="card-tilt">
+    <div class="card-flip" class:is-flipped={flippable && flipped}>
+      <div class="card-face" inert={flippable && flipped ? true : undefined}>
+        <article
+          class="card"
+          class:is-compact={compact}
+          data-rarity={movie.rarity}
+          data-pattern={movie.pattern}
+          onpointerdown={press}
+          onpointerup={release}
+          onpointermove={tilt}
+          onpointerleave={rest}
+          onpointercancel={rest}
+        >
+          <div class="card-texture" aria-hidden="true"></div>
+          <div class="card-foil" aria-hidden="true"></div>
+          <div class="card-glare" aria-hidden="true"></div>
+          <div class="card-frame">
+            <header class="card-head">
+              <p class="card-year">{movie.year ?? "Год не указан"}</p>
+              <p class="card-rarity">{labels[movie.rarity]}</p>
+            </header>
+            <div class="card-art">
+              <h3 title={movie.title}>{movie.title}</h3>
+            </div>
+            {#if movie.tags.length > 0}
+              <footer class="card-foot">
+                <Tags tags={movie.tags} limit={compact ? 2 : undefined} />
+              </footer>
+            {/if}
+          </div>
+        </article>
       </div>
-      <footer class="card-foot">
-        <p class="card-status">
-          {#if movie.watched}
-            <span class="card-stamp">Смотрел</span>
-          {:else}
-            Буду смотреть
-          {/if}
-        </p>
-        {#if movie.tags.length > 0}
-          <Tags tags={movie.tags} limit={compact ? 2 : undefined} />
-        {/if}
-      </footer>
+      {#if flippable}
+        <div class="card-face card-face-back" inert={!flipped ? true : undefined} aria-hidden={flipped ? undefined : true}>
+          <article
+            class="card card-back"
+            aria-label="Оборот"
+            data-rarity={movie.rarity}
+            data-pattern={movie.pattern}
+            onpointerdown={press}
+            onpointerup={release}
+            onpointermove={tilt}
+            onpointerleave={rest}
+            onpointercancel={rest}
+          >
+            <div class="card-texture" aria-hidden="true"></div>
+            <div class="card-foil" aria-hidden="true"></div>
+            <div class="card-glare" aria-hidden="true"></div>
+            <div class="card-frame">
+              <div class="card-back-mark"></div>
+            </div>
+          </article>
+        </div>
+      {/if}
     </div>
-  </article>
+  </div>
 </div>

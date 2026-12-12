@@ -36,6 +36,32 @@ export function rarityFromCode(value: string): Rarity | null {
   return null;
 }
 
+/** Inclusive last hash bucket of each band. 0..99 covers every film. */
+const BANDS: readonly { rarity: Rarity; last: number }[] = [
+  { rarity: "common", last: 49 },
+  { rarity: "uncommon", last: 74 },
+  { rarity: "rare", last: 89 },
+  { rarity: "holo_rare", last: 96 },
+  { rarity: "ultra_rare", last: 98 },
+  { rarity: "secret_rare", last: 99 },
+];
+
+/**
+ * Films out of 100 that land on this rarity.
+ * The count is the width of the same band `rarityBand` uses.
+ */
+export function rarityShare(rarity: Rarity): number {
+  let start = 0;
+  for (const band of BANDS) {
+    const width = band.last - start + 1;
+    if (band.rarity === rarity) {
+      return width;
+    }
+    start = band.last + 1;
+  }
+  return 0;
+}
+
 /** The same title and year always return the same face. Tags and watched do not enter the key. */
 export function cardFace(title: string, year: number | null): CardFace {
   const hash = fnv1a32(utf8(faceKey(title, year)));
@@ -98,10 +124,10 @@ function fnv1a32(bytes: Uint8Array): number {
 }
 
 function rarityBand(value: number): Rarity {
-  if (value <= 49) return "common";
-  if (value <= 74) return "uncommon";
-  if (value <= 89) return "rare";
-  if (value <= 96) return "holo_rare";
-  if (value <= 98) return "ultra_rare";
+  for (const band of BANDS) {
+    if (value <= band.last) {
+      return band.rarity;
+    }
+  }
   return "secret_rare";
 }

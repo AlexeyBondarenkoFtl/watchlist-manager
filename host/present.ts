@@ -1,7 +1,7 @@
 import type { DomainError } from "../domain/error";
 import type { Movie, MovieCatalog } from "../domain/index";
 import { MovieId } from "../domain/movie";
-import { cardFace, type Rarity } from "../domain/rarity";
+import { cardFace, rarityShare, type Rarity } from "../domain/rarity";
 
 export type MovieBody = {
   id: string;
@@ -11,6 +11,8 @@ export type MovieBody = {
   tags: string[];
   rarity: Rarity;
   pattern: number;
+  /** Films out of 100 that land on this rarity. */
+  share: number;
 };
 
 export type MovieListBody = {
@@ -44,6 +46,7 @@ export function presentMovie(movie: Movie): MovieBody {
     tags: movie.tags,
     rarity: face.rarity,
     pattern: face.pattern,
+    share: rarityShare(face.rarity),
   };
 }
 

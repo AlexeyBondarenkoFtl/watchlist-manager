@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { MovieId, cardFace } from "../domain/index";
+import { MovieId, cardFace, rarityShare } from "../domain/index";
 import { errorCode, presentMovie } from "./present";
 
 it("maps each domain refusal to its code", () => {
@@ -22,4 +22,5 @@ it("puts the card face on the movie the page sees", () => {
   expect(movie.id).toBe("Белый.md");
   expect(movie.rarity).toBe(face.rarity);
   expect(movie.pattern).toBe(face.pattern);
+  expect(movie.share).toBe(rarityShare(face.rarity));
 });
