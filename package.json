@@ -4,13 +4,12 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web \"npm run server\" \"vite dev\"",
-    "server": "cargo run -p watchlist -- --port 1421 --no-open",
+    "dev": "vite dev",
     "build": "vite build",
-    "start": "cargo run -p watchlist --release",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "tsc -p tsconfig.layers.json && vitest run",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
   },
   "license": "MIT",
@@ -18,10 +17,16 @@
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
-    "concurrently": "^9.2.1",
+    "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "yaml": "^2.9.1"
   }
 }

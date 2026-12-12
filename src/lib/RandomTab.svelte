@@ -3,13 +3,7 @@
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
 
-  let {
-    sourcePath,
-    onChoose,
-  }: {
-    sourcePath: string | null;
-    onChoose: () => void;
-  } = $props();
+  let { generation }: { generation: number } = $props();
 
   let yearFrom = $state("");
   let yearTo = $state("");
@@ -18,7 +12,7 @@
   let error = $state<string | null>(null);
 
   $effect(() => {
-    sourcePath;
+    generation;
     picked = null;
     looked = false;
     error = null;
@@ -56,34 +50,26 @@
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
-
 </script>
 
 <section class="panel">
   <h2>Случайный фильм</h2>
-  {#if !sourcePath}
-    <div class="empty">
-      <p>Выберите папку с Markdown-файлами.</p>
-      <button class="primary" type="button" onclick={onChoose}>Выбрать папку</button>
-    </div>
-  {:else}
-    <div class="filters">
-      <label>
-        Год от
-        <input bind:value={yearFrom} type="text" inputmode="numeric" />
-      </label>
-      <label>
-        Год до
-        <input bind:value={yearTo} type="text" inputmode="numeric" />
-      </label>
-      <button class="primary" type="button" onclick={choose}>Выбрать</button>
-    </div>
-    {#if error}
-      <p class="banner">{error}</p>
-    {:else if picked}
-      <MovieCard movie={picked} />
-    {:else if looked}
-      <p class="empty">Нет непросмотренных фильмов по этим параметрам.</p>
-    {/if}
+  <div class="filters">
+    <label>
+      Год от
+      <input bind:value={yearFrom} type="text" inputmode="numeric" />
+    </label>
+    <label>
+      Год до
+      <input bind:value={yearTo} type="text" inputmode="numeric" />
+    </label>
+    <button class="primary" type="button" onclick={choose}>Выбрать</button>
+  </div>
+  {#if error}
+    <p class="banner">{error}</p>
+  {:else if picked}
+    <MovieCard movie={picked} />
+  {:else if looked}
+    <p class="empty">Нет непросмотренных фильмов по этим параметрам.</p>
   {/if}
 </section>

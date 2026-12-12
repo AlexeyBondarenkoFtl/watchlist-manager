@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api, ApiError, type Source } from "$lib/api";
-  import FolderPicker from "$lib/FolderPicker.svelte";
+  import { api, ApiError, type ImportReport } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
+  import { readTransfer, saveZip } from "$lib/transfer";
 
   type Tab = "list" | "random";
 
@@ -14,34 +13,52 @@
   ];
 
   let tab = $state<Tab>("list");
-  let source = $state<Source | null>(null);
+  let generation = $state(0);
   let notice = $state<string | null>(null);
-  let picking = $state(false);
+  let fileInput = $state<HTMLInputElement | null>(null);
+  let folderInput = $state<HTMLInputElement | null>(null);
 
-  onMount(() => {
-    void api
-      .getSource()
-      .then((saved) => {
-        source = saved;
-      })
-      .catch((caught) => {
-        notice = messageFor(caught instanceof ApiError ? caught.code : "io");
-      });
-  });
-
-  function shortPath(path: string): string {
-    const parts = path.split(/[/\\]/).filter(Boolean);
-    return parts.slice(-2).join("/");
+  async function takeFiles(input: HTMLInputElement) {
+    const files = input.files === null ? [] : [...input.files];
+    input.value = "";
+    if (files.length === 0) {
+      return;
+    }
+    try {
+      const report = await api.importLibrary(await readTransfer(files));
+      if (report.stored > 0) {
+        generation += 1;
+      }
+      notice = importNotice(report);
+    } catch (caught) {
+      notice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
   }
 
-  function chooseFolder() {
-    picking = true;
+  function importNotice(report: ImportReport): string | null {
+    if (report.stored === 0) {
+      return "В выбранных файлах нет Markdown.";
+    }
+    if (report.skipped.length > 0) {
+      return "Часть файлов пропущена.";
+    }
+    return null;
   }
 
-  async function useFolder(path: string) {
-    source = await api.setSource(path);
-    notice = null;
-    picking = false;
+  async function exportLibrary() {
+    try {
+      saveZip(await api.exportLibrary());
+      notice = null;
+    } catch (caught) {
+      notice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
+  function onFiles(event: Event) {
+    const input = event.currentTarget;
+    if (input instanceof HTMLInputElement) {
+      void takeFiles(input);
+    }
   }
 </script>
 
@@ -61,25 +78,36 @@
       {/each}
     </nav>
     <div class="source">
-      <p class="source-path" title={source?.path ?? ""}>
-        {source ? shortPath(source.path) : "Папка не выбрана"}
-      </p>
+      <p class="source-path">Импорт заменяет библиотеку.</p>
       {#if notice}
         <p class="banner">{notice}</p>
       {/if}
-      <button class="ghost" type="button" onclick={chooseFolder}>
-        {source ? "Сменить папку" : "Выбрать папку"}
-      </button>
+      <button class="ghost" type="button" onclick={() => fileInput?.click()}>Импорт</button>
+      <button class="ghost" type="button" onclick={() => folderInput?.click()}>Папка</button>
+      <button class="ghost" type="button" onclick={() => void exportLibrary()}>Экспорт</button>
+      <input
+        bind:this={fileInput}
+        type="file"
+        multiple
+        accept=".md,.zip,text/markdown,application/zip"
+        hidden
+        onchange={onFiles}
+      />
+      <input
+        bind:this={folderInput}
+        type="file"
+        multiple
+        webkitdirectory
+        hidden
+        onchange={onFiles}
+      />
     </div>
   </aside>
   <main class="content">
     {#if tab === "list"}
-      <ListTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
+      <ListTab {generation} />
     {:else}
-      <RandomTab sourcePath={source?.path ?? null} onChoose={chooseFolder} />
+      <RandomTab {generation} />
     {/if}
   </main>
-  {#if picking}
-    <FolderPicker onClose={() => (picking = false)} onSelect={useFolder} />
-  {/if}
 </div>

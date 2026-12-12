@@ -1,6 +1,9 @@
-// The Rust server serves this static build. There is no Node server.
+// The page is a static build. There is no Node server.
 import adapter from "@sveltejs/adapter-static";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
+
+const configured = process.env.BASE_PATH ?? "";
+const base = configured === "/" ? "" : configured.replace(/\/$/, "");
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -9,6 +12,9 @@ const config = {
     adapter: adapter({
       fallback: "index.html",
     }),
+    paths: {
+      base,
+    },
   },
 };
 
