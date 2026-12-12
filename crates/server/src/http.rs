@@ -10,14 +10,16 @@ use axum::Router;
 use tower_http::services::{ServeDir, ServeFile};
 use watchlist_data::MarkdownMovieRepository;
 use watchlist_domain::{
-    AddMovie, DomainError, ListMovies, MovieId, PickRandomMovie, SetLibraryPath, SetWatched, Sort,
+    AddMovie, CatalogQuery, DomainError, ListMovies, MovieId, PickRandomMovie, SetLibraryPath,
+    SetWatched, Sort,
 };
 
 use crate::browse::list_directory;
 use crate::present::{
-    error_code, present_browse, present_list, present_movie, present_source, random_query, sort_key,
-    BrowseBody, BrowseQuery, ErrorBody, MovieBody, MovieListBody, MovieQuery, NewMovieRequest,
-    RandomRequest, SourceBody, SourceRequest, WatchedRequest, BAD_REQUEST,
+    error_code, present_browse, present_list, present_movie, present_source, random_query,
+    rarity_query, sort_key, BrowseBody, BrowseQuery, ErrorBody, MovieBody, MovieListBody,
+    MovieQuery, NewMovieRequest, RandomRequest, SourceBody, SourceRequest, WatchedRequest,
+    BAD_REQUEST,
 };
 use crate::state::AppState;
 
@@ -45,7 +47,9 @@ struct ApiFailure {
 
 impl ApiFailure {
     fn domain(error: DomainError) -> Self {
-        Self { code: error_code(&error) }
+        Self {
+            code: error_code(&error),
+        }
     }
 
     fn bad_request() -> Self {
@@ -84,10 +88,19 @@ async fn list_movies(
 ) -> Result<Json<MovieListBody>, ApiFailure> {
     let Query(query) = query.map_err(|_| ApiFailure::bad_request())?;
     let key = sort_key(&query.key).ok_or_else(ApiFailure::bad_request)?;
+    let rarity = match query.rarity.as_deref() {
+        None => None,
+        Some(value) => Some(rarity_query(value).ok_or_else(ApiFailure::bad_request)?),
+    };
     let list = ListMovies::new(state.repository().map_err(ApiFailure::domain)?)
-        .execute(Sort {
-            key,
-            ascending: query.ascending,
+        .execute(CatalogQuery {
+            sort: Sort {
+                key,
+                ascending: query.ascending,
+            },
+            watched: query.watched,
+            tag: query.tag,
+            rarity,
         })
         .map_err(ApiFailure::domain)?;
     Ok(Json(present_list(list)))
