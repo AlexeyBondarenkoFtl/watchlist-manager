@@ -4,13 +4,7 @@
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
 
-  let {
-    sourcePath,
-    onChoose,
-  }: {
-    sourcePath: string | null;
-    onChoose: () => void;
-  } = $props();
+  let { generation }: { generation: number } = $props();
 
   let movies = $state<Movie[]>([]);
   let warnings = $state<string[]>([]);
@@ -35,11 +29,11 @@
     { key: "tags", label: "Теги" },
   ];
 
-  async function load(path: string, key: SortKey, asc: boolean) {
+  async function load(opened: number, key: SortKey, asc: boolean) {
     const current = ++request;
     try {
       const list = await api.listMovies(key, asc);
-      if (current !== request || path !== sourcePath || key !== sortKey || asc !== ascending) {
+      if (current !== request || opened !== generation || key !== sortKey || asc !== ascending) {
         return;
       }
       movies = list.movies;
@@ -47,7 +41,7 @@
       error = null;
       ready = true;
     } catch (caught) {
-      if (current !== request || path !== sourcePath) {
+      if (current !== request || opened !== generation) {
         return;
       }
       movies = [];
@@ -58,22 +52,16 @@
   }
 
   $effect(() => {
-    const path = sourcePath;
+    const opened = generation;
     const key = sortKey;
     const asc = ascending;
     const mode = view;
-    if (!path || mode !== "list") {
+    if (mode !== "list") {
       request += 1;
-      if (!path) {
-        movies = [];
-        warnings = [];
-        error = null;
-        ready = false;
-      }
       return;
     }
     ready = false;
-    void load(path, key, asc);
+    void load(opened, key, asc);
   });
 
   function chooseSort(key: SortKey) {
@@ -105,10 +93,6 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     saved = false;
-    const path = sourcePath;
-    if (!path) {
-      return;
-    }
     if (title.trim() === "") {
       formError = "Введите название.";
       return;
@@ -135,7 +119,7 @@
       if (view === "collection") {
         revision += 1;
       } else {
-        void load(path, sortKey, ascending);
+        void load(generation, sortKey, ascending);
       }
     } catch (caught) {
       formError = messageFor(caught instanceof ApiError ? caught.code : "io");
@@ -145,8 +129,7 @@
 
 <section class="panel" class:collection={view === "collection"}>
   <h2>Список</h2>
-  {#if sourcePath}
-    <form class="add-row" onsubmit={submit}>
+  <form class="add-row" onsubmit={submit}>
       <label class="field-title">
         Название
         <input bind:value={title} type="text" name="title" autocomplete="off" />
@@ -170,7 +153,7 @@
         />
       </label>
       <button class="primary" type="submit">Добавить</button>
-    </form>
+  </form>
     {#if formError}
       <p class="banner">{formError}</p>
     {:else if saved}
@@ -189,7 +172,7 @@
       </button>
     </div>
     {#if view === "collection"}
-      <CollectionTab {sourcePath} {revision} />
+      <CollectionTab {generation} {revision} />
     {:else if !ready}
       <p class="muted">Загрузка…</p>
     {:else}
@@ -251,10 +234,4 @@
         {/if}
       {/if}
     {/if}
-  {:else}
-    <div class="empty">
-      <p>Выберите папку с Markdown-файлами.</p>
-      <button class="primary" type="button" onclick={onChoose}>Выбрать папку</button>
-    </div>
-  {/if}
 </section>

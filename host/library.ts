@@ -14,7 +14,23 @@ import {
   type Result,
   type SortKey,
 } from "../domain/index";
-import { movieId, presentList, presentMovie, type MovieBody, type MovieListBody } from "./present";
+import {
+  errorCode,
+  movieId,
+  presentList,
+  presentMovie,
+  type MovieBody,
+  type MovieListBody,
+} from "./present";
+
+export type Answer<T> = { ok: true; value: T } | { ok: false; code: string };
+
+function coded<T>(result: Result<T>): Answer<T> {
+  if (!result.ok) {
+    return { ok: false, code: errorCode(result.error) };
+  }
+  return result;
+}
 
 class RandPicker implements IndexPicker {
   pick(len: number): number | null {
@@ -38,7 +54,7 @@ export async function listMovies(
   key: SortKey,
   ascending: boolean,
   filters: MovieFilters = {},
-): Promise<Result<MovieListBody>> {
+): Promise<Answer<MovieListBody>> {
   const listed = await new ListMovies(repository).execute({
     sort: { key, ascending },
     watched: filters.watched ?? null,
@@ -46,45 +62,47 @@ export async function listMovies(
     rarity: filters.rarity ?? null,
   });
   if (!listed.ok) {
-    return listed;
+    return coded(listed);
   }
-  return ok(presentList(listed.value));
+  return coded(ok(presentList(listed.value)));
 }
 
-export async function addMovie(draft: NewMovie): Promise<Result<MovieBody>> {
+export async function addMovie(draft: NewMovie): Promise<Answer<MovieBody>> {
   const saved = await new AddMovie(repository).execute(draft);
   if (!saved.ok) {
-    return saved;
+    return coded(saved);
   }
-  return ok(presentMovie(saved.value));
+  return coded(ok(presentMovie(saved.value)));
 }
 
-export async function setWatched(id: string, watched: boolean): Promise<Result<MovieBody>> {
+export async function setWatched(id: string, watched: boolean): Promise<Answer<MovieBody>> {
   const updated = await new SetWatched(repository).execute(movieId(id), watched);
   if (!updated.ok) {
-    return updated;
+    return coded(updated);
   }
-  return ok(presentMovie(updated.value));
+  return coded(ok(presentMovie(updated.value)));
 }
 
 export async function randomMovie(
   yearFrom: number | null,
   yearTo: number | null,
-): Promise<Result<MovieBody | null>> {
+): Promise<Answer<MovieBody | null>> {
   const picked = await new PickRandomMovie(repository, random).execute({ yearFrom, yearTo });
   if (!picked.ok) {
-    return picked;
+    return coded(picked);
   }
   if (picked.value === null) {
-    return ok(null);
+    return coded(ok(null));
   }
-  return ok(presentMovie(picked.value));
+  return coded(ok(presentMovie(picked.value)));
 }
 
-export function importLibrary(files: LibraryDocument[]): Promise<Result<ImportReport>> {
-  return new ImportLibrary(repository).execute(files);
+export async function importLibrary(files: LibraryDocument[]): Promise<Answer<ImportReport>> {
+  return coded(await new ImportLibrary(repository).execute(files));
 }
 
-export function exportLibrary(): Promise<Result<LibraryDocument[]>> {
-  return repository.readAll();
+export async function exportLibrary(): Promise<Answer<LibraryDocument[]>> {
+  return coded(await repository.readAll());
 }
+
+export type { ImportReport, LibraryDocument, Rarity, SortKey };

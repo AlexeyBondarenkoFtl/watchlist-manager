@@ -4,7 +4,7 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web \"npm run server\" \"vite dev\"",
+    "dev": "vite dev",
     "server": "cargo run -p watchlist -- --port 1421 --no-open",
     "build": "vite build",
     "start": "cargo run -p watchlist --release",
@@ -29,6 +29,7 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "yaml": "^2.9.1"
   }
 }

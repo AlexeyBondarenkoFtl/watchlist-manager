@@ -6,10 +6,10 @@
   import Tags from "$lib/Tags.svelte";
 
   let {
-    sourcePath,
+    generation,
     revision,
   }: {
-    sourcePath: string;
+    generation: number;
     revision: number;
   } = $props();
 
@@ -29,7 +29,7 @@
   let flipped = $state(false);
   let stacked = $state(false);
   let dialog = $state<HTMLDialogElement | null>(null);
-  let previousPath = $state<string | null>(null);
+  let previousGeneration = $state<number | null>(null);
   let request = 0;
 
   const sorts: { key: SortKey; label: string }[] = [
@@ -49,7 +49,7 @@
   ];
 
   async function load(
-    path: string,
+    opened: number,
     key: SortKey,
     asc: boolean,
     watched: string,
@@ -66,7 +66,7 @@
       });
       if (
         current !== request ||
-        path !== sourcePath ||
+        opened !== generation ||
         key !== sortKey ||
         asc !== ascending ||
         watched !== watchedFilter ||
@@ -84,7 +84,7 @@
       error = null;
       ready = true;
     } catch (caught) {
-      if (current !== request || path !== sourcePath) {
+      if (current !== request || opened !== generation) {
         return;
       }
       movies = [];
@@ -98,37 +98,25 @@
   }
 
   $effect(() => {
-    if (sourcePath === previousPath) {
+    if (generation === previousGeneration) {
       return;
     }
-    previousPath = sourcePath;
+    previousGeneration = generation;
     watchedFilter = "all";
     tagFilter = "";
     rarityFilter = "";
   });
 
   $effect(() => {
-    const path = sourcePath;
+    const opened = generation;
     const key = sortKey;
     const asc = ascending;
     const watched = watchedFilter;
     const tag = tagFilter;
     const rarity = rarityFilter;
     const stamp = revision;
-    if (!path) {
-      request += 1;
-      movies = [];
-      warnings = [];
-      catalogTags = [];
-      total = 0;
-      watchedCount = 0;
-      error = null;
-      ready = false;
-      selected = null;
-      return;
-    }
     ready = false;
-    void load(path, key, asc, watched, tag, rarity, stamp);
+    void load(opened, key, asc, watched, tag, rarity, stamp);
   });
 
   $effect(() => {
@@ -186,10 +174,7 @@
         selected = updated;
       }
       error = null;
-      const path = sourcePath;
-      if (path) {
-        void load(path, sortKey, ascending, watchedFilter, tagFilter, rarityFilter, revision);
-      }
+      void load(generation, sortKey, ascending, watchedFilter, tagFilter, rarityFilter, revision);
     } catch (caught) {
       replace(movie.id, previous);
       watchedCount += previous ? 1 : -1;
