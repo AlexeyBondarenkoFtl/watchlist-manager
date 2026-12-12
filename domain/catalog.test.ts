@@ -1,0 +1,536 @@
+import { expect, it } from "vitest";
+
+import {
+  AddMovie,
+  cardFace,
+  ImportLibrary,
+  ListMovies,
+  MovieId,
+  PickRandomMovie,
+  SetWatched,
+  ok,
+  type CatalogQuery,
+  type IndexPicker,
+  type LibraryArchive,
+  type LibraryDocument,
+  type Movie,
+  type MovieCatalog,
+  type MovieList,
+  type MovieRepository,
+  type NewMovie,
+  type RandomQuery,
+  type Rarity,
+  type Result,
+  type Sort,
+} from "./index";
+
+it("sorts the festival catalog by every column", async () => {
+  const repo = catalogRepo();
+  const titles = async (sort: Sort) =>
+    (await catalogOf(repo, sort)).movies.map((movie) => movie.title);
+
+  expect(await titles({ key: "title", ascending: true })).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Черновик немого крика",
+    "Шашлык, поданный на поминках",
+  ]);
+  expect(await titles({ key: "title", ascending: false })).toEqual([
+    "Шашлык, поданный на поминках",
+    "Черновик немого крика",
+    "Тёща молчит, пылесос работает",
+    "Кукла с вешалки секонд-хенда",
+    "Кетчуп, поднятый из-под земли",
+    "Жених и три неразрезанных торта",
+    "Pizza Poltergeist, Grey Print",
+  ]);
+  expect(await titles({ key: "year", ascending: true })).toEqual([
+    "Кетчуп, поднятый из-под земли",
+    "Жених и три неразрезанных торта",
+    "Pizza Poltergeist, Grey Print",
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Кукла с вешалки секонд-хенда",
+    "Черновик немого крика",
+  ]);
+  expect(await titles({ key: "year", ascending: false })).toEqual([
+    "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Pizza Poltergeist, Grey Print",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Черновик немого крика",
+  ]);
+  expect(await titles({ key: "watched", ascending: true })).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Черновик немого крика",
+    "Шашлык, поданный на поминках",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+  ]);
+  expect(await titles({ key: "watched", ascending: false })).toEqual([
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Черновик немого крика",
+    "Шашлык, поданный на поминках",
+  ]);
+  expect(await titles({ key: "tags", ascending: true })).toEqual([
+    "Шашлык, поданный на поминках",
+    "Тёща молчит, пылесос работает",
+    "Жених и три неразрезанных торта",
+    "Кукла с вешалки секонд-хенда",
+    "Кетчуп, поднятый из-под земли",
+    "Черновик немого крика",
+    "Pizza Poltergeist, Grey Print",
+  ]);
+  expect(await titles({ key: "tags", ascending: false })).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Кетчуп, поднятый из-под земли",
+    "Черновик немого крика",
+    "Кукла с вешалки секонд-хенда",
+    "Жених и три неразрезанных торта",
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+  ]);
+});
+
+it("rejects an empty title and a year outside 1888 2100", async () => {
+  const repo = emptyRepo();
+  const add = new AddMovie(repo);
+
+  expect(await add.execute(draft("   ", 2014, false, []))).toEqual({
+    ok: false,
+    error: { kind: "empty_title" },
+  });
+  expect(await add.execute(draft("Тёща молчит, пылесос работает", 1887, false, []))).toEqual({
+    ok: false,
+    error: { kind: "year_out_of_range" },
+  });
+  expect(await add.execute(draft("Тёща молчит, пылесос работает", 2101, false, []))).toEqual({
+    ok: false,
+    error: { kind: "year_out_of_range" },
+  });
+
+  const saved = unwrap(
+    await add.execute(
+      draft("  Тёща молчит, пылесос работает  ", 1888, false, [" быт ", "быт", "  ", "комедия"]),
+    ),
+  );
+  expect(saved.title).toBe("Тёща молчит, пылесос работает");
+  expect(saved.year).toBe(1888);
+  expect(saved.tags).toEqual(["быт", "комедия"]);
+  expect(unwrap(await repo.list()).movies).toHaveLength(1);
+});
+
+it("shows a stored score first without rewriting it", async () => {
+  const repo = new MemoryRepo([
+    film("Комедия с оценкой", 2001, false, ["комедия", "8 / 10", "быт", "8/10", "2/10", "10 / 10"]),
+    film("Без оценки", 2000, false, ["0/10", "11/10", "мой тег", "8 / 10 баллов"]),
+  ]);
+
+  const listed = await catalogOf(repo, { key: "title", ascending: true });
+  expect(tagsOf(listed.movies, "Комедия с оценкой")).toEqual([
+    "8/10",
+    "2/10",
+    "10/10",
+    "комедия",
+    "быт",
+  ]);
+  expect(tagsOf(listed.movies, "Без оценки")).toEqual(["0/10", "11/10", "мой тег", "8 / 10 баллов"]);
+  expect(tagsOf(unwrap(await repo.list()).movies, "Комедия с оценкой")).toEqual([
+    "комедия",
+    "8 / 10",
+    "быт",
+    "8/10",
+    "2/10",
+    "10 / 10",
+  ]);
+
+  const picked = unwrap(await new PickRandomMovie(repo, new FixedPicker(0)).execute(openYears()));
+  if (picked === null) {
+    throw new Error("missing pick");
+  }
+  expect(picked.title).toBe("Комедия с оценкой");
+  expect(picked.tags).toEqual(["8/10", "2/10", "10/10", "комедия", "быт"]);
+
+  const updated = unwrap(await new SetWatched(repo).execute(picked.id, true));
+  expect(updated.watched).toBe(true);
+  expect(updated.tags).toEqual(["8/10", "2/10", "10/10", "комедия", "быт"]);
+  expect(tagsOf(unwrap(await repo.list()).movies, "Комедия с оценкой")).toEqual([
+    "комедия",
+    "8 / 10",
+    "быт",
+    "8/10",
+    "2/10",
+    "10 / 10",
+  ]);
+});
+
+it("stores a score without spaces and returns it first", async () => {
+  const repo = emptyRepo();
+  const saved = unwrap(
+    await new AddMovie(repo).execute(
+      draft("Ночной сеанс", 1999, false, ["хоррор", "  8 / 10  ", "8/10"]),
+    ),
+  );
+  expect(saved.tags).toEqual(["8/10", "хоррор"]);
+  expect(tagsOf(unwrap(await repo.list()).movies, "Ночной сеанс")).toEqual(["хоррор", "8/10"]);
+});
+
+it("sorts tags by the stored sequence when a score sits in the middle", async () => {
+  const repo = new MemoryRepo([
+    film("Яблоко", 2001, false, ["комедия", "1/10"]),
+    film("Арбуз", 2002, false, ["драма", "9/10"]),
+  ]);
+  const titles = async (ascending: boolean) =>
+    (await catalogOf(repo, { key: "tags", ascending })).movies;
+
+  const ascending = await titles(true);
+  expect(ascending.map((movie) => movie.title)).toEqual(["Арбуз", "Яблоко"]);
+  expect(ascending[0]?.tags).toEqual(["9/10", "драма"]);
+  expect(ascending[1]?.tags).toEqual(["1/10", "комедия"]);
+});
+
+it("toggles watched through the repository", async () => {
+  const repo = catalogRepo();
+  const id = MovieId.new("Жених и три неразрезанных торта.md");
+  const updated = unwrap(await new SetWatched(repo).execute(id, false));
+  expect(updated.watched).toBe(false);
+  expect(updated.id.asStr()).toBe(id.asStr());
+});
+
+it("picks unwatched films inside the year window", async () => {
+  const repo = catalogRepo();
+  const names = async (query: RandomQuery, index: number) => {
+    const picked = unwrap(await new PickRandomMovie(repo, new FixedPicker(index)).execute(query));
+    return picked?.title ?? null;
+  };
+
+  const unwatched = [
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Черновик немого крика",
+    "Шашлык, поданный на поминках",
+  ];
+  const picked = await Promise.all(unwatched.map((_, index) => names(openYears(), index)));
+  expect(picked.sort()).toEqual([...unwatched].sort());
+
+  expect(await names({ yearFrom: 1990, yearTo: 2005 }, 0)).toBe("Pizza Poltergeist, Grey Print");
+
+  const from2014 = { yearFrom: 2014, yearTo: 2014 };
+  expect(await names(from2014, 0)).toBe("Тёща молчит, пылесос работает");
+  expect(await names(from2014, 1)).toBe("Шашлык, поданный на поминках");
+
+  expect(await names({ yearFrom: 1980, yearTo: 1990 }, 0)).toBeNull();
+});
+
+it("gives the same face to the same title and year", () => {
+  const face = cardFace("  Белый   ", 2000);
+  expect(face).toEqual(cardFace("белый", 2000));
+  expect(face.rarity).toBe("uncommon");
+  expect(face.pattern).toBe(1);
+  expect(cardFace("Белый", 2001)).not.toEqual(face);
+});
+
+it("keeps a missing year on its own face", () => {
+  const face = cardFace("Черновик немого крика", null);
+  expect(face.rarity).toBe("rare");
+  expect(face.pattern).toBe(3);
+  expect(face).toEqual(cardFace("  Черновик   немого   крика ", null));
+  // An omitted year is an empty field, not year 0.
+  expect(face).not.toEqual(cardFace("Черновик немого крика", 0));
+});
+
+it("assigns each rarity band from the hash", () => {
+  const edge = (year: number) => cardFace("Edge", year);
+  expect(edge(42)).toEqual(cardFace("Edge", 42));
+  expect(edge(42).rarity).toBe("common");
+  expect(edge(42).pattern).toBe(3);
+  expect(edge(153).rarity).toBe("common");
+  expect(edge(31).rarity).toBe("uncommon");
+  expect(edge(31).pattern).toBe(1);
+  expect(edge(106).rarity).toBe("rare");
+  expect(edge(48).rarity).toBe("holo_rare");
+  expect(edge(48).pattern).toBe(2);
+  expect(edge(9).rarity).toBe("ultra_rare");
+  expect(edge(9).pattern).toBe(1);
+
+  const band = (year: number) => cardFace("Band", year);
+  expect(band(1890).rarity).toBe("common");
+  expect(band(1889).rarity).toBe("uncommon");
+  expect(band(1889).pattern).toBe(2);
+  expect(band(1893).rarity).toBe("rare");
+  expect(band(1888).rarity).toBe("holo_rare");
+  expect(band(1939).rarity).toBe("ultra_rare");
+  expect(band(1972).rarity).toBe("secret_rare");
+  expect(band(1972).pattern).toBe(3);
+});
+
+it("sorts and filters cards without shrinking the catalog summary", async () => {
+  const repo = catalogRepo();
+  const open = async (
+    sort: Sort,
+    watched: boolean | null,
+    tag: string | null,
+    rarity: Rarity | null,
+  ) => unwrap(await new ListMovies(repo).execute({ sort, watched, tag, rarity }));
+  const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
+  const byTitle: Sort = { key: "title", ascending: true };
+  const byRarity: Sort = { key: "rarity", ascending: true };
+
+  const full = await open(byRarity, null, null, null);
+  expect(full.total).toBe(7);
+  expect(full.watchedCount).toBe(2);
+  expect(full.catalogTags).toEqual(["быт", "комедия", "кукла", "пицца", "торт", "хоррор"]);
+  expect(titles(full)).toEqual([
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Черновик немого крика",
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+  ]);
+
+  const secretFirst = await open({ key: "rarity", ascending: false }, null, null, null);
+  expect(titles(secretFirst)).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+    "Черновик немого крика",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+  ]);
+
+  const watched = await open(byTitle, true, null, null);
+  expect(watched.total).toBe(7);
+  expect(watched.watchedCount).toBe(2);
+  expect(watched.catalogTags).toHaveLength(6);
+  expect(titles(watched)).toEqual([
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+  ]);
+
+  const blank = await open(byTitle, null, "   ", null);
+  expect(blank.movies).toHaveLength(7);
+
+  const horror = await open(byTitle, null, "хоррор", null);
+  expect(horror.total).toBe(7);
+  expect(titles(horror)).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Кетчуп, поднятый из-под земли",
+    "Кукла с вешалки секонд-хенда",
+    "Черновик немого крика",
+  ]);
+
+  const holo = await open(byTitle, null, null, "holo_rare");
+  expect(holo.total).toBe(7);
+  expect(titles(holo)).toEqual([
+    "Pizza Poltergeist, Grey Print",
+    "Кукла с вешалки секонд-хенда",
+  ]);
+  expect(cardFace("Pizza Poltergeist, Grey Print", 2003).rarity).toBe("holo_rare");
+});
+
+it("matches a score by its shown tag", async () => {
+  const listed = unwrap(
+    await new ListMovies(
+      new MemoryRepo([film("Комедия с оценкой", 2001, false, ["комедия", "8 / 10"])]),
+    ).execute({
+      sort: { key: "title", ascending: true },
+      watched: true,
+      tag: "8/10",
+      rarity: null,
+    }),
+  );
+  expect(listed.movies).toEqual([]);
+  expect(listed.total).toBe(1);
+  expect(listed.watchedCount).toBe(0);
+  expect(listed.catalogTags).toEqual(["8/10", "комедия"]);
+
+  const shown = unwrap(
+    await new ListMovies(
+      new MemoryRepo([
+        film("Комедия с оценкой", 2001, true, ["комедия", "8 / 10", "быт"]),
+        film("Без оценки", 2000, false, ["мой тег"]),
+      ]),
+    ).execute({
+      sort: { key: "title", ascending: true },
+      watched: null,
+      tag: "8/10",
+      rarity: null,
+    }),
+  );
+  expect(shown.movies).toHaveLength(1);
+  const matched = shown.movies[0];
+  if (matched === undefined) {
+    throw new Error("missing movie");
+  }
+  expect(matched.title).toBe("Комедия с оценкой");
+  expect(shown.total).toBe(2);
+  expect(cardFace(matched.title, matched.year)).toEqual(cardFace("Комедия с оценкой", 2001));
+});
+
+it("keeps the first file when a name is repeated and leaves the library when nothing qualifies", async () => {
+  const archive = new MemoryArchive();
+  archive.documents = [{ name: "kept.md", text: "stay" }];
+  const importer = new ImportLibrary(archive);
+
+  const empty = unwrap(
+    await importer.execute([
+      { name: "notes.txt", text: "no" },
+      { name: "../outside.md", text: "no" },
+      { name: "", text: "no" },
+    ]),
+  );
+  expect(empty.stored).toBe(0);
+  expect(archive.replaced).toBe(0);
+  expect(archive.documents).toEqual([{ name: "kept.md", text: "stay" }]);
+
+  const imported = unwrap(
+    await importer.execute([
+      { name: "a.md", text: "first" },
+      { name: "a.md", text: "second" },
+      { name: "b.md", text: "yes" },
+      { name: "plain.txt", text: "no" },
+    ]),
+  );
+  expect(imported.stored).toBe(2);
+  expect(imported.skipped).toEqual(["a.md", "plain.txt"]);
+  expect(archive.documents).toEqual([
+    { name: "a.md", text: "first" },
+    { name: "b.md", text: "yes" },
+  ]);
+});
+
+async function catalogOf(repo: MovieRepository, sort: Sort): Promise<MovieCatalog> {
+  return unwrap(await new ListMovies(repo).execute(query(sort)));
+}
+
+function query(sort: Sort): CatalogQuery {
+  return { sort, watched: null, tag: null, rarity: null };
+}
+
+function draft(title: string, year: number, watched: boolean, tags: string[]): NewMovie {
+  return { title, year, watched, tags };
+}
+
+function catalogRepo(): MemoryRepo {
+  return new MemoryRepo(catalog());
+}
+
+function emptyRepo(): MemoryRepo {
+  return new MemoryRepo([]);
+}
+
+/** Stored out of title order so the sort tests have something to rearrange. */
+function catalog(): Movie[] {
+  return [
+    film("Тёща молчит, пылесос работает", 2014, false, ["комедия", "быт"]),
+    film("Шашлык, поданный на поминках", 2014, false, ["комедия"]),
+    film("Кукла с вешалки секонд-хенда", 2021, false, ["кукла", "хоррор"]),
+    film("Pizza Poltergeist, Grey Print", 2003, false, ["хоррор", "пицца"]),
+    film("Жених и три неразрезанных торта", 1998, true, ["комедия", "торт"]),
+    film("Кетчуп, поднятый из-под земли", 1986, true, ["хоррор"]),
+    film("Черновик немого крика", null, false, ["хоррор"]),
+  ];
+}
+
+function tagsOf(movies: Movie[], title: string): string[] {
+  const movie = movies.find((item) => item.title === title);
+  if (movie === undefined) {
+    throw new Error(title);
+  }
+  return movie.tags;
+}
+
+function film(title: string, year: number | null, watched: boolean, tags: string[]): Movie {
+  return {
+    id: MovieId.new(`${title}.md`),
+    title,
+    year,
+    watched,
+    tags,
+  };
+}
+
+function openYears(): RandomQuery {
+  return { yearFrom: null, yearTo: null };
+}
+
+function unwrap<T>(result: Result<T>): T {
+  if (!result.ok) {
+    throw new Error(result.error.kind);
+  }
+  return result.value;
+}
+
+class MemoryRepo implements MovieRepository {
+  constructor(private readonly movies: Movie[]) {}
+
+  async list(): Promise<Result<MovieList>> {
+    return ok({ movies: this.movies.map(cloneMovie), warnings: [] });
+  }
+
+  async add(movie: NewMovie): Promise<Result<Movie>> {
+    const saved = film(movie.title, movie.year, movie.watched, [...movie.tags]);
+    this.movies.push(saved);
+    return ok(cloneMovie(saved));
+  }
+
+  async setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>> {
+    const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
+    if (movie === undefined) {
+      return { ok: false, error: { kind: "movie_not_found" } };
+    }
+    movie.watched = watched;
+    return ok(cloneMovie(movie));
+  }
+}
+
+function cloneMovie(movie: Movie): Movie {
+  return {
+    id: movie.id,
+    title: movie.title,
+    year: movie.year,
+    watched: movie.watched,
+    tags: [...movie.tags],
+  };
+}
+
+class FixedPicker implements IndexPicker {
+  constructor(private readonly index: number) {}
+
+  pick(len: number): number | null {
+    if (len === 0) {
+      return null;
+    }
+    return this.index;
+  }
+}
+
+class MemoryArchive implements LibraryArchive {
+  documents: LibraryDocument[] = [];
+  replaced = 0;
+
+  async replace(documents: LibraryDocument[]): Promise<Result<void>> {
+    this.documents = documents.map((document) => ({ ...document }));
+    this.replaced += 1;
+    return ok(undefined);
+  }
+
+  async readAll(): Promise<Result<LibraryDocument[]>> {
+    return ok(this.documents.map((document) => ({ ...document })));
+  }
+}

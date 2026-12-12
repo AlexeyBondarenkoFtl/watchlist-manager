@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "tsc -p tsconfig.layers.json && vitest run",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
   },
   "license": "MIT",
@@ -21,6 +22,7 @@
     "concurrently": "^9.2.1",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
+    "vitest": "^4.0.18",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"
   }

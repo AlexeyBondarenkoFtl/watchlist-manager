@@ -1,0 +1,84 @@
+/** File name inside the library folder. The title can change later without renaming the file. */
+export class MovieId {
+  readonly value: string;
+
+  private constructor(value: string) {
+    this.value = value;
+  }
+
+  static new(value: string): MovieId {
+    return new MovieId(value);
+  }
+
+  asStr(): string {
+    return this.value;
+  }
+}
+
+export type Movie = {
+  id: MovieId;
+  title: string;
+  year: number | null;
+  watched: boolean;
+  tags: string[];
+};
+
+/** A movie the user is adding. The year is required here; files that already exist may omit it. */
+export type NewMovie = {
+  title: string;
+  year: number;
+  watched: boolean;
+  tags: string[];
+};
+
+/** A score is one of `1/10` through `10/10`. Spaces inside that tag are not part of the score. */
+export function isRating(tag: string): boolean {
+  return (
+    tag === "1/10" ||
+    tag === "2/10" ||
+    tag === "3/10" ||
+    tag === "4/10" ||
+    tag === "5/10" ||
+    tag === "6/10" ||
+    tag === "7/10" ||
+    tag === "8/10" ||
+    tag === "9/10" ||
+    tag === "10/10"
+  );
+}
+
+/** Drop whitespace when the tag is a score. Any other tag is returned unchanged. */
+export function canonicalizeTag(tag: string): string {
+  const compact = [...tag].filter((character) => !/\s/u.test(character)).join("");
+  if (isRating(compact)) {
+    return compact;
+  }
+  return tag;
+}
+
+/**
+ * Scores come first, without spaces, in the order they were stored.
+ * Two stored spellings of the same score become one tag.
+ */
+export function ratingFirst(movie: Movie): Movie {
+  const ratings: string[] = [];
+  const rest: string[] = [];
+  for (const tag of movie.tags) {
+    const shown = canonicalizeTag(tag);
+    if (isRating(shown)) {
+      if (ratings.includes(shown)) {
+        continue;
+      }
+      ratings.push(shown);
+    } else {
+      rest.push(tag);
+    }
+  }
+  return {
+    id: movie.id,
+    title: movie.title,
+    year: movie.year,
+    watched: movie.watched,
+    tags: [...ratings, ...rest],
+  };
+}

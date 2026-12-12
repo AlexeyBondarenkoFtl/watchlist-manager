@@ -1,0 +1,15 @@
+export type DomainError =
+  | { kind: "empty_title" }
+  | { kind: "year_out_of_range" }
+  | { kind: "movie_not_found" }
+  | { kind: "io" };
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: DomainError };
+
+export function ok<T>(value: T): Result<T> {
+  return { ok: true, value };
+}
+
+export function err<T>(error: DomainError): Result<T> {
+  return { ok: false, error };
+}
