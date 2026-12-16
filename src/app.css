@@ -814,7 +814,7 @@ select {
 }
 
 .card[data-rarity="rare"] .rarity-mark,
-.card[data-rarity="ultra_rare"] .card-rarity .rarity-mark {
+.card[data-rarity="ultra_rare"] .rarity-mark {
   color: var(--metal);
 }
 
@@ -834,7 +834,7 @@ select {
   border-color: color-mix(in srgb, var(--secret-star) 45%, transparent);
 }
 
-.card[data-rarity="secret_rare"] .card-rarity .rarity-mark {
+.card[data-rarity="secret_rare"] .rarity-mark {
   color: var(--secret-star);
 }
 
@@ -950,11 +950,6 @@ select {
 .card[data-rarity="ultra_rare"] .card-frame {
   border-color: var(--metal);
   box-shadow: none;
-}
-
-/* The emblem is a fraction of the frame. Front padding would shrink it. */
-.card-back[data-rarity="ultra_rare"] .card-frame {
-  padding: 0;
 }
 
 .card[data-rarity="ultra_rare"] .card-art {
@@ -1156,67 +1151,17 @@ select {
 
 .card-back-mark {
   width: 34%;
-  aspect-ratio: 1;
 }
 
-.card-back[data-rarity="common"] .card-back-mark {
-  width: 52%;
-  height: 18%;
-  aspect-ratio: auto;
-  border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--line));
-  border-radius: 999px;
+.card-back .rarity-mark {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%));
 }
 
-.card-back[data-rarity="uncommon"] .card-back-mark {
-  border: 1.5px solid var(--clay);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    transparent 56%,
-    color-mix(in srgb, var(--clay) 55%, transparent) 57% 68%,
-    transparent 69%
-  );
-}
-
-.card-back[data-rarity="rare"] .card-back-mark {
-  width: 22%;
-  background: var(--metal);
-  transform: rotate(45deg);
-}
-
-.card-back[data-rarity="holo_rare"] .card-back-mark {
-  border-radius: 12px;
-  background: linear-gradient(
-    var(--finish-angle),
-    var(--foil-1),
-    var(--foil-3),
-    var(--foil-5),
-    var(--foil-2)
-  );
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
-}
-
-.card-back[data-rarity="ultra_rare"] .card-back-mark {
-  border: 2px solid var(--metal);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--metal) 45%, transparent);
-}
-
-.card-back[data-rarity="secret_rare"] .card-back-mark {
-  width: 22%;
-  background: var(--secret-star);
-  clip-path: polygon(
-    50% 0%,
-    61% 35%,
-    98% 35%,
-    68% 57%,
-    79% 91%,
-    50% 70%,
-    21% 91%,
-    32% 57%,
-    2% 35%,
-    39% 35%
-  );
+.card-back[data-rarity="holo_rare"] .rarity-mark {
+  color: var(--foil-2);
 }
 
 .card-open.is-source {
