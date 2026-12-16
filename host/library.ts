@@ -48,6 +48,7 @@ export type MovieFilters = {
   watched?: boolean;
   tag?: string;
   rarity?: Rarity;
+  title?: string;
 };
 
 export async function listMovies(
@@ -60,6 +61,7 @@ export async function listMovies(
     watched: filters.watched ?? null,
     tag: filters.tag ?? null,
     rarity: filters.rarity ?? null,
+    title: filters.title ?? null,
   });
   if (!listed.ok) {
     return coded(listed);
