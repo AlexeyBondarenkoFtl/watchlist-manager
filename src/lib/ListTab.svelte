@@ -1,16 +1,17 @@
 <script lang="ts">
   import ArrowDownAZ from "@lucide/svelte/icons/arrow-down-a-z";
-  import Calendar from "@lucide/svelte/icons/calendar";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
-  import Eye from "@lucide/svelte/icons/eye";
-  import Film from "@lucide/svelte/icons/film";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Library from "@lucide/svelte/icons/library";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
+  import Search from "@lucide/svelte/icons/search";
   import TagsIcon from "@lucide/svelte/icons/tags";
+  import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
+  import { tick } from "svelte";
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
+  import AddMovieDialog from "$lib/AddMovieDialog.svelte";
   import CollectionTab from "$lib/CollectionTab.svelte";
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
@@ -18,20 +19,41 @@
   let { generation }: { generation: number } = $props();
 
   let movies = $state<Movie[]>([]);
+  let collectionMovies = $state<Movie[]>([]);
   let warnings = $state<string[]>([]);
   let error = $state<string | null>(null);
   let ready = $state(false);
   let sortKey = $state<SortKey>("year");
   let ascending = $state(true);
-  let title = $state("");
-  let year = $state("");
-  let tags = $state("");
-  let watched = $state(false);
+  let query = $state("");
   let formError = $state<string | null>(null);
   let saved = $state(false);
+  let adding = $state(false);
   let view = $state<"list" | "collection">("list");
   let revision = $state(0);
+  let menuOpen = $state(false);
+  let active = $state(0);
+  let dialogOpen = $state(false);
+  let dialogTitle = $state("");
+  let dialogYear = $state("");
+  let dialogWatched = $state(false);
+  let dialogTags = $state("");
+  let listPick = $state<string | null>(null);
+  let listPickStamp = $state(0);
+  let collectionPickId = $state<string | null>(null);
+  let collectionPick = $state(0);
+  let finderRoot = $state<HTMLDivElement | null>(null);
+  let tableWrap = $state<HTMLDivElement | null>(null);
   let request = 0;
+  let seenListPick = 0;
+
+  // A trailing four-digit token is the release year for the add dialog.
+  // The catalog search uses the title in front of it, so "Взвод 1964"
+  // still finds a movie named "Взвод". A bare year stays in the search text.
+  const yearSuffix = /^(.*\S)\s+(\d{4})$/;
+
+  const finder = $derived(readFinder(query));
+  const suggestions = $derived(view === "collection" ? collectionMovies : movies);
 
   const columns: { key: SortKey; label: string; icon: LucideIcon }[] = [
     { key: "title", label: "Название", icon: ArrowDownAZ },
@@ -40,11 +62,35 @@
     { key: "tags", label: "Теги", icon: TagsIcon },
   ];
 
-  async function load(opened: number, key: SortKey, asc: boolean) {
+  function readFinder(raw: string): { typed: string; title: string; year: string; search: string } {
+    const typed = raw.trim();
+    const matched = yearSuffix.exec(typed);
+    if (matched === null) {
+      return { typed, title: typed, year: "", search: typed };
+    }
+    const title = matched[1] ?? "";
+    const year = matched[2] ?? "";
+    if (title === "") {
+      return { typed, title: typed, year: "", search: typed };
+    }
+    return { typed, title, year, search: title };
+  }
+
+  function optionId(index: number): string {
+    return `finder-option-${index}`;
+  }
+
+  async function load(opened: number, key: SortKey, asc: boolean, title: string) {
     const current = ++request;
     try {
-      const list = await api.listMovies(key, asc);
-      if (current !== request || opened !== generation || key !== sortKey || asc !== ascending) {
+      const list = await api.listMovies(key, asc, { title: title || undefined });
+      if (
+        current !== request ||
+        opened !== generation ||
+        key !== sortKey ||
+        asc !== ascending ||
+        title !== finder.search
+      ) {
         return;
       }
       movies = list.movies;
@@ -63,16 +109,69 @@
   }
 
   $effect(() => {
+    if (view === "collection") {
+      return;
+    }
+    // The collection list is only meaningful in that view. Drop a late response
+    // that lands after the screen has returned to the table.
+    if (collectionMovies.length > 0) {
+      collectionMovies = [];
+    }
+  });
+
+  $effect(() => {
     const opened = generation;
     const key = sortKey;
     const asc = ascending;
     const mode = view;
+    const title = finder.search;
     if (mode !== "list") {
       request += 1;
       return;
     }
-    ready = false;
-    void load(opened, key, asc);
+    void load(opened, key, asc, title);
+  });
+
+  $effect(() => {
+    const count = 1 + suggestions.length;
+    if (active > count - 1) {
+      active = 0;
+    }
+  });
+
+  $effect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const root = finderRoot;
+    const close = (event: PointerEvent) => {
+      if (root && event.target instanceof Node && root.contains(event.target)) {
+        return;
+      }
+      menuOpen = false;
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  });
+
+  $effect(() => {
+    const stamp = listPickStamp;
+    const id = listPick;
+    const wrap = tableWrap;
+    const mode = view;
+    const listed = movies;
+    if (stamp === 0 || id === null || stamp === seenListPick || mode !== "list" || wrap === null) {
+      return;
+    }
+    if (!listed.some((movie) => movie.id === id)) {
+      return;
+    }
+    const row = wrap.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!(row instanceof HTMLElement)) {
+      return;
+    }
+    seenListPick = stamp;
+    row.scrollIntoView({ block: "nearest" });
   });
 
   function chooseSort(key: SortKey) {
@@ -101,167 +200,321 @@
     }
   }
 
-  async function submit(event: SubmitEvent) {
-    event.preventDefault();
+  function takeCollection(listed: Movie[]) {
+    collectionMovies = listed;
+  }
+
+  function onInput() {
     saved = false;
-    if (title.trim() === "") {
+    listPick = null;
+    active = 0;
+    menuOpen = query.trim() !== "";
+  }
+
+  function onFocus() {
+    if (query.trim() !== "") {
+      menuOpen = true;
+    }
+  }
+
+  function clearQuery() {
+    query = "";
+    menuOpen = false;
+    listPick = null;
+    active = 0;
+    saved = false;
+  }
+
+  function reveal(index: number) {
+    void tick().then(() => {
+      document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function onFinderKey(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      if (menuOpen) {
+        event.preventDefault();
+        menuOpen = false;
+      }
+      return;
+    }
+    if (finder.typed === "") {
+      return;
+    }
+    const count = 1 + suggestions.length;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (!menuOpen) {
+        menuOpen = true;
+        active = 0;
+        reveal(0);
+        return;
+      }
+      active = (active + 1) % count;
+      reveal(active);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!menuOpen) {
+        menuOpen = true;
+        active = count - 1;
+        reveal(active);
+        return;
+      }
+      active = (active - 1 + count) % count;
+      reveal(active);
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      choose(menuOpen ? active : 0);
+    }
+  }
+
+  function choose(index: number) {
+    if (index === 0) {
+      openAdd();
+      return;
+    }
+    const movie = suggestions[index - 1];
+    if (movie === undefined) {
+      return;
+    }
+    menuOpen = false;
+    if (view === "collection") {
+      collectionPickId = movie.id;
+      collectionPick += 1;
+      return;
+    }
+    listPick = movie.id;
+    listPickStamp += 1;
+  }
+
+  function openAdd() {
+    menuOpen = false;
+    dialogTitle = finder.title;
+    dialogYear = finder.year;
+    dialogWatched = false;
+    dialogTags = "";
+    formError = null;
+    saved = false;
+    dialogOpen = true;
+  }
+
+  async function confirmAdd(draft: { title: string; year: string; watched: boolean; tags: string }) {
+    if (adding) {
+      return;
+    }
+    saved = false;
+    if (draft.title.trim() === "") {
       formError = "Введите название.";
       return;
     }
-    const yearText = String(year ?? "").trim();
+    const yearText = draft.year.trim();
     const parsedYear = Number(yearText);
     if (yearText === "" || !Number.isInteger(parsedYear)) {
       formError = "Введите год.";
       return;
     }
+    adding = true;
     try {
       await api.addMovie({
-        title,
+        title: draft.title,
         year: parsedYear,
-        watched,
-        tags: tags.split(","),
+        watched: draft.watched,
+        tags: draft.tags.split(","),
       });
-      title = "";
-      year = "";
-      tags = "";
-      watched = false;
+      query = "";
+      menuOpen = false;
+      dialogOpen = false;
       formError = null;
       saved = true;
+      listPick = null;
       if (view === "collection") {
         revision += 1;
-      } else {
-        void load(generation, sortKey, ascending);
       }
     } catch (caught) {
       formError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      adding = false;
     }
+  }
+
+  function closeAdd() {
+    if (adding) {
+      return;
+    }
+    dialogOpen = false;
   }
 </script>
 
 <section class="panel" class:collection={view === "collection"}>
   <h2>Список</h2>
-  <form class="add-row" onsubmit={submit}>
-      <label class="field-title">
-        <span class="with-icon">
-          <Film class="icon" aria-hidden="true" />
-          Название
-        </span>
-        <input bind:value={title} type="text" name="title" autocomplete="off" />
-      </label>
-      <label class="field-status">
-        <span class="with-icon">
-          <Eye class="icon" aria-hidden="true" />
-          Статус
-        </span>
-        <input bind:checked={watched} type="checkbox" name="watched" aria-label="Просмотрен" />
-      </label>
-      <label class="field-year">
-        <span class="with-icon">
-          <Calendar class="icon" aria-hidden="true" />
-          Год
-        </span>
-        <input bind:value={year} type="text" inputmode="numeric" name="year" />
-      </label>
-      <label class="field-tags">
-        <span class="with-icon">
-          <TagsIcon class="icon" aria-hidden="true" />
-          Теги
-        </span>
-        <input
-          bind:value={tags}
-          type="text"
-          name="tags"
-          autocomplete="off"
-          placeholder="через запятую"
-        />
-      </label>
-      <button class="primary" type="submit">
-        <Plus class="icon" aria-hidden="true" />
-        Добавить
-      </button>
-  </form>
-    {#if formError}
-      <p class="banner">{formError}</p>
-    {:else if saved}
-      <p class="status">Фильм добавлен.</p>
-    {/if}
-    <div class="view-modes" role="group" aria-label="Режим показа">
-      <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
-        <LayoutGrid class="icon" aria-hidden="true" />
-        Список
-      </button>
-      <button
-        type="button"
-        aria-pressed={view === "collection"}
-        onclick={() => (view = "collection")}
-      >
-        <Library class="icon" aria-hidden="true" />
-        Коллекция
-      </button>
+  <div class="finder" bind:this={finderRoot}>
+    <div class="finder-field">
+      <Search class="icon" aria-hidden="true" />
+      <input
+        bind:value={query}
+        type="text"
+        role="combobox"
+        aria-expanded={menuOpen}
+        aria-controls="finder-list"
+        aria-activedescendant={menuOpen ? optionId(active) : undefined}
+        aria-autocomplete="list"
+        aria-label="Поиск или новый фильм"
+        autocomplete="off"
+        placeholder="Поиск или новый фильм"
+        oninput={onInput}
+        onfocus={onFocus}
+        onkeydown={onFinderKey}
+      />
+      {#if query !== ""}
+        <button
+          class="finder-clear"
+          type="button"
+          aria-label="Очистить"
+          onmousedown={(event) => event.preventDefault()}
+          onclick={clearQuery}
+        >
+          <X class="icon" aria-hidden="true" />
+        </button>
+      {/if}
     </div>
-    {#if view === "collection"}
-      <CollectionTab {generation} {revision} />
-    {:else if !ready}
-      <p class="muted">Загрузка…</p>
-    {:else}
-      {#if error}
-        <p class="banner">{error}</p>
+    {#if menuOpen && finder.typed !== ""}
+      <div class="finder-list" id="finder-list" role="listbox">
+        <button
+          id={optionId(0)}
+          type="button"
+          role="option"
+          tabindex={-1}
+          aria-selected={active === 0}
+          class:is-active={active === 0}
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => choose(0)}
+        >
+          <Plus class="icon" aria-hidden="true" />
+          <span class="finder-title">Добавить фильм «{finder.typed}»?</span>
+        </button>
+        {#each suggestions as movie, index (movie.id)}
+          <button
+            id={optionId(index + 1)}
+            type="button"
+            role="option"
+            tabindex={-1}
+            aria-selected={active === index + 1}
+            class:is-active={active === index + 1}
+            onmousedown={(event) => event.preventDefault()}
+            onclick={() => choose(index + 1)}
+          >
+            <span class="finder-title">{movie.title}</span>
+            {#if movie.year !== null}
+              <span class="finder-year">{movie.year}</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  {#if saved}
+    <p class="status">Фильм добавлен.</p>
+  {/if}
+  <div class="view-modes" role="group" aria-label="Режим показа">
+    <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
+      <LayoutGrid class="icon" aria-hidden="true" />
+      Список
+    </button>
+    <button
+      type="button"
+      aria-pressed={view === "collection"}
+      onclick={() => (view = "collection")}
+    >
+      <Library class="icon" aria-hidden="true" />
+      Коллекция
+    </button>
+  </div>
+  {#if view === "collection"}
+    <CollectionTab
+      {generation}
+      {revision}
+      titleQuery={finder.search}
+      pickedId={collectionPickId}
+      pickStamp={collectionPick}
+      onmovies={takeCollection}
+    />
+  {:else if !ready}
+    <p class="muted">Загрузка…</p>
+  {:else}
+    {#if error}
+      <p class="banner">{error}</p>
+    {/if}
+    {#if movies.length === 0 && warnings.length === 0}
+      {#if !error}
+        <p class="empty">{finder.search === "" ? "В этой папке пока нет фильмов." : "Ничего не найдено."}</p>
       {/if}
-      {#if movies.length === 0 && warnings.length === 0}
-        {#if !error}
-          <p class="empty">В этой папке пока нет фильмов.</p>
-        {/if}
-      {:else}
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {#each columns as column}
-                  {@const Icon = column.icon}
-                  <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
-                    <button type="button" onclick={() => chooseSort(column.key)}>
-                      <Icon class="icon" aria-hidden="true" />
-                      {column.label}
-                      {#if sortKey === column.key}
-                        <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
-                      {/if}
-                    </button>
-                  </th>
-                {/each}
-              </tr>
-            </thead>
-            <tbody>
-              {#each movies as movie (movie.id)}
-                <tr>
-                  <td class="cell-title">{movie.title}</td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={movie.watched}
-                      aria-label={`Просмотрен: ${movie.title}`}
-                      onclick={(event) => toggle(movie, event.currentTarget.checked)}
-                    />
-                  </td>
-                  <td>{movie.year ?? "—"}</td>
-                  <td>
-                    {#if movie.tags.length === 0}
-                      —
-                    {:else}
-                      <Tags tags={movie.tags} />
+    {:else}
+      <div class="table-wrap" bind:this={tableWrap}>
+        <table>
+          <thead>
+            <tr>
+              {#each columns as column}
+                {@const Icon = column.icon}
+                <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
+                  <button type="button" onclick={() => chooseSort(column.key)}>
+                    <Icon class="icon" aria-hidden="true" />
+                    {column.label}
+                    {#if sortKey === column.key}
+                      <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
                     {/if}
-                  </td>
-                </tr>
+                  </button>
+                </th>
               {/each}
-            </tbody>
-          </table>
-        </div>
-        {#if warnings.length > 0}
-          <ul class="warnings">
-            {#each warnings as warning}
-              <li>Не удалось прочитать {warning}</li>
+            </tr>
+          </thead>
+          <tbody>
+            {#each movies as movie (movie.id)}
+              <tr data-id={movie.id} class:is-picked={movie.id === listPick}>
+                <td class="cell-title">{movie.title}</td>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={movie.watched}
+                    aria-label={`Просмотрен: ${movie.title}`}
+                    onclick={(event) => toggle(movie, event.currentTarget.checked)}
+                  />
+                </td>
+                <td>{movie.year ?? "—"}</td>
+                <td>
+                  {#if movie.tags.length === 0}
+                    —
+                  {:else}
+                    <Tags tags={movie.tags} />
+                  {/if}
+                </td>
+              </tr>
             {/each}
-          </ul>
-        {/if}
+          </tbody>
+        </table>
+      </div>
+      {#if warnings.length > 0}
+        <ul class="warnings">
+          {#each warnings as warning}
+            <li>Не удалось прочитать {warning}</li>
+          {/each}
+        </ul>
       {/if}
     {/if}
+  {/if}
+  <AddMovieDialog
+    bind:title={dialogTitle}
+    bind:year={dialogYear}
+    bind:watched={dialogWatched}
+    bind:tags={dialogTags}
+    open={dialogOpen}
+    error={formError}
+    busy={adding}
+    onsubmit={(draft) => void confirmAdd(draft)}
+    oncancel={closeAdd}
+  />
 </section>

@@ -301,7 +301,7 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
     watched: boolean | null,
     tag: string | null,
     rarity: Rarity | null,
-  ) => unwrap(await new ListMovies(repo).execute({ sort, watched, tag, rarity }));
+  ) => unwrap(await new ListMovies(repo).execute({ sort, watched, tag, rarity, title: null }));
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
   const byTitle: Sort = { key: "title", ascending: true };
   const byRarity: Sort = { key: "rarity", ascending: true };
@@ -370,6 +370,7 @@ it("matches a score by its shown tag", async () => {
       watched: true,
       tag: "8/10",
       rarity: null,
+      title: null,
     }),
   );
   expect(listed.movies).toEqual([]);
@@ -388,6 +389,7 @@ it("matches a score by its shown tag", async () => {
       watched: null,
       tag: "8/10",
       rarity: null,
+      title: null,
     }),
   );
   expect(shown.movies).toHaveLength(1);
@@ -398,6 +400,53 @@ it("matches a score by its shown tag", async () => {
   expect(matched.title).toBe("Комедия с оценкой");
   expect(shown.total).toBe(2);
   expect(cardFace(matched.title, matched.year)).toEqual(cardFace("Комедия с оценкой", 2001));
+});
+
+it("keeps movies whose title contains the query", async () => {
+  const repo = new MemoryRepo([
+    film("Интерстеллар", 2014, true, ["космос"]),
+    film("Взвод", 1986, false, []),
+    film("Белый", 2020, false, ["быт"]),
+  ]);
+  const listed = unwrap(
+    await new ListMovies(repo).execute({
+      sort: { key: "title", ascending: true },
+      watched: null,
+      tag: null,
+      rarity: null,
+      title: "интер",
+    }),
+  );
+  expect(listed.movies.map((movie) => movie.title)).toEqual(["Интерстеллар"]);
+  expect(listed.total).toBe(3);
+  expect(listed.watchedCount).toBe(1);
+  expect(listed.catalogTags).toEqual(["быт", "космос"]);
+
+  const blank = unwrap(
+    await new ListMovies(repo).execute({
+      sort: { key: "title", ascending: true },
+      watched: null,
+      tag: null,
+      rarity: null,
+      title: "   ",
+    }),
+  );
+  expect(blank.movies).toHaveLength(3);
+  expect(blank.total).toBe(3);
+
+  const unwatched = unwrap(
+    await new ListMovies(repo).execute({
+      sort: { key: "title", ascending: true },
+      watched: false,
+      tag: null,
+      rarity: null,
+      title: "интер",
+    }),
+  );
+  expect(unwatched.movies).toEqual([]);
+  expect(unwatched.total).toBe(3);
+  expect(unwatched.watchedCount).toBe(1);
+  expect(unwatched.catalogTags).toEqual(["быт", "космос"]);
 });
 
 it("keeps the first file when a name is repeated and leaves the library when nothing qualifies", async () => {
@@ -437,7 +486,7 @@ async function catalogOf(repo: MovieRepository, sort: Sort): Promise<MovieCatalo
 }
 
 function query(sort: Sort): CatalogQuery {
-  return { sort, watched: null, tag: null, rarity: null };
+  return { sort, watched: null, tag: null, rarity: null, title: null };
 }
 
 function draft(title: string, year: number, watched: boolean, tags: string[]): NewMovie {

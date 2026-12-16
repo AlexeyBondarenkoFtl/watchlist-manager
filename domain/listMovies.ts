@@ -24,6 +24,7 @@ export type CatalogQuery = {
   watched: boolean | null;
   tag: string | null;
   rarity: Rarity | null;
+  title: string | null;
 };
 
 export class ListMovies {
@@ -44,7 +45,8 @@ export class ListMovies {
     const watchedCount = shown.filter((movie) => movie.watched).length;
     const catalogTags = collectTags(shown);
     const tag = requestedTag(query.tag);
-    const kept = shown.filter((movie) => keeps(movie, query.watched, tag, query.rarity));
+    const title = requestedTitle(query.title);
+    const kept = shown.filter((movie) => keeps(movie, query.watched, tag, query.rarity, title));
     return ok({
       movies: kept,
       warnings: listed.value.warnings,
@@ -111,11 +113,20 @@ function requestedTag(tag: string | null): string | null {
   return tag;
 }
 
+/** A blank title means the whole catalog. Any other title must occur in the movie title. */
+function requestedTitle(title: string | null): string | null {
+  if (title === null || title.trim() === "") {
+    return null;
+  }
+  return title.trim().toLowerCase();
+}
+
 function keeps(
   movie: Movie,
   watched: boolean | null,
   tag: string | null,
   rarity: Rarity | null,
+  title: string | null,
 ): boolean {
   if (watched !== null && movie.watched !== watched) {
     return false;
@@ -124,6 +135,9 @@ function keeps(
     return false;
   }
   if (rarity !== null && rarityOf(movie) !== rarity) {
+    return false;
+  }
+  if (title !== null && !movie.title.toLowerCase().includes(title)) {
     return false;
   }
   return true;

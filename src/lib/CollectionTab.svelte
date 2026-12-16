@@ -16,9 +16,17 @@
   let {
     generation,
     revision,
+    titleQuery,
+    pickedId,
+    pickStamp,
+    onmovies,
   }: {
     generation: number;
     revision: number;
+    titleQuery: string;
+    pickedId: string | null;
+    pickStamp: number;
+    onmovies: (movies: Movie[]) => void;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -36,7 +44,10 @@
   let selected = $state<Movie | null>(null);
   let origin = $state<HTMLElement | null>(null);
   let previousGeneration = $state<number | null>(null);
+  let grid = $state<HTMLDivElement | null>(null);
   let request = 0;
+  let openedPick = 0;
+  let showed = false;
 
   const sorts: { key: SortKey; label: string; icon: LucideIcon }[] = [
     { key: "title", label: "Название", icon: ArrowDownAZ },
@@ -61,6 +72,7 @@
     watched: string,
     tag: string,
     rarity: string,
+    title: string,
     stamp: number,
   ) {
     const current = ++request;
@@ -69,6 +81,7 @@
         watched: watched === "yes" ? true : watched === "no" ? false : undefined,
         tag: tag || undefined,
         rarity: rarities.find((item) => item.id === rarity)?.id,
+        title: title || undefined,
       });
       if (
         current !== request ||
@@ -78,6 +91,7 @@
         watched !== watchedFilter ||
         tag !== tagFilter ||
         rarity !== rarityFilter ||
+        title !== titleQuery ||
         stamp !== revision
       ) {
         return;
@@ -89,6 +103,8 @@
       watchedCount = list.watched_count;
       error = null;
       ready = true;
+      showed = true;
+      onmovies(movies);
     } catch (caught) {
       if (current !== request || opened !== generation) {
         return;
@@ -100,6 +116,8 @@
       watchedCount = 0;
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
       ready = true;
+      showed = true;
+      onmovies(movies);
     }
   }
 
@@ -120,9 +138,33 @@
     const watched = watchedFilter;
     const tag = tagFilter;
     const rarity = rarityFilter;
+    const title = titleQuery;
     const stamp = revision;
-    ready = false;
-    void load(opened, key, asc, watched, tag, rarity, stamp);
+    if (!showed) {
+      ready = false;
+    }
+    void load(opened, key, asc, watched, tag, rarity, title, stamp);
+  });
+
+  $effect(() => {
+    const stamp = pickStamp;
+    const id = pickedId;
+    const node = grid;
+    if (stamp === 0 || id === null || stamp === openedPick || node === null) {
+      return;
+    }
+    const movie = movies.find((item) => item.id === id);
+    if (movie === undefined) {
+      return;
+    }
+    const button = node.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
+    openedPick = stamp;
+    button.scrollIntoView({ block: "nearest" });
+    origin = button;
+    selected = movie;
   });
 
   function chooseSort(key: SortKey) {
@@ -172,7 +214,16 @@
         selected = updated;
       }
       error = null;
-      void load(generation, sortKey, ascending, watchedFilter, tagFilter, rarityFilter, revision);
+      void load(
+        generation,
+        sortKey,
+        ascending,
+        watchedFilter,
+        tagFilter,
+        rarityFilter,
+        titleQuery,
+        revision,
+      );
     } catch (caught) {
       replace(movie.id, previous);
       watchedCount += previous ? 1 : -1;
@@ -263,9 +314,14 @@
         <p class="empty">Нет фильмов по этим параметрам.</p>
       {/if}
     {:else}
-      <div class="card-grid">
+      <div class="card-grid" bind:this={grid}>
         {#each movies as movie (movie.id)}
-          <button class="card-open" type="button" onclick={(event) => open(movie, event)}>
+          <button
+            class="card-open"
+            type="button"
+            data-id={movie.id}
+            onclick={(event) => open(movie, event)}
+          >
             <MovieCard {movie} compact />
           </button>
         {/each}
