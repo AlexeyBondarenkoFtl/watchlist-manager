@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Movie, Rarity } from "$lib/api";
-  import Tags from "$lib/Tags.svelte";
 
   let {
     movie,
@@ -143,11 +142,6 @@
             <div class="card-art">
               <h3 title={movie.title}>{movie.title}</h3>
             </div>
-            {#if movie.tags.length > 0}
-              <footer class="card-foot">
-                <Tags tags={movie.tags} limit={compact ? 2 : undefined} />
-              </footer>
-            {/if}
           </div>
         </article>
       </div>
