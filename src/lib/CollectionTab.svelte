@@ -1,4 +1,13 @@
 <script lang="ts">
+  import ArrowDownAZ from "@lucide/svelte/icons/arrow-down-a-z";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import Eye from "@lucide/svelte/icons/eye";
+  import FilterX from "@lucide/svelte/icons/filter-x";
+  import Gem from "@lucide/svelte/icons/gem";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import TagsIcon from "@lucide/svelte/icons/tags";
+  import type { LucideIcon } from "@lucide/svelte";
   import { api, ApiError, type Movie, type Rarity, type SortKey } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
@@ -29,11 +38,11 @@
   let previousGeneration = $state<number | null>(null);
   let request = 0;
 
-  const sorts: { key: SortKey; label: string }[] = [
-    { key: "title", label: "Название" },
-    { key: "year", label: "Год" },
-    { key: "rarity", label: "Редкость" },
-    { key: "watched", label: "Статус" },
+  const sorts: { key: SortKey; label: string; icon: LucideIcon }[] = [
+    { key: "title", label: "Название", icon: ArrowDownAZ },
+    { key: "year", label: "Год", icon: CalendarDays },
+    { key: "rarity", label: "Редкость", icon: Sparkles },
+    { key: "watched", label: "Статус", icon: ListChecks },
   ];
 
   const rarities: { id: Rarity; label: string }[] = [
@@ -134,6 +143,12 @@
     selected = movie;
   }
 
+  function clearFilters() {
+    watchedFilter = "all";
+    tagFilter = "";
+    rarityFilter = "";
+  }
+
   function close() {
     selected = null;
     origin = null;
@@ -177,7 +192,10 @@
   {/if}
   <div class="filters collection-filters">
     <label>
-      Статус
+      <span class="with-icon">
+        <Eye class="icon" aria-hidden="true" />
+        Статус
+      </span>
       <select bind:value={watchedFilter}>
         <option value="all">Все</option>
         <option value="yes">Просмотренные</option>
@@ -185,7 +203,10 @@
       </select>
     </label>
     <label>
-      Тег
+      <span class="with-icon">
+        <TagsIcon class="icon" aria-hidden="true" />
+        Тег
+      </span>
       <select bind:value={tagFilter}>
         <option value="">Все теги</option>
         {#each catalogTags as tag}
@@ -194,7 +215,10 @@
       </select>
     </label>
     <label>
-      Редкость
+      <span class="with-icon">
+        <Gem class="icon" aria-hidden="true" />
+        Редкость
+      </span>
       <select bind:value={rarityFilter}>
         <option value="">Все редкости</option>
         {#each rarities as item}
@@ -202,13 +226,26 @@
         {/each}
       </select>
     </label>
+    {#if watchedFilter !== "all" || tagFilter !== "" || rarityFilter !== ""}
+      <button
+        class="ghost icon-button"
+        type="button"
+        aria-label="Сбросить фильтры"
+        data-tip="Сбросить фильтры"
+        onclick={clearFilters}
+      >
+        <FilterX class="icon" aria-hidden="true" />
+      </button>
+    {/if}
   </div>
   <div class="sorts" role="group" aria-label="Сортировка">
     {#each sorts as item}
+      {@const Icon = item.icon}
       <button type="button" aria-pressed={sortKey === item.key} onclick={() => chooseSort(item.key)}>
+        <Icon class="icon" aria-hidden="true" />
         {item.label}
         {#if sortKey === item.key}
-          <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
+          <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
         {/if}
       </button>
     {/each}

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import Calendar from "@lucide/svelte/icons/calendar";
+  import Eye from "@lucide/svelte/icons/eye";
+  import TagsIcon from "@lucide/svelte/icons/tags";
+  import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import type { Movie, Rarity } from "$lib/api";
   import MovieCard from "$lib/MovieCard.svelte";
@@ -50,7 +54,7 @@
     uncommon: "Точечная ткань. Глиняная рамка с короткими уголками, без светлой кромки.",
     rare: "Металлические полосы. Ромб у подписи, тиснёная рамка и блик фольги.",
     holo_rare: "Голографическая кромка и перелив фольги. Блики следуют за наклоном.",
-    ultra_rare: "Металлическая пластина. Уголки из металла, название в овале.",
+    ultra_rare: "Металлическая пластина. Название в овале.",
     secret_rare: "Ночное поле со звездой. Радужное кольцо по краю.",
   };
 
@@ -330,7 +334,10 @@
 >
   {#if held}
     <div class="inspect-panel" bind:this={panel}>
-      <button class="ghost inspect-close" type="button" onclick={() => void runClose()}>Закрыть</button>
+      <button class="ghost inspect-close" type="button" onclick={() => void runClose()}>
+        <X class="icon" aria-hidden="true" />
+        Закрыть
+      </button>
       <div class="inspect-layout" bind:this={layout}>
         <div class="inspect-side">
           <div class="inspect-slot" bind:this={slot}></div>
@@ -343,11 +350,17 @@
           <h2>{held.title}</h2>
           <dl class="inspect-facts">
             <div>
-              <dt>Год</dt>
+              <dt class="with-icon">
+                <Calendar class="icon icon-card" aria-hidden="true" />
+                Год
+              </dt>
               <dd>{held.year ?? "Год не указан"}</dd>
             </div>
             <div>
-              <dt>Статус</dt>
+              <dt class="with-icon">
+                <Eye class="icon icon-card" aria-hidden="true" />
+                Статус
+              </dt>
               <dd>
                 <label class="check">
                   <input type="checkbox" checked={held.watched} onclick={watch} />
@@ -356,7 +369,10 @@
               </dd>
             </div>
             <div>
-              <dt>Теги</dt>
+              <dt class="with-icon">
+                <TagsIcon class="icon icon-card" aria-hidden="true" />
+                Теги
+              </dt>
               <dd>
                 {#if held.tags.length === 0}
                   <span class="muted">Тегов нет.</span>

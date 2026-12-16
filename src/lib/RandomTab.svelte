@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Calendar from "@lucide/svelte/icons/calendar";
+  import Dice5 from "@lucide/svelte/icons/dice-5";
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
@@ -87,14 +89,23 @@
   <h2>Случайный фильм</h2>
   <div class="filters">
     <label>
-      Год от
+      <span class="with-icon">
+        <Calendar class="icon" aria-hidden="true" />
+        Год от
+      </span>
       <input bind:value={yearFrom} type="text" inputmode="numeric" />
     </label>
     <label>
-      Год до
+      <span class="with-icon">
+        <Calendar class="icon" aria-hidden="true" />
+        Год до
+      </span>
       <input bind:value={yearTo} type="text" inputmode="numeric" />
     </label>
-    <button class="primary" type="button" onclick={choose}>Выбрать</button>
+    <button class="primary" type="button" onclick={choose}>
+      <Dice5 class="icon" aria-hidden="true" />
+      Выбрать
+    </button>
   </div>
   {#if error}
     <p class="banner">{error}</p>

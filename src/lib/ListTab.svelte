@@ -1,4 +1,15 @@
 <script lang="ts">
+  import ArrowDownAZ from "@lucide/svelte/icons/arrow-down-a-z";
+  import Calendar from "@lucide/svelte/icons/calendar";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import Eye from "@lucide/svelte/icons/eye";
+  import Film from "@lucide/svelte/icons/film";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+  import Library from "@lucide/svelte/icons/library";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
+  import Plus from "@lucide/svelte/icons/plus";
+  import TagsIcon from "@lucide/svelte/icons/tags";
+  import type { LucideIcon } from "@lucide/svelte";
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
   import CollectionTab from "$lib/CollectionTab.svelte";
   import { messageFor } from "$lib/messages";
@@ -22,11 +33,11 @@
   let revision = $state(0);
   let request = 0;
 
-  const columns: { key: SortKey; label: string }[] = [
-    { key: "title", label: "Название" },
-    { key: "watched", label: "Статус" },
-    { key: "year", label: "Год" },
-    { key: "tags", label: "Теги" },
+  const columns: { key: SortKey; label: string; icon: LucideIcon }[] = [
+    { key: "title", label: "Название", icon: ArrowDownAZ },
+    { key: "watched", label: "Статус", icon: ListChecks },
+    { key: "year", label: "Год", icon: CalendarDays },
+    { key: "tags", label: "Теги", icon: TagsIcon },
   ];
 
   async function load(opened: number, key: SortKey, asc: boolean) {
@@ -131,19 +142,31 @@
   <h2>Список</h2>
   <form class="add-row" onsubmit={submit}>
       <label class="field-title">
-        Название
+        <span class="with-icon">
+          <Film class="icon" aria-hidden="true" />
+          Название
+        </span>
         <input bind:value={title} type="text" name="title" autocomplete="off" />
       </label>
       <label class="field-status">
-        Статус
+        <span class="with-icon">
+          <Eye class="icon" aria-hidden="true" />
+          Статус
+        </span>
         <input bind:checked={watched} type="checkbox" name="watched" aria-label="Просмотрен" />
       </label>
       <label class="field-year">
-        Год
+        <span class="with-icon">
+          <Calendar class="icon" aria-hidden="true" />
+          Год
+        </span>
         <input bind:value={year} type="text" inputmode="numeric" name="year" />
       </label>
       <label class="field-tags">
-        Теги
+        <span class="with-icon">
+          <TagsIcon class="icon" aria-hidden="true" />
+          Теги
+        </span>
         <input
           bind:value={tags}
           type="text"
@@ -152,7 +175,10 @@
           placeholder="через запятую"
         />
       </label>
-      <button class="primary" type="submit">Добавить</button>
+      <button class="primary" type="submit">
+        <Plus class="icon" aria-hidden="true" />
+        Добавить
+      </button>
   </form>
     {#if formError}
       <p class="banner">{formError}</p>
@@ -161,6 +187,7 @@
     {/if}
     <div class="view-modes" role="group" aria-label="Режим показа">
       <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
+        <LayoutGrid class="icon" aria-hidden="true" />
         Список
       </button>
       <button
@@ -168,6 +195,7 @@
         aria-pressed={view === "collection"}
         onclick={() => (view = "collection")}
       >
+        <Library class="icon" aria-hidden="true" />
         Коллекция
       </button>
     </div>
@@ -189,11 +217,13 @@
             <thead>
               <tr>
                 {#each columns as column}
+                  {@const Icon = column.icon}
                   <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
                     <button type="button" onclick={() => chooseSort(column.key)}>
+                      <Icon class="icon" aria-hidden="true" />
                       {column.label}
                       {#if sortKey === column.key}
-                        <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
+                        <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
                       {/if}
                     </button>
                   </th>
@@ -203,7 +233,7 @@
             <tbody>
               {#each movies as movie (movie.id)}
                 <tr>
-                  <td>{movie.title}</td>
+                  <td class="cell-title">{movie.title}</td>
                   <td>
                     <input
                       type="checkbox"
