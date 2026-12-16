@@ -706,27 +706,6 @@ select {
 
 .card[data-rarity="common"] .card-art {
   background-color: color-mix(in srgb, var(--ink) 4%, var(--card));
-  background-image: linear-gradient(
-    to bottom,
-    transparent calc(100% - 1px),
-    rgb(90 70 45 / 18%) calc(100% - 1px)
-  );
-}
-
-.card[data-rarity="common"][data-pattern="0"] .card-art {
-  background-size: 100% 14px;
-}
-
-.card[data-rarity="common"][data-pattern="1"] .card-art {
-  background-size: 100% 18px;
-}
-
-.card[data-rarity="common"][data-pattern="2"] .card-art {
-  background-size: 100% 22px;
-}
-
-.card[data-rarity="common"][data-pattern="3"] .card-art {
-  background-size: 100% 12px;
 }
 
 .card[data-rarity="uncommon"] .card-texture {
@@ -750,15 +729,6 @@ select {
 
 .card[data-rarity="uncommon"] .card-frame {
   border-color: var(--clay);
-  background:
-    linear-gradient(var(--clay), var(--clay)) 8px 8px / 10px 1px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) 8px 8px / 1px 10px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) right 8px top 8px / 10px 1px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) right 8px top 8px / 1px 10px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) left 8px bottom 8px / 10px 1px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) left 8px bottom 8px / 1px 10px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) right 8px bottom 8px / 10px 1px no-repeat,
-    linear-gradient(var(--clay), var(--clay)) right 8px bottom 8px / 1px 10px no-repeat;
 }
 
 .card[data-rarity="uncommon"] .card-rarity::before {
