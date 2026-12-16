@@ -64,7 +64,12 @@
 
 <div class="shell">
   <aside class="sidebar">
-    <p class="brand">Watchlist</p>
+    <p class="brand">
+      <span class="brand-mark">
+        <span class="brand-name">Watchlist</span>
+        <span aria-hidden="true">watch</span><span class="brand-list" aria-hidden="true">list</span>
+      </span>
+    </p>
     <nav class="tabs" aria-label="Разделы">
       {#each tabs as item}
         <button
