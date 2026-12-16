@@ -675,12 +675,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.card-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .card.is-compact .card-frame {
   gap: 8px;
   padding: 12px 10px 10px;
@@ -688,16 +682,6 @@ select {
 
 .card.is-compact .card-art h3 {
   font-size: 16px;
-}
-
-.tag-more {
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--line);
-}
-
-.card-frame .tags {
-  justify-content: center;
 }
 
 .card[data-rarity="common"] .card-rarity {
