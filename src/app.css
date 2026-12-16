@@ -947,27 +947,17 @@ select {
     radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 16%), transparent 58%);
 }
 
-.card[data-rarity="ultra_rare"] .card-frame,
-.card.is-compact[data-rarity="ultra_rare"] .card-frame {
+.card[data-rarity="ultra_rare"] .card-frame {
   border-color: var(--metal);
-  padding: 0;
-  gap: 0;
   box-shadow: none;
 }
 
-.card[data-rarity="ultra_rare"] .card-head {
-  position: absolute;
-  z-index: 2;
-  top: 10px;
-  right: 12px;
-  left: 12px;
+/* The emblem is a fraction of the frame. Front padding would shrink it. */
+.card-back[data-rarity="ultra_rare"] .card-frame {
+  padding: 0;
 }
 
 .card[data-rarity="ultra_rare"] .card-art {
-  position: absolute;
-  inset: 16px;
-  width: auto;
-  margin: 0;
   border-color: var(--metal);
   border-radius: 50%;
   background: radial-gradient(circle, rgb(0 0 0 / 28%), transparent 72%);
