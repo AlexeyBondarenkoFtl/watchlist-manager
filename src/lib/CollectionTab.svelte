@@ -208,7 +208,7 @@
       <button type="button" aria-pressed={sortKey === item.key} onclick={() => chooseSort(item.key)}>
         {item.label}
         {#if sortKey === item.key}
-          <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
+          <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
         {/if}
       </button>
     {/each}

@@ -193,7 +193,7 @@
                     <button type="button" onclick={() => chooseSort(column.key)}>
                       {column.label}
                       {#if sortKey === column.key}
-                        <span class="sort-mark">{ascending ? "▲" : "▼"}</span>
+                        <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
                       {/if}
                     </button>
                   </th>
@@ -203,7 +203,7 @@
             <tbody>
               {#each movies as movie (movie.id)}
                 <tr>
-                  <td>{movie.title}</td>
+                  <td class="cell-title">{movie.title}</td>
                   <td>
                     <input
                       type="checkbox"
