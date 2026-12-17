@@ -40,6 +40,7 @@
   let folderInput = $state<HTMLInputElement | null>(null);
   let section = $state<SectionId>("appearance");
   let narrow = $state(false);
+  let shown = $state(false);
   // A narrow window cannot hold the section list beside the section.
   // The list opens first; choosing a section replaces it until Back.
   let showPane = $state(false);
@@ -64,14 +65,43 @@
     }
     if (showing && !node.open) {
       showPane = false;
+      const reduced = reducedMotion();
+      shown = reduced;
       node.showModal();
-      void tick().then(() => focusCurrent());
+      if (reduced) {
+        void tick().then(() => focusCurrent());
+        return;
+      }
+      void reveal(node);
       return;
     }
     if (!showing && node.open) {
       node.close();
     }
   });
+
+  function reducedMotion(): boolean {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function paint(): Promise<void> {
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => resolve());
+      });
+    });
+  }
+
+  // The dialog opens hidden so the backdrop and panel can fade in.
+  async function reveal(node: HTMLDialogElement) {
+    await paint();
+    if (!node.open) {
+      return;
+    }
+    shown = true;
+    await tick();
+    focusCurrent();
+  }
 
   function focusCurrent() {
     const button = nav?.querySelector("[aria-current='true']");
@@ -125,6 +155,7 @@
 <dialog
   id="settings-dialog"
   class="settings-dialog"
+  class:is-open={shown}
   class:is-pane={narrow && showPane}
   bind:this={dialog}
   aria-labelledby="settings-title"
