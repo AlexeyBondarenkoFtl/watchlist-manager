@@ -265,9 +265,6 @@ option {
 .brand-mark {
   position: relative;
   display: inline-block;
-  padding: 5px 16px 6px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
   color: var(--ink);
   font-family: "Space Grotesk", sans-serif;
   font-size: 21px;
