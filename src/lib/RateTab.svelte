@@ -42,6 +42,8 @@
   let finderRoot = $state<HTMLDivElement | null>(null);
   let gearRoot = $state<HTMLDivElement | null>(null);
   let gearOpen = $state(false);
+  let helpRoot = $state<HTMLSpanElement | null>(null);
+  let tipOpen = $state(false);
 
   let watched = $state(false);
   let rated = $state(false);
@@ -81,6 +83,9 @@
 
   const finder = $derived(readFinder(query));
   const shown = $derived(spin % 2 === 0 ? faceA : faceB);
+  const rarityName = $derived(
+    bands.find((band) => band.id === (random ? selected?.hashRarity : chosen))?.label ?? "",
+  );
   const openedMovie = $derived(
     openedId === null ? null : (shown?.id === openedId ? shown : selected?.id === openedId ? selected : null),
   );
@@ -135,6 +140,21 @@
         return;
       }
       gearOpen = false;
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  });
+
+  $effect(() => {
+    if (!tipOpen) {
+      return;
+    }
+    const root = helpRoot;
+    const close = (event: PointerEvent) => {
+      if (root && event.target instanceof Node && root.contains(event.target)) {
+        return;
+      }
+      tipOpen = false;
     };
     window.addEventListener("pointerdown", close);
     return () => window.removeEventListener("pointerdown", close);
@@ -936,8 +956,14 @@
         <input type="checkbox" checked={random} disabled={selected === null} onchange={onRandom} />
         <span>Использовать случайную редкость</span>
       </label>
-      <span class="rate-help">
-        <button class="rate-help-button" type="button" aria-label="Как работает случайная редкость">?</button>
+      <span class="rate-help" class:is-open={tipOpen} bind:this={helpRoot}>
+        <button
+          class="rate-help-button"
+          type="button"
+          aria-expanded={tipOpen}
+          aria-label="Как работает случайная редкость"
+          onclick={() => (tipOpen = !tipOpen)}
+        >?</button>
         <span class="rate-tip" role="tooltip">
           Редкость выбирается по названию и году фильма. Один и тот же фильм всегда получает одну и ту
           же редкость. Теги и отметка просмотра на неё не влияют.
@@ -961,6 +987,7 @@
         </button>
       {/each}
     </div>
+    <p class="rarity-current">{rarityName}</p>
   </div>
   <div class="random-action">
     <button

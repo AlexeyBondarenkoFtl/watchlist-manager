@@ -28,10 +28,10 @@
 
   let randomFace = $state(rollFace());
 
-  const tabs = $derived([
-    { id: "list" as Tab, label: "Список", icon: Videotape },
-    { id: "random" as Tab, label: "Случайный фильм", icon: randomFace },
-    { id: "rate" as Tab, label: "Оценка", icon: Podium },
+  const tabs: { id: Tab; label: string; narrow?: string; icon: LucideIcon }[] = $derived([
+    { id: "list", label: "Список", icon: Videotape },
+    { id: "random", label: "Случайный фильм", narrow: "Случайный", icon: randomFace },
+    { id: "rate", label: "Оценка", icon: Podium },
   ]);
 
   let tab = $state<Tab>("list");
@@ -146,10 +146,14 @@
     scroller.addEventListener("scroll", sync, { passive: true });
     query.addEventListener("change", measure);
     window.addEventListener("resize", measure);
+    // The browser chrome shows and hides without a window resize, and the logo height would stick.
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", measure);
     return () => {
       scroller.removeEventListener("scroll", sync);
       query.removeEventListener("change", measure);
       window.removeEventListener("resize", measure);
+      viewport?.removeEventListener("resize", measure);
     };
   });
 
@@ -184,19 +188,23 @@
           onclick={() => openTab(item.id)}
         >
           <Icon class="icon icon-nav" aria-hidden="true" />
-          {item.label}
+          <span class="tab-copy">{item.label}</span>
+          {#if item.narrow}
+            <span class="tab-narrow">{item.narrow}</span>
+          {/if}
         </button>
       {/each}
       <button
         class="tab tab-settings"
         type="button"
+        aria-label="Настройки"
         aria-haspopup="dialog"
         aria-expanded={settingsOpen}
         aria-controls="settings-dialog"
         onclick={() => (settingsOpen = true)}
       >
         <Cog class="icon icon-nav" aria-hidden="true" />
-        Настройки
+        <span class="tab-copy">Настройки</span>
       </button>
     </nav>
   </aside>

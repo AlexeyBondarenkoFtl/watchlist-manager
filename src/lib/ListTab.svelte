@@ -213,7 +213,7 @@
 
   function openRow(movie: Movie, event: MouseEvent) {
     const target = event.target;
-    if (target instanceof Element && target.closest("input, button, a")) {
+    if (target instanceof Element && target.closest("input, button, a, label")) {
       return;
     }
     selected = movie;
@@ -531,7 +531,9 @@
                       onclick={() => chooseSort(column.key)}
                     >
                       <Icon class="icon" aria-hidden="true" />
-                      {#if !column.iconOnly}
+                      {#if column.iconOnly}
+                        <span class="sort-name">{column.label}</span>
+                      {:else}
                         {column.label}
                       {/if}
                       <span class="sort-mark" aria-hidden="true"
@@ -550,16 +552,18 @@
                   onclick={(event) => openRow(movie, event)}
                 >
                   <td class="cell-status">
-                    <input
-                      type="checkbox"
-                      checked={movie.watched}
-                      aria-label={`Просмотрен: ${movie.title}`}
-                      onclick={(event) => toggle(movie, event.currentTarget.checked)}
-                    />
+                    <label class="watch-hit">
+                      <input
+                        type="checkbox"
+                        checked={movie.watched}
+                        aria-label={`Просмотрен: ${movie.title}`}
+                        onclick={(event) => toggle(movie, event.currentTarget.checked)}
+                      />
+                    </label>
                   </td>
                   <td class="cell-title">{movie.title}</td>
-                  <td>{movie.year ?? "—"}</td>
-                  <td>
+                  <td class="cell-year">{movie.year ?? "—"}</td>
+                  <td class="cell-tags">
                     {#if movie.tags.length === 0}
                       —
                     {:else}
