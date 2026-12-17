@@ -291,6 +291,21 @@ option {
   border: 0;
 }
 
+.sidebar-quote {
+  display: -webkit-box;
+  min-height: calc(1.35em * 3);
+  margin: 0 -14px;
+  padding: 0 16px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .tabs {
   display: flex;
   flex: 1;
@@ -402,6 +417,12 @@ option {
     margin: 12px 12px 0;
     padding: 12px 12px 10px;
     overflow: hidden;
+  }
+
+  .sidebar-quote {
+    min-height: calc(1.35em * 1);
+    margin-inline: -12px;
+    -webkit-line-clamp: 1;
   }
 
   .tabs {

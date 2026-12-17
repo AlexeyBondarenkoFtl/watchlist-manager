@@ -7,6 +7,7 @@
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
+  import { pickQuote } from "$lib/quotes";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
   import { readTransfer, saveZip } from "$lib/transfer";
 
@@ -21,6 +22,7 @@
   let generation = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
+  const quote = pickQuote();
 
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
@@ -67,6 +69,7 @@
         <span aria-hidden="true">watch</span><span class="brand-list" aria-hidden="true">list</span>
       </span>
     </p>
+    <p class="sidebar-quote">{quote}</p>
     <nav class="tabs" aria-label="Разделы">
       {#each tabs as item}
         {@const Icon = item.icon}
