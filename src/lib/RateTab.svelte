@@ -1,6 +1,7 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
   import Dices from "@lucide/svelte/icons/dices";
+  import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
   import Save from "@lucide/svelte/icons/save";
   import Search from "@lucide/svelte/icons/search";
@@ -15,7 +16,7 @@
   import MovieCard from "$lib/MovieCard.svelte";
   import RarityMark from "$lib/RarityMark.svelte";
 
-  let { generation }: { generation: number } = $props();
+  let { generation, shown: screenShown = true }: { generation: number; shown?: boolean } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -73,6 +74,10 @@
   let loadedGeneration = -1;
   let turnToken = 0;
   let turnTimer = 0;
+  let epoch = 0;
+  let clearing = $state(false);
+  let clearStamp = 0;
+  let clearTimer = 0;
 
   const finder = $derived(readFinder(query));
   const shown = $derived(spin % 2 === 0 ? faceA : faceB);
@@ -84,6 +89,19 @@
     const opened = generation;
     const title = finder.search;
     void load(opened, title);
+  });
+
+  $effect(() => {
+    return () => window.clearTimeout(clearTimer);
+  });
+
+  // A modal card stays in the top layer. Close it when this screen is hidden.
+  $effect(() => {
+    if (screenShown) {
+      return;
+    }
+    openedId = null;
+    origin = null;
   });
 
   $effect(() => {
@@ -281,7 +299,106 @@
     return value;
   }
 
+  function cancelClear() {
+    clearStamp += 1;
+    window.clearTimeout(clearTimer);
+    clearing = false;
+  }
+
+  function sceneIsClear(): boolean {
+    return (
+      query === "" &&
+      !menuOpen &&
+      !gearOpen &&
+      !watched &&
+      !rated &&
+      yearFrom === "" &&
+      yearExact === "" &&
+      yearTo === "" &&
+      tag === "" &&
+      selected === null &&
+      faceA === null &&
+      faceB === null &&
+      score === null &&
+      !random &&
+      chosen === null &&
+      empty === null &&
+      error === null &&
+      openedId === null &&
+      !turning &&
+      !busy &&
+      !saving
+    );
+  }
+
+  function dropScene() {
+    cancelTurn();
+    selected = null;
+    faceA = null;
+    faceB = null;
+    spin = 0;
+    score = null;
+    random = false;
+    chosen = null;
+    queued = null;
+    empty = null;
+    openedId = null;
+    origin = null;
+    clearing = false;
+  }
+
+  function finishClear(stamp: number) {
+    if (stamp !== clearStamp) {
+      return;
+    }
+    clearStamp += 1;
+    window.clearTimeout(clearTimer);
+    dropScene();
+  }
+
+  function onResultFade(event: TransitionEvent) {
+    if (!clearing || event.target !== event.currentTarget || event.propertyName !== "opacity") {
+      return;
+    }
+    finishClear(clearStamp);
+  }
+
+  function reset() {
+    if (clearing || sceneIsClear()) {
+      return;
+    }
+    epoch += 1;
+    query = "";
+    menuOpen = false;
+    active = 0;
+    gearOpen = false;
+    watched = false;
+    rated = false;
+    yearFrom = "";
+    yearExact = "";
+    yearTo = "";
+    tag = "";
+    error = null;
+    openedId = null;
+    origin = null;
+    selected = null;
+    score = null;
+    random = false;
+    chosen = null;
+    const hasResult = faceA !== null || faceB !== null || empty !== null;
+    if (!hasResult || reduceMotion()) {
+      dropScene();
+      return;
+    }
+    cancelTurn();
+    const stamp = ++clearStamp;
+    clearing = true;
+    window.clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(() => finishClear(stamp), 450);
+  }
+
   function showMovie(movie: Movie) {
+    cancelClear();
     const changed = selected?.id !== movie.id;
     cancelTurn();
     selected = movie;
@@ -468,6 +585,8 @@
       error = "Введите год.";
       return;
     }
+    cancelClear();
+    const stamp = epoch;
     busy = true;
     try {
       const picked = await api.randomMovie({
@@ -479,6 +598,9 @@
         tag: tag === "" ? null : tag,
         rated,
       });
+      if (stamp !== epoch) {
+        return;
+      }
       const movie = picked[0];
       if (movie === undefined) {
         clearMovie();
@@ -491,6 +613,9 @@
       }
       error = null;
     } catch (caught) {
+      if (stamp !== epoch) {
+        return;
+      }
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
       busy = false;
@@ -503,9 +628,13 @@
     if (movie === null || picked === null || saving) {
       return;
     }
+    const stamp = epoch;
     saving = true;
     try {
       const updated = await api.rateMovie(movie.id, picked, random ? "random" : chosen);
+      if (stamp !== epoch) {
+        return;
+      }
       cancelTurn();
       selected = updated;
       paint(updated);
@@ -514,6 +643,9 @@
       chosen = storedCode(updated.stored);
       error = null;
     } catch (caught) {
+      if (stamp !== epoch) {
+        return;
+      }
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
       saving = false;
@@ -521,7 +653,7 @@
   }
 
   function open(event: MouseEvent) {
-    if (turning) {
+    if (turning || clearing) {
       return;
     }
     const button = event.currentTarget;
@@ -706,15 +838,15 @@
       {/if}
     </div>
   </div>
-  <div class="rate-scene" aria-busy={turning}>
+  <div class="rate-scene" class:is-clearing={clearing} aria-busy={turning}>
     {#if shown}
       {#key arrival}
-        <div class="card-arrive">
+        <div class="card-arrive" ontransitionend={onResultFade}>
           <button
             class="card-open"
             type="button"
             aria-label={shown.title}
-            disabled={turning}
+            disabled={turning || clearing}
             onclick={open}
           >
             <div
@@ -738,7 +870,7 @@
         </div>
       {/key}
     {:else if empty}
-      <p class="random-empty">{empty}</p>
+      <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
   </div>
   <div class="rate-controls">
@@ -796,9 +928,18 @@
       <Save class="icon" aria-hidden="true" />
       Сохранить
     </button>
+    <button class="ghost" type="button" onclick={reset}>
+      <Eraser class="icon" aria-hidden="true" />
+      Сбросить
+    </button>
   </div>
   {#if error}
     <p class="banner">{error}</p>
   {/if}
-  <CardDialog movie={openedMovie} {origin} onclose={close} onwatched={(movie, next) => void toggle(movie, next)} />
+  <CardDialog
+    movie={openedMovie}
+    {origin}
+    onclose={close}
+    onwatched={(movie, next) => void toggle(movie, next)}
+  />
 </section>

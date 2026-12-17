@@ -1,6 +1,7 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
   import Dices from "@lucide/svelte/icons/dices";
+  import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
@@ -8,7 +9,7 @@
   import { messageFor } from "$lib/messages";
   import RandomReel from "$lib/RandomReel.svelte";
 
-  let { generation }: { generation: number } = $props();
+  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
 
   let watched = $state(false);
   let count = $state<1 | 3>(3);
@@ -30,6 +31,10 @@
   let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
   let tagRequest = 0;
+  let epoch = 0;
+  let clearing = $state(false);
+  let clearStamp = 0;
+  let clearTimer = 0;
 
   const openedMovie = $derived(
     openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
@@ -37,6 +42,9 @@
 
   $effect(() => {
     const opened = generation;
+    window.clearTimeout(clearTimer);
+    clearStamp += 1;
+    clearing = false;
     movies = [];
     empty = null;
     error = null;
@@ -45,6 +53,19 @@
     openedId = null;
     origin = null;
     void loadTags(opened);
+  });
+
+  $effect(() => {
+    return () => window.clearTimeout(clearTimer);
+  });
+
+  // A modal card stays in the top layer. Close it when this screen is hidden.
+  $effect(() => {
+    if (shown) {
+      return;
+    }
+    openedId = null;
+    origin = null;
   });
 
   async function loadTags(opened: number) {
@@ -91,6 +112,74 @@
     return `${(2.05 + index * 0.6).toFixed(2)}s`;
   }
 
+  function sceneIsClear(): boolean {
+    return (
+      !watched &&
+      count === 3 &&
+      yearFrom === "" &&
+      yearExact === "" &&
+      yearTo === "" &&
+      tag === "" &&
+      movies.length === 0 &&
+      empty === null &&
+      error === null &&
+      !spinning &&
+      openedId === null &&
+      !busy
+    );
+  }
+
+  function dropResult() {
+    movies = [];
+    empty = null;
+    spinning = false;
+    animate = false;
+    stops = 0;
+    clearing = false;
+  }
+
+  function finishClear(stamp: number) {
+    if (stamp !== clearStamp) {
+      return;
+    }
+    clearStamp += 1;
+    window.clearTimeout(clearTimer);
+    dropResult();
+  }
+
+  function onResultFade(event: TransitionEvent) {
+    if (!clearing || event.target !== event.currentTarget || event.propertyName !== "opacity") {
+      return;
+    }
+    finishClear(clearStamp);
+  }
+
+  function reset() {
+    if (clearing || sceneIsClear()) {
+      return;
+    }
+    epoch += 1;
+    watched = false;
+    count = 3;
+    yearFrom = "";
+    yearExact = "";
+    yearTo = "";
+    tag = "";
+    error = null;
+    openedId = null;
+    origin = null;
+    const hasResult = movies.length > 0 || empty !== null;
+    if (!hasResult || reduceMotion()) {
+      dropResult();
+      return;
+    }
+    const stamp = ++clearStamp;
+    clearing = true;
+    spinning = false;
+    window.clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(() => finishClear(stamp), 450);
+  }
+
   async function choose() {
     if (busy) {
       return;
@@ -102,6 +191,10 @@
       error = "Введите год.";
       return;
     }
+    window.clearTimeout(clearTimer);
+    clearStamp += 1;
+    clearing = false;
+    const stamp = epoch;
     busy = true;
     try {
       const picked = await api.randomMovie({
@@ -113,6 +206,9 @@
         tag: tag === "" ? null : tag,
         rated: null,
       });
+      if (stamp !== epoch) {
+        return;
+      }
       const motion = picked.length > 0 && !reduceMotion();
       spinDeck = catalog;
       stops = 0;
@@ -130,6 +226,9 @@
           : null;
       error = null;
     } catch (caught) {
+      if (stamp !== epoch) {
+        return;
+      }
       movies = [];
       empty = null;
       spinning = false;
@@ -182,10 +281,10 @@
 
 <section class="panel random-panel">
   <h2>Случайный фильм</h2>
-  <div class="random-scene" aria-busy={spinning}>
+  <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
     {#if movies.length > 0}
       {#key draw}
-        <div class="reels">
+        <div class="reels" ontransitionend={onResultFade}>
           {#each movies as movie, index (movie.id)}
             <RandomReel
               {movie}
@@ -201,13 +300,17 @@
         </div>
       {/key}
     {:else if empty}
-      <p class="random-empty">{empty}</p>
+      <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
   </div>
   <div class="random-action">
     <button class="primary" type="button" disabled={busy} onclick={choose}>
       <Dices class="icon" aria-hidden="true" />
       Выбрать
+    </button>
+    <button class="ghost" type="button" onclick={reset}>
+      <Eraser class="icon" aria-hidden="true" />
+      Сбросить
     </button>
   </div>
   {#if error}

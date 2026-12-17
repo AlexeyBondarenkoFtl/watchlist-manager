@@ -463,14 +463,20 @@ option {
     margin-top: 0;
   }
 
-  .content {
-    padding: 16px;
-  }
 }
 
 .content {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-column: 4;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen {
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding: 28px 32px 40px;
   /* 1120 is the column inside the centered shell. Extra width stays as padding, so the scrollbar reaches the screen. */
@@ -1696,12 +1702,33 @@ input[type="checkbox"]:focus-visible {
   text-align: center;
 }
 
+.random-scene .reels,
+.random-scene .random-empty,
+.rate-scene .card-arrive,
+.rate-scene .random-empty {
+  transition: opacity 0.35s ease;
+}
+
+.random-scene.is-clearing .reels,
+.random-scene.is-clearing .random-empty,
+.rate-scene.is-clearing .card-arrive,
+.rate-scene.is-clearing .random-empty {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.random-scene.is-clearing .reel-strip {
+  animation-play-state: paused;
+}
+
 .random-action {
   display: flex;
   justify-content: center;
+  gap: 10px;
 }
 
-.random-action .primary {
+.random-action .primary,
+.random-action .ghost {
   min-width: 168px;
   justify-content: center;
   padding: 10px 22px;
@@ -1851,6 +1878,10 @@ input[type="checkbox"]:focus-visible {
     opacity: 1;
     transform: none;
   }
+}
+
+.rate-scene.is-clearing .rate-turn {
+  transition: none;
 }
 
 .rate-turn {
@@ -2592,7 +2623,12 @@ input[type="checkbox"]:focus-visible {
 
   .card-arrive,
   .card-glare,
-  .card-foil {
+  .card-foil,
+  .random-scene .reels,
+  .random-scene .random-empty,
+  .rate-scene .card-arrive,
+  .rate-scene .random-empty,
+  .rate-scene.is-clearing .rate-turn {
     transition: none;
     animation: none;
   }

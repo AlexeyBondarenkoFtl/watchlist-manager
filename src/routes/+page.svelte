@@ -35,16 +35,44 @@
   ]);
 
   let tab = $state<Tab>("list");
+  let randomSeen = $state(false);
+  let rateSeen = $state(false);
   let generation = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
   const quote = pickQuote();
-  let content = $state<HTMLElement | null>(null);
+  let listScreen = $state<HTMLDivElement | null>(null);
+  let randomScreen = $state<HTMLDivElement | null>(null);
+  let rateScreen = $state<HTMLDivElement | null>(null);
   let head = $state<HTMLDivElement | null>(null);
+  // `hidden` drops scrollTop, so each screen keeps the place it had when it was left.
+  const scrollPlace: Record<Tab, number> = { list: 0, random: 0, rate: 0 };
+
+  function screenNode(): HTMLDivElement | null {
+    if (tab === "list") {
+      return listScreen;
+    }
+    if (tab === "random") {
+      return randomScreen;
+    }
+    return rateScreen;
+  }
 
   function openTab(id: Tab) {
     if (id === "random") {
       randomFace = rollFace();
+    }
+    if (id === tab) {
+      return;
+    }
+    const current = screenNode();
+    if (current) {
+      scrollPlace[tab] = current.scrollTop;
+    }
+    if (id === "random") {
+      randomSeen = true;
+    } else if (id === "rate") {
+      rateSeen = true;
     }
     tab = id;
   }
@@ -76,9 +104,19 @@
     return null;
   }
 
+  // Restored before the logo measures, so a tab change does not paint the previous scroll.
+  $effect(() => {
+    const id = tab;
+    const node = screenNode();
+    if (node === null) {
+      return;
+    }
+    node.scrollTop = scrollPlace[id];
+  });
+
   // The top bar gives up the logo as the page scrolls, one pixel at a time.
   $effect(() => {
-    const scroller = content;
+    const scroller = screenNode();
     const block = head;
     if (!scroller || !block) {
       return;
@@ -162,13 +200,29 @@
       </button>
     </nav>
   </aside>
-  <main class="content" bind:this={content}>
-    {#if tab === "list"}
-      <ListTab {generation} />
-    {:else if tab === "random"}
-      <RandomTab {generation} />
-    {:else}
-      <RateTab {generation} />
+  <main class="content">
+    <div class="screen" hidden={tab !== "list"} inert={tab !== "list" ? true : undefined} bind:this={listScreen}>
+      <ListTab {generation} shown={tab === "list"} />
+    </div>
+    {#if randomSeen}
+      <div
+        class="screen"
+        hidden={tab !== "random"}
+        inert={tab !== "random" ? true : undefined}
+        bind:this={randomScreen}
+      >
+        <RandomTab {generation} shown={tab === "random"} />
+      </div>
+    {/if}
+    {#if rateSeen}
+      <div
+        class="screen"
+        hidden={tab !== "rate"}
+        inert={tab !== "rate" ? true : undefined}
+        bind:this={rateScreen}
+      >
+        <RateTab {generation} shown={tab === "rate"} />
+      </div>
     {/if}
   </main>
 </div>

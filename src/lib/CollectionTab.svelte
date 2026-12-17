@@ -19,6 +19,7 @@
     pickedId,
     pickStamp,
     onmovies,
+    active = true,
   }: {
     generation: number;
     revision: number;
@@ -26,6 +27,7 @@
     pickedId: string | null;
     pickStamp: number;
     onmovies: (movies: Movie[]) => void;
+    active?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -129,6 +131,14 @@
     watchedFilter = "all";
     tagFilter = "";
     rarityFilter = "";
+  });
+
+  $effect(() => {
+    if (active) {
+      return;
+    }
+    selected = null;
+    origin = null;
   });
 
   $effect(() => {
@@ -337,4 +347,9 @@
   {/if}
 </div>
 
-<CardDialog movie={selected} {origin} onclose={close} onwatched={(movie, watched) => void toggle(movie, watched)} />
+<CardDialog
+  movie={selected}
+  {origin}
+  onclose={close}
+  onwatched={(movie, watched) => void toggle(movie, watched)}
+/>
