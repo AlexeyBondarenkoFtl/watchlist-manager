@@ -1,5 +1,5 @@
 import { ok, type Result } from "./error";
-import { ratingFirst, type Movie } from "./movie";
+import { hasRating, ratingFirst, type Movie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export type RandomQuery = {
@@ -9,6 +9,8 @@ export type RandomQuery = {
   yearExact: number | null;
   yearTo: number | null;
   tag: string | null;
+  /** `null` keeps both rated and unrated films. */
+  rated: boolean | null;
 };
 
 export interface IndexPicker {
@@ -52,7 +54,17 @@ function isCandidate(movie: Movie, query: RandomQuery): boolean {
   if (!inYears(movie, query)) {
     return false;
   }
+  if (!matchesRating(movie, query.rated)) {
+    return false;
+  }
   return hasTag(movie, query.tag);
+}
+
+function matchesRating(movie: Movie, rated: boolean | null): boolean {
+  if (rated === null) {
+    return true;
+  }
+  return hasRating(movie.tags) === rated;
 }
 
 function inYears(movie: Movie, query: RandomQuery): boolean {

@@ -4,15 +4,17 @@ import {
   ImportLibrary,
   ListMovies,
   PickRandomMovie,
+  RateMovie,
   SetWatched,
   ok,
   type ImportReport,
   type IndexPicker,
   type LibraryDocument,
   type NewMovie,
-  type Rarity,
+  type RarityFilter,
   type Result,
   type SortKey,
+  type StoredRarity,
 } from "../domain/index";
 import {
   errorCode,
@@ -47,7 +49,7 @@ const random = new RandPicker();
 export type MovieFilters = {
   watched?: boolean;
   tag?: string;
-  rarity?: Rarity;
+  rarity?: RarityFilter;
   title?: string;
 };
 
@@ -85,6 +87,18 @@ export async function setWatched(id: string, watched: boolean): Promise<Answer<M
   return coded(ok(presentMovie(updated.value)));
 }
 
+export async function rateMovie(
+  id: string,
+  score: number,
+  rarity: StoredRarity | null,
+): Promise<Answer<MovieBody>> {
+  const updated = await new RateMovie(repository).execute(movieId(id), score, rarity);
+  if (!updated.ok) {
+    return coded(updated);
+  }
+  return coded(ok(presentMovie(updated.value)));
+}
+
 export type RandomPick = {
   watched: boolean;
   count: number;
@@ -92,6 +106,7 @@ export type RandomPick = {
   yearExact: number | null;
   yearTo: number | null;
   tag: string | null;
+  rated: boolean | null;
 };
 
 export async function randomMovie(pick: RandomPick): Promise<Answer<MovieBody[]>> {
@@ -102,6 +117,7 @@ export async function randomMovie(pick: RandomPick): Promise<Answer<MovieBody[]>
     yearExact: pick.yearExact,
     yearTo: pick.yearTo,
     tag: pick.tag,
+    rated: pick.rated,
   });
   if (!picked.ok) {
     return coded(picked);
@@ -117,4 +133,4 @@ export async function exportLibrary(): Promise<Answer<LibraryDocument[]>> {
   return coded(await repository.readAll());
 }
 
-export type { ImportReport, LibraryDocument, Rarity, SortKey };
+export type { ImportReport, LibraryDocument, RarityFilter, SortKey, StoredRarity };

@@ -1,8 +1,9 @@
 import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
 import { MovieId, type Movie, type NewMovie } from "../domain/movie";
+import type { StoredRarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
-import { allocateFileName, parseMovie, renderMovie, withWatched } from "./markdown";
+import { allocateFileName, parseMovie, renderMovie, withRating, withWatched } from "./markdown";
 
 const DATABASE = "watchlist";
 const STORE = "documents";
@@ -23,6 +24,10 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
 
   setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>> {
     return this.enqueue(() => this.setWatchedNow(id, watched));
+  }
+
+  setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>> {
+    return this.enqueue(() => this.setRatingNow(id, score, rarity));
   }
 
   replace(documents: LibraryDocument[]): Promise<Result<void>> {
@@ -75,6 +80,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         year: movie.year,
         watched: movie.watched,
         tags: [...movie.tags],
+        rarity: null,
       };
       await this.put(fileName, renderMovie(saved));
       return ok(saved);
@@ -94,6 +100,35 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         return err({ kind: "movie_not_found" });
       }
       const updated = withWatched(text, watched);
+      if (!updated.ok) {
+        return updated;
+      }
+      await this.put(name, updated.value);
+      const parsed = parseMovie(name, updated.value);
+      if (!parsed.ok) {
+        return err({ kind: "io" });
+      }
+      return ok(parsed.movie);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  private async setRatingNow(
+    id: MovieId,
+    score: number,
+    rarity: StoredRarity | null,
+  ): Promise<Result<Movie>> {
+    const name = id.asStr();
+    if (!containedName(name)) {
+      return err({ kind: "movie_not_found" });
+    }
+    try {
+      const text = await this.get(name);
+      if (text === null) {
+        return err({ kind: "movie_not_found" });
+      }
+      const updated = withRating(text, score, rarity);
       if (!updated.ok) {
         return updated;
       }

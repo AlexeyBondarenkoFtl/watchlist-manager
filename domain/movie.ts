@@ -1,3 +1,5 @@
+import type { StoredRarity } from "./rarity";
+
 /** File name inside the library folder. The title can change later without renaming the file. */
 export class MovieId {
   readonly value: string;
@@ -21,6 +23,8 @@ export type Movie = {
   year: number | null;
   watched: boolean;
   tags: string[];
+  /** Absent until the rating screen stores one. `random` keeps the title-and-year face. */
+  rarity: StoredRarity | null;
 };
 
 /** A year the user can type. A file may already store a year outside this range. */
@@ -84,5 +88,31 @@ export function ratingFirst(movie: Movie): Movie {
     year: movie.year,
     watched: movie.watched,
     tags: [...ratings, ...rest],
+    rarity: movie.rarity,
   };
+}
+
+/** The first stored score, after spaces are dropped. Any other tag is ignored. */
+export function scoreOf(tags: readonly string[]): number | null {
+  for (const tag of tags) {
+    const shown = canonicalizeTag(tag);
+    if (!isRating(shown)) {
+      continue;
+    }
+    const value = Number(shown.slice(0, shown.indexOf("/")));
+    if (value >= 1 && value <= 10) {
+      return value;
+    }
+  }
+  return null;
+}
+
+export function hasRating(tags: readonly string[]): boolean {
+  return scoreOf(tags) !== null;
+}
+
+/** One canonical score replaces every stored score. Other tags keep their order. */
+export function replaceScore(tags: readonly string[], score: number): string[] {
+  const rest = tags.filter((tag) => !isRating(canonicalizeTag(tag)));
+  return [`${score}/10`, ...rest];
 }

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, SetWatched, type Result } from "../domain/index";
+import { AddMovie, RateMovie, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
@@ -161,6 +161,7 @@ it("reads the festival catalog and skips what is not a movie", async () => {
   expect(white.year).toBe(2000);
   expect(white.watched).toBe(true);
   expect(white.tags).toEqual(["3/10", "Йоу"]);
+  expect(white.rarity).toBeNull();
 
   const draft = list.movies.find((movie) => movie.title === "Черновик немого крика");
   if (draft === undefined) {
@@ -275,6 +276,92 @@ tags:
   expect("watched" in value).toBe(false);
   expect("title" in value).toBe(false);
   expect("year" in value).toBe(false);
+});
+
+it("writes one score and a rarity without dropping an unknown key or the body", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  const name = "Комедия.md";
+  unwrap(
+    await repo.replace([
+      {
+        name,
+        text: `---
+title: Комедия
+year: 2001
+watched: false
+tags:
+  - быт
+  - 8 / 10
+  - 2/10
+poster: handmade
+rarity: mythic
+---
+Заметка остаётся.
+`,
+      },
+    ]),
+  );
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  expect(movie.rarity).toBeNull();
+
+  const saved = unwrap(await new RateMovie(repo).execute(movie.id, 7, "rare"));
+  expect(saved.tags).toEqual(["7/10", "быт"]);
+  expect(saved.rarity).toBe("rare");
+
+  const stored = unwrap(await repo.readAll()).find((document) => document.name === name);
+  if (stored === undefined) {
+    throw new Error("missing file");
+  }
+  expect(stored.text).toContain("Заметка остаётся.");
+  const frontmatter = stored.text.split("---")[1];
+  const value = parse(frontmatter);
+  if (!isRecord(value)) {
+    throw new Error("frontmatter");
+  }
+  expect(value.poster).toBe("handmade");
+  expect(value.rarity).toBe("rare");
+  expect(value.tags).toEqual(["7/10", "быт"]);
+  expect(value.year).toBe(2001);
+
+  const cleared = unwrap(await new RateMovie(repo).execute(movie.id, 4, null));
+  expect(cleared.rarity).toBeNull();
+  const again = unwrap(await repo.readAll()).find((document) => document.name === name);
+  if (again === undefined) {
+    throw new Error("missing file");
+  }
+  const clearedValue = parse(again.text.split("---")[1]);
+  if (!isRecord(clearedValue)) {
+    throw new Error("frontmatter");
+  }
+  expect("rarity" in clearedValue).toBe(false);
+  expect(clearedValue.poster).toBe("handmade");
+  expect(again.text).toContain("Заметка остаётся.");
+});
+
+it("reads a random rarity as the stored mode", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  unwrap(
+    await repo.replace([
+      {
+        name: "Белый.md",
+        text: `---
+title: Белый
+year: 2000
+watched: true
+tags:
+  - 3/10
+rarity: random
+---
+`,
+      },
+    ]),
+  );
+  const movie = unwrap(await repo.list()).movies[0];
+  expect(movie?.rarity).toBe("random");
+  expect(movie?.tags).toEqual(["3/10"]);
 });
 
 it("adds a sanitized file and avoids a name collision", async () => {

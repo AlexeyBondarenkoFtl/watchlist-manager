@@ -111,6 +111,7 @@
         yearExact: exact.year,
         yearTo: to.year,
         tag: tag === "" ? null : tag,
+        rated: null,
       });
       const motion = picked.length > 0 && !reduceMotion();
       spinDeck = catalog;

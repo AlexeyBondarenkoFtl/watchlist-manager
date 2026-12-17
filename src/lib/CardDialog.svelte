@@ -435,12 +435,19 @@
             </div>
           </dl>
           <p class="inspect-kicker">Карточка</p>
-          <p class="inspect-rarity">{names[held.rarity]}</p>
-          <p>Такая редкость выпадает у {held.share} из 100 фильмов.</p>
-          <p>
-            Рисунок фактуры: {held.pattern + 1} из 4. Он меняет шаг узора и не меняет редкость.
-          </p>
-          <p>{finishes[held.rarity]}</p>
+          {#if held.rarity === null}
+            <p class="inspect-rarity">Без редкости</p>
+            <p>У карточки нет редкости, пока её не зададут.</p>
+          {:else}
+            <p class="inspect-rarity">{names[held.rarity]}</p>
+            {#if held.source === "random" && held.share !== null}
+              <p>Такая редкость выпадает у {held.share} из 100 фильмов.</p>
+            {/if}
+            <p>
+              Рисунок фактуры: {held.pattern + 1} из 4. Он меняет шаг узора и не меняет редкость.
+            </p>
+            <p>{finishes[held.rarity]}</p>
+          {/if}
         </div>
       </div>
     </div>

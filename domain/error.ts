@@ -1,6 +1,7 @@
 export type DomainError =
   | { kind: "empty_title" }
   | { kind: "year_out_of_range" }
+  | { kind: "score_out_of_range" }
   | { kind: "movie_not_found" }
   | { kind: "io" };
 

@@ -236,16 +236,16 @@ option {
 
 .shell {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 12px;
+  /* The side gutter keeps the column centered. The content track runs to the screen edge so its scrollbar sits there. */
+  grid-template-columns: max(0px, calc((100% - 1428px) / 2)) 232px 12px minmax(0, 1fr);
+  column-gap: 0;
   width: 100%;
-  max-width: 1428px; /* 12 sidebar margin + 220 sidebar + 12 gap + 64 content padding + 1120 column */
-  margin-inline: auto;
   height: 100vh;
 }
 
 .sidebar {
   display: flex;
+  grid-column: 2;
   flex-direction: column;
   gap: 16px;
   min-height: 0;
@@ -457,9 +457,19 @@ option {
 }
 
 .content {
+  grid-column: 4;
   min-width: 0;
   overflow: auto;
   padding: 28px 32px 40px;
+  /* 1120 is the column inside the centered shell. Extra width stays as padding, so the scrollbar reaches the screen. */
+  padding-right: max(32px, calc(100% - 1120px - 32px));
+}
+
+@media (max-width: 720px) {
+  .sidebar,
+  .content {
+    grid-column: auto;
+  }
 }
 
 .panel {
@@ -899,6 +909,12 @@ input[type="checkbox"]:focus-visible {
   initial-value: 0;
 }
 
+@property --rate-spin {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @property --shadow {
   syntax: "<number>";
   inherits: true;
@@ -1140,7 +1156,13 @@ input[type="checkbox"]:focus-visible {
   color: var(--muted);
 }
 
-.card[data-rarity="common"] .card-texture {
+.card[data-rarity="plain"] .card-foil,
+.card[data-rarity="plain"] .card-glare {
+  display: none;
+}
+
+.card[data-rarity="common"] .card-texture,
+.card[data-rarity="plain"] .card-texture {
   background-image:
     repeating-linear-gradient(
       var(--finish-angle),
@@ -1154,7 +1176,8 @@ input[type="checkbox"]:focus-visible {
     );
 }
 
-.card[data-rarity="common"] .card-art {
+.card[data-rarity="common"] .card-art,
+.card[data-rarity="plain"] .card-art {
   background-color: color-mix(in srgb, var(--ink) 4%, var(--card));
 }
 
@@ -1721,6 +1744,429 @@ input[type="checkbox"]:focus-visible {
   min-width: 180px;
 }
 
+.rate-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rate-pick .finder {
+  flex: 1;
+  min-width: 0;
+}
+
+.rate-pick > .primary,
+.rate-gear > .icon-button {
+  height: 48px;
+}
+
+.rate-gear {
+  position: relative;
+  flex: none;
+}
+
+.rate-gear > .icon-button {
+  width: 48px;
+}
+
+.rate-pop {
+  position: absolute;
+  z-index: 7;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(360px, 80vw);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.rate-pop .year-set label {
+  width: auto;
+  flex: 1;
+}
+
+.rate-pop .random-field select {
+  min-width: 0;
+}
+
+.rate-scene {
+  --scene-card: 240px;
+  display: grid;
+  place-items: center;
+  /* The empty plate is already as tall as the card, so a pick does not stretch it. */
+  min-height: calc(var(--scene-card) * 3 / 2 + 28px + 36px + 2px);
+  padding: 28px 24px 36px;
+  overflow: visible;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 18px;
+}
+
+.rate-scene .card-arrive,
+.rate-scene .card-open {
+  width: var(--scene-card);
+  max-width: 100%;
+}
+
+.rate-scene .card-open {
+  perspective: 900px;
+}
+
+.rate-scene .card-open:disabled {
+  cursor: default;
+}
+
+.rate-scene .card-stage {
+  width: 100%;
+}
+
+.card-arrive {
+  animation: card-arrive 0.45s ease;
+}
+
+@keyframes card-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rate-turn {
+  display: grid;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: --rate-spin 0.6s ease-in-out;
+  transform: rotateY(calc(var(--rate-spin) * 180deg));
+}
+
+.rate-face {
+  grid-area: 1 / 1;
+  transform: rotateY(0deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rate-face-next {
+  transform: rotateY(180deg);
+}
+
+.rate-face.is-back {
+  pointer-events: none;
+}
+
+/* The face is one flat plane. The card's own 3d context lets the far side show through. */
+.rate-face .card-view {
+  perspective: none;
+}
+
+.rate-face .card-tilt,
+.rate-face .card-flip {
+  transform-style: flat;
+}
+
+.rate-face .card-face-back {
+  display: none;
+}
+
+.rate-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 480px);
+  margin-inline: auto;
+}
+
+.score-switch,
+.rarity-switch {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  container-type: inline-size;
+  --key: calc((100cqi - 9 * 4px) / 10);
+}
+
+.score-key,
+.rarity-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 0;
+}
+
+.score-key {
+  flex: 1 1 0;
+  height: var(--key);
+  border: 2px solid currentColor;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-key:disabled,
+.rarity-key:disabled {
+  cursor: default;
+}
+
+.score-key:disabled {
+  opacity: 0.45;
+}
+
+.score-key-1 {
+  background: var(--score-soft-1);
+  color: var(--score-1);
+}
+
+.score-key-1[aria-pressed="true"] {
+  background: var(--score-1);
+  color: var(--score-soft-1);
+}
+
+.score-key-2 {
+  background: var(--score-soft-2);
+  color: var(--score-2);
+}
+
+.score-key-2[aria-pressed="true"] {
+  background: var(--score-2);
+  color: var(--score-soft-2);
+}
+
+.score-key-3 {
+  background: var(--score-soft-3);
+  color: var(--score-3);
+}
+
+.score-key-3[aria-pressed="true"] {
+  background: var(--score-3);
+  color: var(--score-soft-3);
+}
+
+.score-key-4 {
+  background: var(--score-soft-4);
+  color: var(--score-4);
+}
+
+.score-key-4[aria-pressed="true"] {
+  background: var(--score-4);
+  color: var(--score-soft-4);
+}
+
+.score-key-5 {
+  background: var(--score-soft-5);
+  color: var(--score-5);
+}
+
+.score-key-5[aria-pressed="true"] {
+  background: var(--score-5);
+  color: var(--score-soft-5);
+}
+
+.score-key-6 {
+  background: var(--score-soft-6);
+  color: var(--score-6);
+}
+
+.score-key-6[aria-pressed="true"] {
+  background: var(--score-6);
+  color: var(--score-soft-6);
+}
+
+.score-key-7 {
+  background: var(--score-soft-7);
+  color: var(--score-7);
+}
+
+.score-key-7[aria-pressed="true"] {
+  background: var(--score-7);
+  color: var(--score-soft-7);
+}
+
+.score-key-8 {
+  background: var(--score-soft-8);
+  color: var(--score-8);
+}
+
+.score-key-8[aria-pressed="true"] {
+  background: var(--score-8);
+  color: var(--score-soft-8);
+}
+
+.score-key-9 {
+  background: var(--score-soft-9);
+  color: var(--score-9);
+}
+
+.score-key-9[aria-pressed="true"] {
+  background: var(--score-9);
+  color: var(--score-soft-9);
+}
+
+.score-key-10 {
+  background: var(--score-soft-10);
+  color: var(--score-10);
+}
+
+.score-key-10[aria-pressed="true"] {
+  background: var(--score-10);
+  color: var(--score-soft-10);
+}
+
+.rarity-key {
+  flex: none;
+  width: calc(var(--span) * var(--key) + (var(--span) - 1) * 4px);
+  height: var(--key);
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+}
+
+.rarity-key .rarity-mark {
+  width: 14px;
+  height: 14px;
+}
+
+.rarity-key[data-rarity="uncommon"] {
+  border-color: var(--clay);
+  color: var(--clay);
+}
+
+.rarity-key[data-rarity="rare"] {
+  border-color: var(--metal-copper);
+  color: var(--metal-copper);
+}
+
+.rarity-key[data-rarity="holo_rare"] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5)) border-box;
+  color: var(--foil-4);
+}
+
+.rarity-key[data-rarity="ultra_rare"] {
+  border-color: var(--metal-steel);
+  color: var(--metal-steel);
+}
+
+.rarity-key[data-rarity="secret_rare"] {
+  border-color: var(--secret-ring);
+  background: var(--secret-ground);
+  color: var(--secret-star);
+}
+
+.rarity-key[data-rarity="common"][aria-pressed="true"] {
+  border-color: var(--muted);
+  background: var(--muted);
+  color: var(--card);
+}
+
+.rarity-key[data-rarity="uncommon"][aria-pressed="true"] {
+  border-color: var(--clay);
+  background: var(--clay);
+  color: var(--card);
+}
+
+.rarity-key[data-rarity="rare"][aria-pressed="true"] {
+  border-color: var(--metal-copper);
+  background: var(--metal-copper);
+  color: var(--card);
+}
+
+.rarity-key[data-rarity="holo_rare"][aria-pressed="true"] {
+  background: linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5));
+  color: var(--card);
+}
+
+.rarity-key[data-rarity="ultra_rare"][aria-pressed="true"] {
+  border-color: var(--metal-steel);
+  background: var(--metal-steel);
+  color: var(--card);
+}
+
+.rarity-key[data-rarity="secret_rare"][aria-pressed="true"] {
+  border-color: var(--secret-star);
+  background: var(--secret-star);
+  color: var(--secret-ground);
+}
+
+.rarity-switch.is-locked .rarity-key:not([aria-pressed="true"]) {
+  opacity: 0.4;
+}
+
+.rate-random {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.rate-random label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.rate-help {
+  position: relative;
+  flex: none;
+}
+
+.rate-help-button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.rate-tip {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.rate-help:hover .rate-tip,
+.rate-help:focus-within .rate-tip {
+  opacity: 1;
+}
+
 .segment {
   display: inline-grid;
   grid-auto-flow: column;
@@ -2108,6 +2554,9 @@ input[type="checkbox"]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .card-stage,
   .card-flip,
+  .card-arrive,
+  .rate-turn,
+  .rate-tip,
   .inspect-flight,
   .inspect-panel::before,
   .inspect-copy,
@@ -2129,6 +2578,7 @@ input[type="checkbox"]:focus-visible {
     transform: translateY(10px) scale(0.92);
   }
 
+  .card-arrive,
   .card-glare,
   .card-foil {
     transition: none;

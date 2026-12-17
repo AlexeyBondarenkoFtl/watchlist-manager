@@ -8,6 +8,8 @@ import {
   ListMovies,
   MovieId,
   PickRandomMovie,
+  RateMovie,
+  replaceScore,
   SetWatched,
   ok,
   type CatalogQuery,
@@ -21,6 +23,7 @@ import {
   type NewMovie,
   type RandomQuery,
   type Rarity,
+  type RarityFilter,
   type Result,
   type Sort,
 } from "./index";
@@ -275,6 +278,24 @@ it("picks several films and honors watched, an exact year, and a tag", async () 
   expect(await titles({ watched: true, tag: "торт" })).toEqual(["Жених и три неразрезанных торта"]);
 });
 
+it("picks only rated or only unrated films", async () => {
+  const repo = new MemoryRepo([
+    film("Без оценки", 2001, false, ["быт"]),
+    film("С оценкой", 2002, false, ["7/10", "быт"]),
+    film("Чужой балл", 2003, false, ["0/10", "11/10"]),
+  ]);
+  const titles = async (rated: boolean | null) => {
+    const picked = unwrap(
+      await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery({ rated, count: 3 })),
+    );
+    return picked.map((movie) => movie.title);
+  };
+
+  expect(await titles(false)).toEqual(["Без оценки", "Чужой балл"]);
+  expect(await titles(true)).toEqual(["С оценкой"]);
+  expect(await titles(null)).toEqual(["Без оценки", "С оценкой", "Чужой балл"]);
+});
+
 it("gives the same face to the same title and year", () => {
   const face = cardFace("  Белый   ", 2000);
   expect(face).toEqual(cardFace("белый", 2000));
@@ -340,7 +361,7 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
     sort: Sort,
     watched: boolean | null,
     tag: string | null,
-    rarity: Rarity | null,
+    rarity: RarityFilter | null,
   ) => unwrap(await new ListMovies(repo).execute({ sort, watched, tag, rarity, title: null }));
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
   const byTitle: Sort = { key: "title", ascending: true };
@@ -350,26 +371,19 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
   expect(full.total).toBe(7);
   expect(full.watchedCount).toBe(2);
   expect(full.catalogTags).toEqual(["быт", "комедия", "кукла", "пицца", "торт", "хоррор"]);
+  // Nothing is stored yet, so every card is plain and the rarity column ties on the title.
   expect(titles(full)).toEqual([
+    "Pizza Poltergeist, Grey Print",
     "Жених и три неразрезанных торта",
     "Кетчуп, поднятый из-под земли",
-    "Тёща молчит, пылесос работает",
-    "Шашлык, поданный на поминках",
-    "Черновик немого крика",
-    "Pizza Poltergeist, Grey Print",
     "Кукла с вешалки секонд-хенда",
+    "Тёща молчит, пылесос работает",
+    "Черновик немого крика",
+    "Шашлык, поданный на поминках",
   ]);
 
   const secretFirst = await open({ key: "rarity", ascending: false }, null, null, null);
-  expect(titles(secretFirst)).toEqual([
-    "Pizza Poltergeist, Grey Print",
-    "Кукла с вешалки секонд-хенда",
-    "Черновик немого крика",
-    "Жених и три неразрезанных торта",
-    "Кетчуп, поднятый из-под земли",
-    "Тёща молчит, пылесос работает",
-    "Шашлык, поданный на поминках",
-  ]);
+  expect(titles(secretFirst)).toEqual(titles(full));
 
   const watched = await open(byTitle, true, null, null);
   expect(watched.total).toBe(7);
@@ -392,13 +406,73 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
     "Черновик немого крика",
   ]);
 
+  const plain = await open(byTitle, null, null, "plain");
+  expect(plain.total).toBe(7);
+  expect(titles(plain)).toHaveLength(7);
+
   const holo = await open(byTitle, null, null, "holo_rare");
   expect(holo.total).toBe(7);
-  expect(titles(holo)).toEqual([
-    "Pizza Poltergeist, Grey Print",
-    "Кукла с вешалки секонд-хенда",
-  ]);
+  expect(titles(holo)).toEqual([]);
   expect(cardFace("Pizza Poltergeist, Grey Print", 2003).rarity).toBe("holo_rare");
+});
+
+it("ranks a stored rarity and keeps an unscored card plain", async () => {
+  const repo = new MemoryRepo([
+    film("Без оценки", 2001, false, ["быт"], "secret_rare"),
+    film("Без редкости", 2002, false, ["8/10"]),
+    film("Обычная", 2003, false, ["2/10"], "common"),
+    film("Белый", 2000, false, ["9/10"], "random"),
+    film("Секрет", 2004, false, ["10/10"], "secret_rare"),
+  ]);
+  const open = async (sort: Sort, rarity: Rarity | "plain" | null) =>
+    unwrap(await new ListMovies(repo).execute({ sort, watched: null, tag: null, rarity, title: null }));
+  const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
+
+  expect(titles(await open({ key: "rarity", ascending: true }, null))).toEqual([
+    "Без оценки",
+    "Без редкости",
+    "Обычная",
+    "Белый",
+    "Секрет",
+  ]);
+  expect(titles(await open({ key: "title", ascending: true }, "plain"))).toEqual([
+    "Без оценки",
+    "Без редкости",
+  ]);
+  expect(titles(await open({ key: "title", ascending: true }, "secret_rare"))).toEqual(["Секрет"]);
+  expect(titles(await open({ key: "title", ascending: true }, "uncommon"))).toEqual(["Белый"]);
+  expect(cardFace("Белый", 2000).rarity).toBe("uncommon");
+});
+
+it("stores one score and the chosen rarity", async () => {
+  const repo = new MemoryRepo([
+    film("Комедия", 2001, false, ["быт", "8 / 10", "2/10"]),
+  ]);
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  const saved = unwrap(await new RateMovie(repo).execute(movie.id, 7, "rare"));
+  expect(saved.tags).toEqual(["7/10", "быт"]);
+  expect(saved.rarity).toBe("rare");
+  expect(unwrap(await repo.list()).movies[0]?.rarity).toBe("rare");
+});
+
+it("rejects a score outside 1 to 10", async () => {
+  const repo = new MemoryRepo([film("Комедия", 2001, false, [])]);
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  expect(await new RateMovie(repo).execute(movie.id, 0, null)).toEqual({
+    ok: false,
+    error: { kind: "score_out_of_range" },
+  });
+  expect(await new RateMovie(repo).execute(movie.id, 11, "common")).toEqual({
+    ok: false,
+    error: { kind: "score_out_of_range" },
+  });
+  expect(unwrap(await repo.list()).movies[0]?.tags).toEqual([]);
 });
 
 it("matches a score by its shown tag", async () => {
@@ -687,13 +761,20 @@ function tagsOf(movies: Movie[], title: string): string[] {
   return movie.tags;
 }
 
-function film(title: string, year: number | null, watched: boolean, tags: string[]): Movie {
+function film(
+  title: string,
+  year: number | null,
+  watched: boolean,
+  tags: string[],
+  rarity: Movie["rarity"] = null,
+): Movie {
   return {
     id: MovieId.new(`${title}.md`),
     title,
     year,
     watched,
     tags,
+    rarity,
   };
 }
 
@@ -705,6 +786,7 @@ function randomQuery(query: Partial<RandomQuery> = {}): RandomQuery {
     yearExact: null,
     yearTo: null,
     tag: null,
+    rated: null,
     ...query,
   };
 }
@@ -737,6 +819,16 @@ class MemoryRepo implements MovieRepository {
     movie.watched = watched;
     return ok(cloneMovie(movie));
   }
+
+  async setRating(id: MovieId, score: number, rarity: Movie["rarity"]): Promise<Result<Movie>> {
+    const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
+    if (movie === undefined) {
+      return { ok: false, error: { kind: "movie_not_found" } };
+    }
+    movie.tags = replaceScore(movie.tags, score);
+    movie.rarity = rarity;
+    return ok(cloneMovie(movie));
+  }
 }
 
 function cloneMovie(movie: Movie): Movie {
@@ -746,6 +838,7 @@ function cloneMovie(movie: Movie): Movie {
     year: movie.year,
     watched: movie.watched,
     tags: [...movie.tags],
+    rarity: movie.rarity,
   };
 }
 

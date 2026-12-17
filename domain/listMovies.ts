@@ -1,8 +1,8 @@
 import { ok, type Result } from "./error";
 import { otherLayout } from "./keyboard";
-import { canonicalizeTag, isRating, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
+import { canonicalizeTag, hasRating, isRating, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
 import { hasTypo, letters } from "./typo";
-import { cardFace, rarityRank, type Rarity } from "./rarity";
+import { shownFace, shownRank, type RarityFilter } from "./rarity";
 import type { MovieRepository } from "./repository";
 
 /** The listed catalog. Counts and tags are taken before the filters run. */
@@ -25,7 +25,7 @@ export type CatalogQuery = {
   sort: Sort;
   watched: boolean | null;
   tag: string | null;
-  rarity: Rarity | null;
+  rarity: RarityFilter | null;
   title: string | null;
 };
 
@@ -81,7 +81,7 @@ function compareMovies(left: Movie, right: Movie, sort: Sort): number {
       primary = directed(compareText(tagKey(left), tagKey(right)), sort.ascending);
       break;
     case "rarity":
-      primary = directed(rarityRank(rarityOf(left)) - rarityRank(rarityOf(right)), sort.ascending);
+      primary = directed(rankOf(left) - rankOf(right), sort.ascending);
       break;
   }
   // A tie keeps title order ascending, including when the chosen column is descending.
@@ -109,8 +109,13 @@ function compareText(left: string, right: string): number {
   return 0;
 }
 
-function rarityOf(movie: Movie): Rarity {
-  return cardFace(movie.title, movie.year).rarity;
+function rankOf(movie: Movie): number {
+  return shownRank(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+}
+
+function faceCode(movie: Movie): RarityFilter {
+  const face = shownFace(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+  return face.rarity ?? "plain";
 }
 
 /** A blank tag means the whole catalog. Any other tag must equal a shown tag. */
@@ -175,7 +180,7 @@ function keeps(
   movie: Movie,
   watched: boolean | null,
   tag: string | null,
-  rarity: Rarity | null,
+  rarity: RarityFilter | null,
   search: Search | null,
 ): boolean {
   if (watched !== null && movie.watched !== watched) {
@@ -184,7 +189,7 @@ function keeps(
   if (tag !== null && !movie.tags.includes(tag)) {
     return false;
   }
-  if (rarity !== null && rarityOf(movie) !== rarity) {
+  if (rarity !== null && faceCode(movie) !== rarity) {
     return false;
   }
   if (search !== null && !matchesSearch(movie, search)) {
