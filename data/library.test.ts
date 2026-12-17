@@ -1,7 +1,3 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
@@ -10,10 +6,139 @@ import { AddMovie, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/library");
+const catalog: LibraryDocument[] = [
+  doc(
+    "Pizza Poltergeist, Grey Print.md",
+    `---
+title: Pizza Poltergeist, Grey Print
+year: 2003
+watched: false
+tags:
+- 4/10
+- хоррор
+- пицца
+---
+`,
+  ),
+  doc(
+    "Аплодисменты из соседней квартиры.md",
+    `---
+title: Аплодисменты из соседней квартиры
+year: 2008
+watched: false
+tags:
+  - 10/10
+  - драма
+---
+`,
+  ),
+  doc(
+    "Белый.md",
+    `---
+title: Белый
+year: 2000
+watched: true
+tags:
+- 3/10
+- Йоу
+---
+`,
+  ),
+  doc(
+    "Жених и три неразрезанных торта.md",
+    `---
+title: Жених и три неразрезанных торта
+year: 1998
+watched: true
+tags:
+  - 2/10
+  - комедия
+  - торт
+poster: handmade
+---
+
+Жених не двигается. Торты тоже.
+`,
+  ),
+  doc(
+    "Кетчуп, поднятый из-под земли.md",
+    `---
+title: Кетчуп, поднятый из-под земли
+year: 1986
+watched: true
+tags:
+  - 1/10
+  - хоррор
+---
+`,
+  ),
+  doc(
+    "Кукла с вешалки секонд-хенда.md",
+    `---
+title: Кукла с вешалки секонд-хенда
+year: 2021
+watched: false
+tags:
+  - 7/10
+  - кукла
+  - хоррор
+---
+`,
+  ),
+  doc(
+    "Тёща молчит, пылесос работает.md",
+    `---
+title: Тёща молчит, пылесос работает
+year: 2014
+watched: false
+tags:
+  - 5/10
+  - комедия
+  - быт
+---
+`,
+  ),
+  doc(
+    "Холодильник, который пережил всех.md",
+    `---
+title: Холодильник, который пережил всех
+year: 1991
+watched: false
+tags:
+  - 9/10
+  - драма
+---
+`,
+  ),
+  doc(
+    "Черновик немого крика.md",
+    `---
+title: Черновик немого крика
+watched: false
+tags:
+  - 8/10
+  - хоррор
+---
+`,
+  ),
+  doc(
+    "Шашлык, поданный на поминках.md",
+    `---
+title: Шашлык, поданный на поминках
+year: 2014
+watched: false
+tags:
+- 6/10
+- комедия
+---
+`,
+  ),
+  doc("битый.md", "Это не фильм. Шапки нет, разобрать нечего.\n"),
+  doc("заметка.txt", "Это не фильм.\n"),
+];
 
 it("reads the festival catalog and skips what is not a movie", async () => {
-  const repo = await libraryFromFixtures();
+  const repo = await libraryFromCatalog();
   const list = unwrap(await repo.list());
   const titles = list.movies.map((movie) => movie.title).sort();
   expect(titles).toEqual([
@@ -59,7 +184,7 @@ it("reads the festival catalog and skips what is not a movie", async () => {
 });
 
 it("toggling watched keeps unknown frontmatter and the body", async () => {
-  const repo = await libraryFromFixtures();
+  const repo = await libraryFromCatalog();
   const movie = unwrap(await repo.list()).movies.find(
     (item) => item.title === "Жених и три неразрезанных торта",
   );
@@ -187,20 +312,14 @@ it("adds a sanitized file and avoids a name collision", async () => {
   expect(unwrap(await repo.list()).movies).toHaveLength(3);
 });
 
-async function libraryFromFixtures(): Promise<IndexedDbMovieRepository> {
-  const repo = new IndexedDbMovieRepository(databaseName());
-  unwrap(await repo.replace(await loadFixtures()));
-  return repo;
+function doc(name: string, text: string): LibraryDocument {
+  return { name, text };
 }
 
-async function loadFixtures(): Promise<LibraryDocument[]> {
-  const names = await readdir(fixtures);
-  const documents: LibraryDocument[] = [];
-  for (const name of names) {
-    const text = await readFile(path.join(fixtures, name), "utf8");
-    documents.push({ name, text });
-  }
-  return documents;
+async function libraryFromCatalog(): Promise<IndexedDbMovieRepository> {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  unwrap(await repo.replace(catalog));
+  return repo;
 }
 
 function databaseName(): string {
