@@ -1,25 +1,30 @@
 <script lang="ts">
-  import Calendar from "@lucide/svelte/icons/calendar";
-  import Eye from "@lucide/svelte/icons/eye";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import TagsIcon from "@lucide/svelte/icons/tags";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
-  import type { Movie, Rarity } from "$lib/api";
+  import { api, ApiError, type Movie } from "$lib/api";
+  import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
-  import Tags from "$lib/Tags.svelte";
 
   let {
     movie,
     origin,
     onclose,
     onwatched,
+    onrevised,
+    ondeleted,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
     onclose: () => void;
     onwatched: (movie: Movie, watched: boolean) => void;
+    onrevised: (movie: Movie) => void;
+    ondeleted: (movie: Movie) => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -42,28 +47,48 @@
   let dismiss = false;
   let closing = false;
   let motion = 0;
+  let titleInput = $state<HTMLInputElement | null>(null);
+  let yearInput = $state<HTMLInputElement | null>(null);
+  let tagsInput = $state<HTMLInputElement | null>(null);
+  let title = $state("");
+  let year = $state("");
+  let tags = $state("");
+  let fieldError = $state<string | null>(null);
+  let seenId = "";
+  let tail: Promise<void> = Promise.resolve();
+  let holding = $state(false);
+  let removing = $state(false);
+  let holdToken = 0;
+  let holdTimer = 0;
 
-  const names: Record<Rarity, string> = {
-    common: "Обычная",
-    uncommon: "Необычная",
-    rare: "Редкая",
-    holo_rare: "Голографическая",
-    ultra_rare: "Ультраредкая",
-    secret_rare: "Секретная",
-  };
+  // The fill and the delete share this one second.
+  const holdMs = 1000;
 
-  const finishes: Record<Rarity, string> = {
-    common: "Линованная бумага. Рамка без орнамента, подпись редкости в овале.",
-    uncommon: "Точечная ткань. Глиняная рамка с короткими уголками, без светлой кромки.",
-    rare: "Металлические полосы. Ромб у подписи, тиснёная рамка и блик фольги.",
-    holo_rare: "Голографическая кромка и перелив фольги. Блики следуют за наклоном.",
-    ultra_rare: "Металлическая пластина. Название в овале.",
-    secret_rare: "Ночное поле со звездой. Радужное кольцо по краю.",
-  };
+  const parsedYear = $derived(readYear(year));
 
   $effect(() => {
     if (movie) {
       held = movie;
+    }
+  });
+
+  $effect(() => {
+    const shown = held;
+    if (!shown) {
+      return;
+    }
+    if (shown.id !== seenId) {
+      seenId = shown.id;
+      fieldError = null;
+    }
+    if (titleInput !== document.activeElement) {
+      title = shown.title;
+    }
+    if (yearInput !== document.activeElement) {
+      year = shown.year === null ? "" : String(shown.year);
+    }
+    if (tagsInput !== document.activeElement) {
+      tags = shown.tags.join(", ");
     }
   });
 
@@ -340,6 +365,10 @@
     opened = false;
     flipped = false;
     held = null;
+    seenId = "";
+    fieldError = null;
+    releaseHold();
+    removing = false;
     closing = false;
     onclose();
   }
@@ -365,6 +394,78 @@
     flipped = turns % 2 === 1;
   }
 
+  function pressDelete(event: PointerEvent) {
+    if (event.button !== 0) {
+      return;
+    }
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    beginHold();
+  }
+
+  function releaseKey(event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    releaseHold();
+  }
+
+  function keyDelete(event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    if (event.repeat) {
+      return;
+    }
+    event.preventDefault();
+    beginHold();
+  }
+
+  function beginHold() {
+    if (holding || removing) {
+      return;
+    }
+    holding = true;
+    const token = ++holdToken;
+    holdTimer = window.setTimeout(() => {
+      if (token !== holdToken) {
+        return;
+      }
+      void completeDelete();
+    }, holdMs);
+  }
+
+  function releaseHold() {
+    if (!holding) {
+      return;
+    }
+    holding = false;
+    holdToken += 1;
+    window.clearTimeout(holdTimer);
+  }
+
+  async function completeDelete() {
+    const shown = held;
+    holding = false;
+    holdToken += 1;
+    if (!shown || removing) {
+      return;
+    }
+    removing = true;
+    try {
+      await api.deleteMovie(shown.id);
+      ondeleted(shown);
+      void runClose();
+    } catch (caught) {
+      removing = false;
+      fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
   function watch(event: Event) {
     const input = event.currentTarget;
     const shown = held;
@@ -372,6 +473,92 @@
       return;
     }
     onwatched(shown, input.checked);
+  }
+
+  function readYear(text: string): { ok: true; year: number | null } | { ok: false } {
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      return { ok: true, year: null };
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed)) {
+      return { ok: false };
+    }
+    return { ok: true, year: parsed };
+  }
+
+  function keepTyping() {
+    fieldError = null;
+  }
+
+  function onFieldKey(event: KeyboardEvent) {
+    if (event.key !== "Enter") {
+      return;
+    }
+    event.preventDefault();
+    const target = event.currentTarget;
+    if (target instanceof HTMLElement) {
+      target.blur();
+    }
+  }
+
+  function clearTitle() {
+    title = "";
+    titleInput?.focus();
+  }
+
+  function stepYear(direction: 1 | -1) {
+    if (!parsedYear.ok || parsedYear.year === null) {
+      return;
+    }
+    year = String(parsedYear.year + direction);
+    commit();
+  }
+
+  function commit() {
+    const run = tail.then(() => commitNow());
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
+  async function commitNow() {
+    const shown = held;
+    if (!shown) {
+      return;
+    }
+    const nextTitle = title.trim();
+    if (nextTitle.length === 0) {
+      fieldError = "Введите название.";
+      title = shown.title;
+      return;
+    }
+    const read = readYear(year);
+    if (!read.ok) {
+      fieldError = "Введите год.";
+      return;
+    }
+    if (nextTitle === shown.title && read.year === shown.year && tags === shown.tags.join(", ")) {
+      fieldError = null;
+      title = shown.title;
+      year = shown.year === null ? "" : String(shown.year);
+      return;
+    }
+    try {
+      const updated = await api.reviseMovie(shown.id, {
+        title: nextTitle,
+        year: read.year,
+        tags: tags.split(","),
+      });
+      if (held?.id === updated.id) {
+        held = updated;
+      }
+      fieldError = null;
+      onrevised(updated);
+    } catch (caught) {
+      fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
   }
 </script>
 
@@ -392,6 +579,26 @@
         <X class="icon" aria-hidden="true" />
         Закрыть
       </button>
+      <button
+        class="inspect-delete"
+        class:is-holding={holding}
+        style:--hold="{holdMs}ms"
+        type="button"
+        disabled={removing}
+        onpointerdown={pressDelete}
+        onpointerup={releaseHold}
+        onpointercancel={releaseHold}
+        onlostpointercapture={releaseHold}
+        onkeydown={keyDelete}
+        onkeyup={releaseKey}
+        onblur={releaseHold}
+        oncontextmenu={(event) => event.preventDefault()}
+      >
+        <span class="inspect-delete-label">
+          <Trash2 class="icon" aria-hidden="true" />
+          Удалить
+        </span>
+      </button>
       <div class="inspect-layout" bind:this={layout}>
         <div class="inspect-side">
           <div class="inspect-slot" bind:this={slot}></div>
@@ -405,55 +612,92 @@
           </button>
         </div>
         <div class="inspect-copy">
-          <p class="inspect-kicker">Фильм</p>
-          <h2>{held.title}</h2>
-          <dl class="inspect-facts">
-            <div>
-              <dt class="with-icon">
-                <Calendar class="icon icon-card" aria-hidden="true" />
-                Год
-              </dt>
-              <dd>{held.year ?? "Год не указан"}</dd>
-            </div>
-            <div>
-              <dt class="with-icon">
-                <Eye class="icon icon-card" aria-hidden="true" />
-                Статус
-              </dt>
-              <dd>
-                <label class="check">
-                  <input type="checkbox" checked={held.watched} onclick={watch} />
-                  Просмотрен
-                </label>
-              </dd>
-            </div>
-            <div>
-              <dt class="with-icon">
-                <TagsIcon class="icon icon-card" aria-hidden="true" />
-                Теги
-              </dt>
-              <dd>
-                {#if held.tags.length === 0}
-                  <span class="muted">Тегов нет.</span>
-                {:else}
-                  <Tags tags={held.tags} />
-                {/if}
-              </dd>
-            </div>
-          </dl>
-          <p class="inspect-kicker">Карточка</p>
-          {#if held.rarity === null}
-            <p class="inspect-rarity">Без редкости</p>
-            <p>У карточки нет редкости, пока её не зададут.</p>
-          {:else}
-            <p class="inspect-rarity">{names[held.rarity]}</p>
-            {#if held.source === "random" && held.share !== null}
-              <p>Такая редкость выпадает у {held.share} из 100 фильмов.</p>
-            {/if}
-            <p>
-              Рисунок фактуры: {held.pattern + 1} из 4. Он меняет шаг узора и не меняет редкость.
-            </p>
-            <p>{finishes[held.rarity]}</p>
+          <label class="inspect-field">
+            <span>Название</span>
+            <span class="inspect-box">
+              <input
+                bind:this={titleInput}
+                bind:value={title}
+                type="text"
+                name="title"
+                autocomplete="off"
+                onfocus={keepTyping}
+                onblur={commit}
+                onkeydown={onFieldKey}
+              />
+              <button
+                class="inspect-clear"
+                type="button"
+                aria-label="Очистить название"
+                onmousedown={(event) => event.preventDefault()}
+                onclick={clearTitle}
+              >
+                <X class="icon" aria-hidden="true" />
+              </button>
+            </span>
+          </label>
+          <label class="inspect-field">
+            <span>Год</span>
+            <span class="inspect-box inspect-box-year">
+              <input
+                bind:this={yearInput}
+                bind:value={year}
+                type="text"
+                inputmode="numeric"
+                name="year"
+                autocomplete="off"
+                onfocus={keepTyping}
+                onblur={commit}
+                onkeydown={onFieldKey}
+              />
+              <span class="inspect-spin">
+                <button
+                  type="button"
+                  aria-label="Следующий год"
+                  disabled={!parsedYear.ok || parsedYear.year === null}
+                  onmousedown={(event) => event.preventDefault()}
+                  onclick={() => stepYear(1)}
+                >
+                  <ChevronUp class="icon" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Предыдущий год"
+                  disabled={!parsedYear.ok || parsedYear.year === null}
+                  onmousedown={(event) => event.preventDefault()}
+                  onclick={() => stepYear(-1)}
+                >
+                  <ChevronDown class="icon" aria-hidden="true" />
+                </button>
+              </span>
+            </span>
+          </label>
+          <label class="inspect-field">
+            <span>Теги</span>
+            <span class="inspect-box inspect-box-tags">
+              <TagsIcon class="icon" aria-hidden="true" />
+              <input
+                bind:this={tagsInput}
+                bind:value={tags}
+                type="text"
+                name="tags"
+                autocomplete="off"
+                placeholder="через запятую"
+                onfocus={keepTyping}
+                onblur={commit}
+                onkeydown={onFieldKey}
+              />
+            </span>
+          </label>
+          <div class="inspect-field">
+            <span>Статус</span>
+            <label class="check">
+              <input type="checkbox" checked={held.watched} onchange={watch} />
+              Просмотрен
+            </label>
+          </div>
+          {#if fieldError}
+            <p class="banner">{fieldError}</p>
           {/if}
         </div>
       </div>

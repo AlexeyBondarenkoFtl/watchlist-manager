@@ -239,6 +239,20 @@
     }
   }
 
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+    if (selected?.id === updated.id) {
+      selected = updated;
+    }
+  }
+
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    if (selected?.id === movie.id) {
+      selected = null;
+    }
+  }
+
   async function toggle(movie: Movie, watched: boolean) {
     const previous = movie.watched;
     replace(movie.id, watched);
@@ -583,6 +597,8 @@
     origin={null}
     onclose={closeCard}
     onwatched={(movie, watched) => void toggle(movie, watched)}
+    onrevised={adopt}
+    ondeleted={forget}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

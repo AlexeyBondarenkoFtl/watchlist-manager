@@ -1,15 +1,18 @@
 import { IndexedDbMovieRepository } from "../data/indexedDb";
 import {
   AddMovie,
+  DeleteMovie,
   ImportLibrary,
   ListMovies,
   PickRandomMovie,
   RateMovie,
+  ReviseMovie,
   SetWatched,
   ok,
   type ImportReport,
   type IndexPicker,
   type LibraryDocument,
+  type MovieRevision,
   type NewMovie,
   type RarityFilter,
   type Result,
@@ -77,6 +80,22 @@ export async function addMovie(draft: NewMovie): Promise<Answer<MovieBody>> {
     return coded(saved);
   }
   return coded(ok(presentMovie(saved.value)));
+}
+
+export async function deleteMovie(id: string): Promise<Answer<void>> {
+  const removed = await new DeleteMovie(repository).execute(movieId(id));
+  if (!removed.ok) {
+    return coded(removed);
+  }
+  return coded(ok(undefined));
+}
+
+export async function reviseMovie(id: string, revision: MovieRevision): Promise<Answer<MovieBody>> {
+  const updated = await new ReviseMovie(repository).execute(movieId(id), revision);
+  if (!updated.ok) {
+    return coded(updated);
+  }
+  return coded(ok(presentMovie(updated.value)));
 }
 
 export async function setWatched(id: string, watched: boolean): Promise<Answer<MovieBody>> {

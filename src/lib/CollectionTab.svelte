@@ -213,6 +213,40 @@
     }
   }
 
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    if (selected?.id === movie.id) {
+      selected = null;
+    }
+    void load(
+      generation,
+      sortKey,
+      ascending,
+      watchedFilter,
+      tagFilter,
+      rarityFilter,
+      titleQuery,
+      revision,
+    );
+  }
+
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+    if (selected?.id === updated.id) {
+      selected = updated;
+    }
+    void load(
+      generation,
+      sortKey,
+      ascending,
+      watchedFilter,
+      tagFilter,
+      rarityFilter,
+      titleQuery,
+      revision,
+    );
+  }
+
   async function toggle(movie: Movie, watched: boolean) {
     const previous = movie.watched;
     replace(movie.id, watched);
@@ -352,4 +386,6 @@
   {origin}
   onclose={close}
   onwatched={(movie, watched) => void toggle(movie, watched)}
+  onrevised={adopt}
+  ondeleted={forget}
 />

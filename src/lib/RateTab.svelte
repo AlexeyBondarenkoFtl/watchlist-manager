@@ -670,6 +670,22 @@
     origin = null;
   }
 
+  function forget(movie: Movie) {
+    if (selected?.id === movie.id) {
+      clearMovie();
+    }
+  }
+
+  function adopt(updated: Movie) {
+    if (selected?.id === updated.id) {
+      selected = updated;
+      score = updated.score;
+    }
+    if (shown?.id === updated.id && shown !== null) {
+      paint(updated);
+    }
+  }
+
   async function toggle(movie: Movie, next: boolean) {
     const previous = movie.watched;
     if (selected?.id === movie.id) {
@@ -941,5 +957,7 @@
     {origin}
     onclose={close}
     onwatched={(movie, next) => void toggle(movie, next)}
+    onrevised={adopt}
+    ondeleted={forget}
   />
 </section>

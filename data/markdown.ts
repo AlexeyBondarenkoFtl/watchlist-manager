@@ -1,7 +1,7 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
-import { MovieId, replaceScore, type Movie } from "../domain/movie";
+import { MovieId, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
 import { rarityFromCode, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
@@ -97,6 +97,40 @@ export function withRating(
     document.delete("rarity");
   } else {
     document.set("rarity", rarity);
+  }
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+export function withRevision(text: string, fileName: string, revision: MovieRevision): Result<string> {
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "movie_not_found" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  const current = parseMovie(fileName, text);
+  if (!current.ok) {
+    return err({ kind: "io" });
+  }
+  // A note with no title key keeps that shape until the title actually changes.
+  // The file name stays the id either way.
+  if (document.has("title") || revision.title !== current.movie.title) {
+    document.set("title", revision.title);
+  }
+  // Keep the year key the file already uses (`year` or `год`). Clearing removes both
+  // so a leftover alias does not become the year.
+  if (revision.year === null) {
+    document.delete("year");
+    document.delete("год");
+  } else if (document.has("год") && !document.has("year")) {
+    document.set("год", revision.year);
+  } else {
+    document.set("year", revision.year);
+  }
+  if (document.has("tags") || revision.tags.length > 0) {
+    document.set("tags", revision.tags);
   }
   return ok(joinDocument(document.toString(), parts.body));
 }

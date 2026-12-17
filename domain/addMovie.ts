@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "./error";
-import { canonicalizeTag, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie, type NewMovie } from "./movie";
+import { MAX_YEAR, MIN_YEAR, normalizeTags, ratingFirst, type Movie, type NewMovie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export class AddMovie {
@@ -25,21 +25,4 @@ export class AddMovie {
     }
     return ok(ratingFirst(saved.value));
   }
-}
-
-function normalizeTags(tags: string[]): string[] {
-  const normalized: string[] = [];
-  for (const raw of tags) {
-    const tag = raw.trim();
-    if (tag.length === 0) {
-      continue;
-    }
-    // A score is stored without spaces, so `8 / 10` and `8/10` are one tag.
-    const canonical = canonicalizeTag(tag);
-    if (normalized.includes(canonical)) {
-      continue;
-    }
-    normalized.push(canonical);
-  }
-  return normalized;
 }

@@ -263,6 +263,19 @@
     origin = null;
   }
 
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+  }
+
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    catalog = catalog.filter((item) => item.id !== movie.id);
+    if (openedId === movie.id) {
+      openedId = null;
+    }
+    void loadTags(generation);
+  }
+
   async function toggle(movie: Movie, next: boolean) {
     const previous = movie.watched;
     movies = movies.map((item) => (item.id === movie.id ? { ...item, watched: next } : item));
@@ -378,5 +391,7 @@
     {origin}
     onclose={close}
     onwatched={(movie, next) => void toggle(movie, next)}
+    onrevised={adopt}
+    ondeleted={forget}
   />
 </section>

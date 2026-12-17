@@ -1,10 +1,12 @@
 import {
   addMovie,
+  deleteMovie,
   exportLibrary,
   importLibrary,
   listMovies,
   randomMovie,
   rateMovie as saveRating,
+  reviseMovie,
   setWatched,
   type Answer,
   type ImportReport,
@@ -45,6 +47,9 @@ export const api = {
     unwrap(listMovies(key, ascending, filters)),
   addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[] }) =>
     unwrap(addMovie(movie)),
+  deleteMovie: (id: string) => unwrap(deleteMovie(id)),
+  reviseMovie: (id: string, revision: { title: string; year: number | null; tags: string[] }) =>
+    unwrap(reviseMovie(id, revision)),
   setWatched: (id: string, watched: boolean) => unwrap(setWatched(id, watched)),
   rateMovie: (id: string, score: number, rarity: StoredRarity | null) =>
     unwrap(saveRating(id, score, rarity)),
