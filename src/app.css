@@ -235,13 +235,12 @@ option {
 
 .shell {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   gap: 12px;
   width: 100%;
-  max-width: 1440px; /* 12 inset + 220 sidebar + 12 gap + 64 content padding + 1120 column + 12 inset */
+  max-width: 1428px; /* 12 sidebar margin + 220 sidebar + 12 gap + 64 content padding + 1120 column */
   margin-inline: auto;
   height: 100vh;
-  padding: 12px;
 }
 
 .sidebar {
@@ -249,6 +248,7 @@ option {
   flex-direction: column;
   gap: 16px;
   min-height: 0;
+  margin: 12px 0 12px 12px;
   padding: 22px 14px 16px;
   overflow: auto;
   border: 1px solid var(--line);
@@ -400,6 +400,7 @@ option {
   .sidebar {
     gap: 10px;
     min-width: 0;
+    margin: 12px 12px 0;
     padding: 12px 12px 10px;
     overflow: hidden;
   }
