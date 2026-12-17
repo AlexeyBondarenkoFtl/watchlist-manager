@@ -1,5 +1,6 @@
 import { ok, type Result } from "./error";
-import { ratingFirst, type Movie } from "./movie";
+import { otherLayout } from "./keyboard";
+import { canonicalizeTag, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
 import { cardFace, rarityRank, type Rarity } from "./rarity";
 import type { MovieRepository } from "./repository";
 
@@ -46,7 +47,13 @@ export class ListMovies {
     const catalogTags = collectTags(shown);
     const tag = requestedTag(query.tag);
     const title = requestedTitle(query.title);
-    const kept = shown.filter((movie) => keeps(movie, query.watched, tag, query.rarity, title));
+    const search = title === null ? null : searchOf(title);
+    const kept = shown.filter((movie) => keeps(movie, query.watched, tag, query.rarity, search));
+    // The column order was applied above. A query replaces it with search rank
+    // and keeps that column only as a tie-break.
+    if (search !== null) {
+      kept.sort((left, right) => compareSearch(left, right, search, query.sort));
+    }
     return ok({
       movies: kept,
       warnings: listed.value.warnings,
@@ -113,7 +120,7 @@ function requestedTag(tag: string | null): string | null {
   return tag;
 }
 
-/** A blank title means the whole catalog. Any other title must occur in the movie title. */
+/** A blank title means the whole catalog. Any other text is a search query. */
 function requestedTitle(title: string | null): string | null {
   if (title === null || title.trim() === "") {
     return null;
@@ -121,12 +128,39 @@ function requestedTitle(title: string | null): string | null {
   return title.trim().toLowerCase();
 }
 
+type Search = {
+  needles: string[];
+  year: number | null;
+};
+
+function searchOf(query: string): Search {
+  const needles = [query, ...otherLayout(query)];
+  // `7 / 10` is the same score as the tag `7/10` shown after ratingFirst.
+  const compact = canonicalizeTag(query).toLowerCase();
+  if (!needles.includes(compact)) {
+    needles.push(compact);
+  }
+  return { needles, year: releaseYear(query) };
+}
+
+/** Four digits inside the typed-year bounds. `1887` stays ordinary text. */
+function releaseYear(query: string): number | null {
+  if (!/^\d{4}$/.test(query)) {
+    return null;
+  }
+  const year = Number(query);
+  if (year < MIN_YEAR || year > MAX_YEAR) {
+    return null;
+  }
+  return year;
+}
+
 function keeps(
   movie: Movie,
   watched: boolean | null,
   tag: string | null,
   rarity: Rarity | null,
-  title: string | null,
+  search: Search | null,
 ): boolean {
   if (watched !== null && movie.watched !== watched) {
     return false;
@@ -137,10 +171,72 @@ function keeps(
   if (rarity !== null && rarityOf(movie) !== rarity) {
     return false;
   }
-  if (title !== null && !movie.title.toLowerCase().includes(title)) {
+  if (search !== null && !matchesSearch(movie, search)) {
     return false;
   }
   return true;
+}
+
+function matchesSearch(movie: Movie, search: Search): boolean {
+  if (searchBand(movie, search) < 2) {
+    return true;
+  }
+  // A release year keeps the rest of the catalog so neighbors can follow.
+  return search.year !== null;
+}
+
+/**
+ * Title text, then a tag (a score is a tag), then every other movie when the
+ * query is a release year. A title hit stays ahead of a nearer year.
+ * Distance from that year orders the year band and breaks ties inside an
+ * earlier band. The chosen column breaks whatever is still tied.
+ */
+function compareSearch(left: Movie, right: Movie, search: Search, sort: Sort): number {
+  const byBand = searchBand(left, search) - searchBand(right, search);
+  if (byBand !== 0) {
+    return byBand;
+  }
+  if (search.year !== null) {
+    const byYear = closerYear(left, right, search.year);
+    if (byYear !== 0) {
+      return byYear;
+    }
+  }
+  return compareMovies(left, right, sort);
+}
+
+function searchBand(movie: Movie, search: Search): number {
+  if (includesAny(movie.title, search.needles)) {
+    return 0;
+  }
+  if (movie.tags.some((tag) => includesAny(tag, search.needles))) {
+    return 1;
+  }
+  return 2;
+}
+
+function includesAny(value: string, needles: string[]): boolean {
+  const text = value.toLowerCase();
+  for (const needle of needles) {
+    if (text.includes(needle)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A missing year stays after every known year. Equal distances tie. */
+function closerYear(left: Movie, right: Movie, year: number): number {
+  if (left.year === null && right.year === null) {
+    return 0;
+  }
+  if (left.year === null) {
+    return 1;
+  }
+  if (right.year === null) {
+    return -1;
+  }
+  return Math.abs(left.year - year) - Math.abs(right.year - year);
 }
 
 function collectTags(movies: Movie[]): string[] {

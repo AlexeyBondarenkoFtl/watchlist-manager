@@ -23,6 +23,10 @@ export type Movie = {
   tags: string[];
 };
 
+/** A year the user can type. A file may already store a year outside this range. */
+export const MIN_YEAR = 1888;
+export const MAX_YEAR = 2100;
+
 /** A movie the user is adding. The year is required here; files that already exist may omit it. */
 export type NewMovie = {
   title: string;

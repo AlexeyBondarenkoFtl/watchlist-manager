@@ -1,9 +1,6 @@
 import { err, ok, type Result } from "./error";
-import { canonicalizeTag, ratingFirst, type Movie, type NewMovie } from "./movie";
+import { canonicalizeTag, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie, type NewMovie } from "./movie";
 import type { MovieRepository } from "./repository";
-
-const MIN_YEAR = 1888;
-const MAX_YEAR = 2100;
 
 export class AddMovie {
   constructor(private readonly repo: MovieRepository) {}

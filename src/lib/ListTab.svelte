@@ -49,7 +49,8 @@
 
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
-  // still finds a movie named "Взвод". A bare year stays in the search text.
+  // still finds a movie named "Взвод". A bare year stays in the search text,
+  // and the catalog ranks releases by distance from that year.
   const yearSuffix = /^(.*\S)\s+(\d{4})$/;
 
   const finder = $derived(readFinder(query));

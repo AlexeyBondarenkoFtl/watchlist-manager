@@ -449,6 +449,98 @@ it("keeps movies whose title contains the query", async () => {
   expect(unwatched.catalogTags).toEqual(["быт", "космос"]);
 });
 
+it("reads a title or a tag typed on the other keyboard layout", async () => {
+  const repo = new MemoryRepo([
+    film("Приветствие", 2010, false, ["быт"]),
+    film("Молчание", 2011, false, ["привет"]),
+    film("Pizza Night", 2012, false, []),
+    film("Ghbdtn", 2013, false, []),
+  ]);
+  const titles = async (title: string) =>
+    unwrap(await new ListMovies(repo).execute(query({ key: "title", ascending: true }, title))).movies.map(
+      (movie) => movie.title,
+    );
+
+  expect(await titles("Ghbdtn")).toEqual(["Ghbdtn", "Приветствие", "Молчание"]);
+  expect(await titles("GHBDTN")).toEqual(["Ghbdtn", "Приветствие", "Молчание"]);
+  expect(await titles("зшяяф")).toEqual(["Pizza Night"]);
+  expect(await titles("privet")).toEqual([]);
+});
+
+it("ranks a release year from that year outward, behind a title hit", async () => {
+  const repo = new MemoryRepo([
+    film("Архив", 1980, false, []),
+    film("Ровно", 1984, true, []),
+    film("Позже", 1985, false, []),
+    film("Раньше", 1983, false, []),
+    film("Без года", null, false, []),
+    film("Название 1984", 1970, false, []),
+    film("Ещё 1984", 1990, false, []),
+    film("Лента 1984", 1984, false, []),
+    film("С тегом", 2000, false, ["1984"]),
+  ]);
+  const listed = unwrap(
+    await new ListMovies(repo).execute(query({ key: "year", ascending: true }, "1984")),
+  );
+  expect(listed.movies.map((movie) => movie.title)).toEqual([
+    "Лента 1984",
+    "Ещё 1984",
+    "Название 1984",
+    "С тегом",
+    "Ровно",
+    "Раньше",
+    "Позже",
+    "Архив",
+    "Без года",
+  ]);
+  expect(listed.total).toBe(9);
+
+  const unwatched = unwrap(
+    await new ListMovies(repo).execute({
+      sort: { key: "year", ascending: true },
+      watched: false,
+      tag: null,
+      rarity: null,
+      title: " 1984 ",
+    }),
+  );
+  expect(unwatched.movies.map((movie) => movie.title)).toEqual([
+    "Лента 1984",
+    "Ещё 1984",
+    "Название 1984",
+    "С тегом",
+    "Раньше",
+    "Позже",
+    "Архив",
+    "Без года",
+  ]);
+
+  const text = unwrap(
+    await new ListMovies(repo).execute(query({ key: "title", ascending: true }, "1887")),
+  );
+  expect(text.movies).toEqual([]);
+});
+
+it("ranks a tag or a score behind a title hit", async () => {
+  const repo = new MemoryRepo([
+    film("Комедия нравов", 2001, false, ["драма"]),
+    film("Драма", 2002, false, ["комедия", "8 / 10"]),
+    film("Боевик", 2003, false, ["экшен"]),
+    film("Счёт 7/10", 2004, false, ["драма"]),
+    film("Ровно семь", 2005, false, ["7 / 10"]),
+    film("Семь из десяти", 2006, false, ["7/10", "быт"]),
+  ]);
+  const titles = async (title: string) =>
+    unwrap(await new ListMovies(repo).execute(query({ key: "title", ascending: true }, title))).movies.map(
+      (movie) => movie.title,
+    );
+
+  expect(await titles("комедия")).toEqual(["Комедия нравов", "Драма"]);
+  expect(await titles("экш")).toEqual(["Боевик"]);
+  expect(await titles("7/10")).toEqual(["Счёт 7/10", "Ровно семь", "Семь из десяти"]);
+  expect(await titles("7 / 10")).toEqual(["Счёт 7/10", "Ровно семь", "Семь из десяти"]);
+});
+
 it("keeps the first file when a name is repeated and leaves the library when nothing qualifies", async () => {
   const archive = new MemoryArchive();
   archive.documents = [{ name: "kept.md", text: "stay" }];
@@ -485,8 +577,8 @@ async function catalogOf(repo: MovieRepository, sort: Sort): Promise<MovieCatalo
   return unwrap(await new ListMovies(repo).execute(query(sort)));
 }
 
-function query(sort: Sort): CatalogQuery {
-  return { sort, watched: null, tag: null, rarity: null, title: null };
+function query(sort: Sort, title: string | null = null): CatalogQuery {
+  return { sort, watched: null, tag: null, rarity: null, title };
 }
 
 function draft(title: string, year: number, watched: boolean, tags: string[]): NewMovie {
