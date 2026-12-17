@@ -2,25 +2,30 @@
   import Cog from "@lucide/svelte/icons/cog";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Shuffle from "@lucide/svelte/icons/shuffle";
+  import Star from "@lucide/svelte/icons/star";
   import type { LucideIcon } from "@lucide/svelte";
   import { api, ApiError, type ImportReport } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
+  import { pickQuote } from "$lib/quotes";
+  import RateTab from "$lib/RateTab.svelte";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
   import { readTransfer, saveZip } from "$lib/transfer";
 
-  type Tab = "list" | "random";
+  type Tab = "list" | "random" | "rate";
 
   const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
     { id: "list", label: "Список", icon: LayoutGrid },
     { id: "random", label: "Случайный фильм", icon: Shuffle },
+    { id: "rate", label: "Оценка", icon: Star },
   ];
 
   let tab = $state<Tab>("list");
   let generation = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
+  const quote = pickQuote();
 
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
@@ -67,6 +72,7 @@
         <span aria-hidden="true">watch</span><span class="brand-list" aria-hidden="true">list</span>
       </span>
     </p>
+    <p class="sidebar-quote">{quote}</p>
     <nav class="tabs" aria-label="Разделы">
       {#each tabs as item}
         {@const Icon = item.icon}
@@ -96,8 +102,10 @@
   <main class="content">
     {#if tab === "list"}
       <ListTab {generation} />
-    {:else}
+    {:else if tab === "random"}
       <RandomTab {generation} />
+    {:else}
+      <RateTab {generation} />
     {/if}
   </main>
 </div>

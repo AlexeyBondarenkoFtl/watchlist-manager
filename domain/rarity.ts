@@ -23,8 +23,56 @@ const RANK: readonly Rarity[] = [
   "secret_rare",
 ];
 
+/** A face the user stored. `random` is the title-and-year band, not a seventh level. */
+export type StoredRarity = Rarity | "random";
+
+export type FaceSource = "plain" | "random" | "chosen";
+
+/** `plain` is the card with no rarity. `null` on a query still means the filter is off. */
+export type RarityFilter = Rarity | "plain";
+
+export type ShownFace = {
+  rarity: Rarity | null;
+  pattern: number;
+  source: FaceSource;
+};
+
 export function rarityRank(rarity: Rarity): number {
   return RANK.indexOf(rarity);
+}
+
+/**
+ * No score is always a plain card, even when a rarity is already stored.
+ * A score with no stored rarity is plain too. `random` uses the same bands as `cardFace`.
+ */
+export function shownFace(
+  title: string,
+  year: number | null,
+  rated: boolean,
+  stored: StoredRarity | null,
+): ShownFace {
+  const hash = cardFace(title, year);
+  if (!rated || stored === null) {
+    return { rarity: null, pattern: hash.pattern, source: "plain" };
+  }
+  if (stored === "random") {
+    return { rarity: hash.rarity, pattern: hash.pattern, source: "random" };
+  }
+  return { rarity: stored, pattern: hash.pattern, source: "chosen" };
+}
+
+/** Plain sits below common. The other levels keep their stored order. */
+export function shownRank(
+  title: string,
+  year: number | null,
+  rated: boolean,
+  stored: StoredRarity | null,
+): number {
+  const face = shownFace(title, year, rated, stored);
+  if (face.rarity === null) {
+    return -1;
+  }
+  return rarityRank(face.rarity);
 }
 
 export function rarityFromCode(value: string): Rarity | null {

@@ -1,7 +1,8 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
-import { MovieId, type Movie } from "../domain/movie";
+import { MovieId, replaceScore, type Movie } from "../domain/movie";
+import { rarityFromCode, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
 
@@ -41,6 +42,10 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
   if (!tags.ok) {
     return tags;
   }
+  const rarity = rarityField(value.rarity);
+  if (!rarity.ok) {
+    return rarity;
+  }
   return {
     ok: true,
     movie: {
@@ -49,6 +54,7 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
       year: year.year,
       watched: watched.value ?? false,
       tags: tags.tags,
+      rarity: rarity.rarity,
     },
   };
 }
@@ -60,7 +66,39 @@ export function renderMovie(movie: Movie): string {
   }
   mapping.watched = movie.watched;
   mapping.tags = movie.tags;
+  if (movie.rarity !== null) {
+    mapping.rarity = movie.rarity;
+  }
   return joinDocument(stringify(mapping), "");
+}
+
+export function withRating(
+  text: string,
+  score: number,
+  rarity: StoredRarity | null,
+): Result<string> {
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "movie_not_found" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  const plain = document.toJS();
+  const tags = tagsField(isRecord(plain) ? plain.tags : undefined);
+  if (!tags.ok) {
+    return err({ kind: "io" });
+  }
+  // replaceScore is the domain rule. The edit stays on this document so an
+  // unknown key and the text under the header are not rewritten away.
+  document.set("tags", replaceScore(tags.tags, score));
+  if (rarity === null) {
+    document.delete("rarity");
+  } else {
+    document.set("rarity", rarity);
+  }
+  return ok(joinDocument(document.toString(), parts.body));
 }
 
 export function withWatched(text: string, watched: boolean): Result<string> {
@@ -164,6 +202,26 @@ function boolField(
     return { ok: false, reason: "watched is not a boolean" };
   }
   return { ok: true, value };
+}
+
+function rarityField(
+  value: unknown,
+): { ok: true; rarity: StoredRarity | null } | { ok: false; reason: string } {
+  if (value === undefined || value === null) {
+    return { ok: true, rarity: null };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, reason: "rarity is not text" };
+  }
+  if (value === "random") {
+    return { ok: true, rarity: "random" };
+  }
+  const rarity = rarityFromCode(value);
+  if (rarity === null) {
+    // An unknown code is not a face. The key stays in the file until a rating writes it.
+    return { ok: true, rarity: null };
+  }
+  return { ok: true, rarity };
 }
 
 function tagsField(value: unknown): { ok: true; tags: string[] } | { ok: false; reason: string } {

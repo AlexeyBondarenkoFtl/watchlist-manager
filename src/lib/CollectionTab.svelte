@@ -8,7 +8,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import type { LucideIcon } from "@lucide/svelte";
-  import { api, ApiError, type Movie, type Rarity, type SortKey } from "$lib/api";
+  import { api, ApiError, type Movie, type RarityFilter, type SortKey } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
@@ -56,7 +56,8 @@
     { key: "watched", label: "Статус", icon: ListChecks },
   ];
 
-  const rarities: { id: Rarity; label: string }[] = [
+  const rarities: { id: RarityFilter; label: string }[] = [
+    { id: "plain", label: "Без редкости" },
     { id: "common", label: "Обычная" },
     { id: "uncommon", label: "Необычная" },
     { id: "rare", label: "Редкая" },

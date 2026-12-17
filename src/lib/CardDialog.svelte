@@ -171,6 +171,34 @@
     });
   }
 
+  // The grid card is only the front. Turn the flying card home before it is swapped away.
+  function flipEnd(): Promise<void> {
+    const node = flight?.querySelector(".card-flip");
+    if (!(node instanceof HTMLElement)) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const stop = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        node.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const onEnd = (event: TransitionEvent) => {
+        if (event.target !== node || event.propertyName !== "--flip-turn") {
+          return;
+        }
+        stop();
+      };
+      node.addEventListener("transitionend", onEnd);
+      const timer = window.setTimeout(stop, 800);
+    });
+  }
+
   async function runOpen(next: Movie) {
     const node = dialog;
     if (!node || node.open) {
@@ -203,6 +231,17 @@
         place(box);
       }
       transform = "none";
+      if (!reduced) {
+        // No source card to fly. Still wait a frame so the panel can fade in.
+        await paint();
+        if (token !== motion || !dialog?.open) {
+          return;
+        }
+        const landed = slot?.getBoundingClientRect();
+        if (landed) {
+          place(landed);
+        }
+      }
       opened = true;
       settled = true;
       return;
@@ -274,6 +313,11 @@
       transform = "scale(0.96)";
     }
     await flightEnd();
+    if (flipped && from?.isConnected) {
+      turns += 1;
+      flipped = false;
+      await flipEnd();
+    }
     if (dialog) {
       finish(dialog);
     }
@@ -391,17 +435,25 @@
             </div>
           </dl>
           <p class="inspect-kicker">Карточка</p>
-          <p class="inspect-rarity">{names[held.rarity]}</p>
-          <p>Такая редкость выпадает у {held.share} из 100 фильмов.</p>
-          <p>
-            Рисунок фактуры: {held.pattern + 1} из 4. Он меняет шаг узора и не меняет редкость.
-          </p>
-          <p>{finishes[held.rarity]}</p>
+          {#if held.rarity === null}
+            <p class="inspect-rarity">Без редкости</p>
+            <p>У карточки нет редкости, пока её не зададут.</p>
+          {:else}
+            <p class="inspect-rarity">{names[held.rarity]}</p>
+            {#if held.source === "random" && held.share !== null}
+              <p>Такая редкость выпадает у {held.share} из 100 фильмов.</p>
+            {/if}
+            <p>
+              Рисунок фактуры: {held.pattern + 1} из 4. Он меняет шаг узора и не меняет редкость.
+            </p>
+            <p>{finishes[held.rarity]}</p>
+          {/if}
         </div>
       </div>
     </div>
     <div
       class="inspect-flight"
+      class:is-quiet={origin === null}
       class:is-moving={moving}
       class:is-gone={gone}
       style:--flight-top="{top}px"
