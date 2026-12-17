@@ -12,6 +12,7 @@
   import { tick } from "svelte";
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
   import AddMovieDialog from "$lib/AddMovieDialog.svelte";
+  import CardDialog from "$lib/CardDialog.svelte";
   import CollectionTab from "$lib/CollectionTab.svelte";
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
@@ -38,6 +39,7 @@
   let dialogYear = $state("");
   let dialogWatched = $state(false);
   let dialogTags = $state("");
+  let selected = $state<Movie | null>(null);
   let listPick = $state<string | null>(null);
   let listPickStamp = $state(0);
   let collectionPickId = $state<string | null>(null);
@@ -175,6 +177,18 @@
     row.scrollIntoView({ block: "nearest" });
   });
 
+  function openRow(movie: Movie, event: MouseEvent) {
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, button, a")) {
+      return;
+    }
+    selected = movie;
+  }
+
+  function closeCard() {
+    selected = null;
+  }
+
   function chooseSort(key: SortKey) {
     if (sortKey === key) {
       ascending = !ascending;
@@ -186,6 +200,9 @@
 
   function replace(id: string, watched: boolean) {
     movies = movies.map((item) => (item.id === id ? { ...item, watched } : item));
+    if (selected?.id === id) {
+      selected = { ...selected, watched };
+    }
   }
 
   async function toggle(movie: Movie, watched: boolean) {
@@ -194,6 +211,9 @@
     try {
       const updated = await api.setWatched(movie.id, watched);
       movies = movies.map((item) => (item.id === updated.id ? updated : item));
+      if (selected?.id === updated.id) {
+        selected = updated;
+      }
       error = null;
     } catch (caught) {
       replace(movie.id, previous);
@@ -484,7 +504,11 @@
           </thead>
           <tbody>
             {#each movies as movie (movie.id)}
-              <tr data-id={movie.id} class:is-picked={movie.id === listPick}>
+              <tr
+                data-id={movie.id}
+                class:is-picked={movie.id === listPick}
+                onclick={(event) => openRow(movie, event)}
+              >
                 <td class="cell-status">
                   <input
                     type="checkbox"
@@ -516,6 +540,12 @@
       {/if}
     {/if}
   {/if}
+  <CardDialog
+    movie={selected}
+    origin={null}
+    onclose={closeCard}
+    onwatched={(movie, watched) => void toggle(movie, watched)}
+  />
   <AddMovieDialog
     bind:title={dialogTitle}
     bind:year={dialogYear}

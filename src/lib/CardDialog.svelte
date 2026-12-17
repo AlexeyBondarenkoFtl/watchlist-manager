@@ -231,6 +231,17 @@
         place(box);
       }
       transform = "none";
+      if (!reduced) {
+        // No source card to fly. Still wait a frame so the panel can fade in.
+        await paint();
+        if (token !== motion || !dialog?.open) {
+          return;
+        }
+        const landed = slot?.getBoundingClientRect();
+        if (landed) {
+          place(landed);
+        }
+      }
       opened = true;
       settled = true;
       return;
@@ -435,6 +446,7 @@
     </div>
     <div
       class="inspect-flight"
+      class:is-quiet={origin === null}
       class:is-moving={moving}
       class:is-gone={gone}
       style:--flight-top="{top}px"

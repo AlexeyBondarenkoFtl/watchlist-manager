@@ -546,6 +546,10 @@ th.cell-status .sort-mark {
   justify-content: center;
 }
 
+tbody tr {
+  cursor: pointer;
+}
+
 tr:last-child td {
   border-bottom: 0;
 }
@@ -1939,6 +1943,15 @@ input[type="checkbox"]:focus-visible {
   width: var(--flight-width);
   height: var(--flight-height);
   transform-origin: top left;
+}
+
+.inspect-flight.is-quiet {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.card-dialog.is-open .inspect-flight.is-quiet {
+  opacity: 1;
 }
 
 .inspect-flight.is-moving {
