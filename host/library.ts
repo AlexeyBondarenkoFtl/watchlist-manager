@@ -119,13 +119,18 @@ export async function rateMovie(
 }
 
 export type RandomPick = {
-  watched: boolean;
+  /** `null` keeps both watched and unwatched films. */
+  watched: boolean | null;
   count: number;
   yearFrom: number | null;
   yearExact: number | null;
   yearTo: number | null;
   tag: string | null;
-  rated: boolean | null;
+  /**
+   * `null` keeps every film, `false` keeps films with no score,
+   * `true` keeps any score, and a number keeps that score.
+   */
+  rated: boolean | number | null;
 };
 
 export async function randomMovie(pick: RandomPick): Promise<Answer<MovieBody[]>> {

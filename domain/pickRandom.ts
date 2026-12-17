@@ -1,16 +1,20 @@
 import { ok, type Result } from "./error";
-import { hasRating, ratingFirst, type Movie } from "./movie";
+import { ratingFirst, scoreOf, type Movie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export type RandomQuery = {
-  watched: boolean;
+  /** `null` keeps both watched and unwatched films. */
+  watched: boolean | null;
   count: number;
   yearFrom: number | null;
   yearExact: number | null;
   yearTo: number | null;
   tag: string | null;
-  /** `null` keeps both rated and unrated films. */
-  rated: boolean | null;
+  /**
+   * `null` keeps every film, `false` keeps films with no score,
+   * `true` keeps any score, and a number keeps that score.
+   */
+  rated: boolean | number | null;
 };
 
 export interface IndexPicker {
@@ -48,7 +52,7 @@ export class PickRandomMovie {
 }
 
 function isCandidate(movie: Movie, query: RandomQuery): boolean {
-  if (movie.watched !== query.watched) {
+  if (query.watched !== null && movie.watched !== query.watched) {
     return false;
   }
   if (!inYears(movie, query)) {
@@ -60,11 +64,18 @@ function isCandidate(movie: Movie, query: RandomQuery): boolean {
   return hasTag(movie, query.tag);
 }
 
-function matchesRating(movie: Movie, rated: boolean | null): boolean {
+function matchesRating(movie: Movie, rated: boolean | number | null): boolean {
+  const score = scoreOf(movie.tags);
   if (rated === null) {
     return true;
   }
-  return hasRating(movie.tags) === rated;
+  if (rated === true) {
+    return score !== null;
+  }
+  if (rated === false) {
+    return score === null;
+  }
+  return score === rated;
 }
 
 function inYears(movie: Movie, query: RandomQuery): boolean {

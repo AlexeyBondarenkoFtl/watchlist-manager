@@ -335,15 +335,24 @@ it("picks several films and honors watched, an exact year, and a tag", async () 
   ]);
   expect(await titles({ tag: "торт" })).toEqual([]);
   expect(await titles({ watched: true, tag: "торт" })).toEqual(["Жених и три неразрезанных торта"]);
+  expect(await titles({ watched: null, count: 7 })).toEqual([
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Кукла с вешалки секонд-хенда",
+    "Pizza Poltergeist, Grey Print",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Черновик немого крика",
+  ]);
 });
 
-it("picks only rated or only unrated films", async () => {
+it("picks only rated, only unrated, or one score", async () => {
   const repo = new MemoryRepo([
     film("Без оценки", 2001, false, ["быт"]),
     film("С оценкой", 2002, false, ["7/10", "быт"]),
     film("Чужой балл", 2003, false, ["0/10", "11/10"]),
   ]);
-  const titles = async (rated: boolean | null) => {
+  const titles = async (rated: boolean | number | null) => {
     const picked = unwrap(
       await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery({ rated, count: 3 })),
     );
@@ -353,6 +362,8 @@ it("picks only rated or only unrated films", async () => {
   expect(await titles(false)).toEqual(["Без оценки", "Чужой балл"]);
   expect(await titles(true)).toEqual(["С оценкой"]);
   expect(await titles(null)).toEqual(["Без оценки", "С оценкой", "Чужой балл"]);
+  expect(await titles(7)).toEqual(["С оценкой"]);
+  expect(await titles(4)).toEqual([]);
 });
 
 it("gives the same face to the same title and year", () => {
