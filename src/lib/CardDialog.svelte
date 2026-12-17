@@ -26,6 +26,7 @@
   let panel = $state<HTMLDivElement | null>(null);
   let held = $state<Movie | null>(null);
   let flipped = $state(false);
+  let turns = $state(0);
   let opened = $state(false);
   let settled = $state(false);
   let layout = $state<HTMLDivElement | null>(null);
@@ -179,6 +180,7 @@
     const from = origin;
     const reduced = reducedMotion();
     flipped = false;
+    turns = 0;
     gone = false;
     held = next;
     moving = false;
@@ -311,6 +313,12 @@
     void runClose();
   }
 
+  // Each turn adds half a rotation, so the way back keeps turning the same way.
+  function turnCard() {
+    turns += 1;
+    flipped = turns % 2 === 1;
+  }
+
   function watch(event: Event) {
     const input = event.currentTarget;
     const shown = held;
@@ -341,7 +349,7 @@
       <div class="inspect-layout" bind:this={layout}>
         <div class="inspect-side">
           <div class="inspect-slot" bind:this={slot}></div>
-          <button class="ghost inspect-turn" type="button" onclick={() => (flipped = !flipped)}>
+          <button class="ghost inspect-turn" type="button" onclick={turnCard}>
             {flipped ? "Лицевая сторона" : "Оборот"}
           </button>
         </div>
@@ -403,7 +411,7 @@
       style:transform
       bind:this={flight}
     >
-      <MovieCard movie={held} flippable {flipped} />
+      <MovieCard movie={held} flippable {flipped} {turns} />
     </div>
   {/if}
 </dialog>

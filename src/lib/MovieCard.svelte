@@ -3,14 +3,14 @@
 
   let {
     movie,
-    compact = false,
     flippable = false,
     flipped = false,
+    turns = 0,
   }: {
     movie: Movie;
-    compact?: boolean;
     flippable?: boolean;
     flipped?: boolean;
+    turns?: number;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
@@ -144,63 +144,69 @@
 {/snippet}
 
 <div class="card-stage" bind:this={stage} style:--finish-angle={finishAngle(movie.pattern)}>
-  <div class="card-shadow" aria-hidden="true"></div>
-  <div class="card-tilt">
-    <div class="card-flip" class:is-flipped={flippable && flipped}>
-      <div class="card-face" inert={flippable && flipped ? true : undefined}>
-        <article
-          class="card"
-          class:is-compact={compact}
-          data-rarity={movie.rarity}
-          data-pattern={movie.pattern}
-          onpointerdown={press}
-          onpointerup={release}
-          onpointermove={tilt}
-          onpointerleave={rest}
-          onpointercancel={rest}
-        >
-          <div class="card-texture" aria-hidden="true"></div>
-          <div class="card-foil" aria-hidden="true"></div>
-          <div class="card-glare" aria-hidden="true"></div>
-          <div class="card-frame">
-            <header class="card-head">
-              <p class="card-year">{movie.year ?? "Год не указан"}</p>
-              <p class="card-rarity">
-                {@render rarityIcon()}
-                {labels[movie.rarity]}
-              </p>
-            </header>
-            <div class="card-art">
-              <h3 title={movie.title}>{movie.title}</h3>
-            </div>
-          </div>
-        </article>
-      </div>
-      {#if flippable}
-        <div class="card-face card-face-back" inert={!flipped ? true : undefined} aria-hidden={flipped ? undefined : true}>
-          <article
-            class="card card-back"
-            class:is-compact={compact}
-            aria-label="Оборот"
-            data-rarity={movie.rarity}
-            data-pattern={movie.pattern}
-            onpointerdown={press}
-            onpointerup={release}
-            onpointermove={tilt}
-            onpointerleave={rest}
-            onpointercancel={rest}
-          >
-            <div class="card-texture" aria-hidden="true"></div>
-            <div class="card-foil" aria-hidden="true"></div>
-            <div class="card-glare" aria-hidden="true"></div>
-            <div class="card-frame">
-              <div class="card-back-mark">
-                {@render rarityIcon()}
+  <div class="card-fit">
+    <div class="card-view">
+      <div class="card-shadow" aria-hidden="true"></div>
+      <div class="card-tilt">
+        <div class="card-flip" class:is-flipped={flippable && flipped} style:--flip-turn={turns}>
+          <div class="card-face" inert={flippable && flipped ? true : undefined}>
+            <article
+              class="card"
+              data-rarity={movie.rarity}
+              data-pattern={movie.pattern}
+              onpointerdown={press}
+              onpointerup={release}
+              onpointermove={tilt}
+              onpointerleave={rest}
+              onpointercancel={rest}
+            >
+              <div class="card-texture" aria-hidden="true"></div>
+              <div class="card-foil" aria-hidden="true"></div>
+              <div class="card-glare" aria-hidden="true"></div>
+              <div class="card-frame">
+                <header class="card-head">
+                  <p class="card-year">{movie.year ?? "Год не указан"}</p>
+                  <p class="card-rarity">
+                    {@render rarityIcon()}
+                    {labels[movie.rarity]}
+                  </p>
+                </header>
+                <div class="card-art">
+                  <h3 title={movie.title}>{movie.title}</h3>
+                </div>
               </div>
+            </article>
+          </div>
+          {#if flippable}
+            <div
+              class="card-face card-face-back"
+              inert={!flipped ? true : undefined}
+              aria-hidden={flipped ? undefined : true}
+            >
+              <article
+                class="card card-back"
+                aria-label="Оборот"
+                data-rarity={movie.rarity}
+                data-pattern={movie.pattern}
+                onpointerdown={press}
+                onpointerup={release}
+                onpointermove={tilt}
+                onpointerleave={rest}
+                onpointercancel={rest}
+              >
+                <div class="card-texture" aria-hidden="true"></div>
+                <div class="card-foil" aria-hidden="true"></div>
+                <div class="card-glare" aria-hidden="true"></div>
+                <div class="card-frame">
+                  <div class="card-back-mark">
+                    {@render rarityIcon()}
+                  </div>
+                </div>
+              </article>
             </div>
-          </article>
+          {/if}
         </div>
-      {/if}
+      </div>
     </div>
   </div>
 </div>

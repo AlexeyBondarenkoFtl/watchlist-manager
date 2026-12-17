@@ -860,17 +860,43 @@ input[type="checkbox"]:focus-visible {
   initial-value: 18deg;
 }
 
+@property --flip-turn {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .card-stage {
+  --card-w: 280px;
+  --card-h: 420px;
   --tilt-x: 0;
   --tilt-y: 0;
   --lift: 0;
   position: relative;
-  width: min(260px, 100%);
-  perspective: 800px;
+  width: min(var(--card-w), 100%);
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
   transition:
     --tilt-x 0.45s ease,
     --tilt-y 0.45s ease,
     --lift 0.45s ease;
+}
+
+/* One layout. A narrower slot only scales it, so the frame does not reflow. */
+.card-fit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform-origin: top left;
+  transform: scale(calc(100cqw / var(--card-w)));
+}
+
+.card-view {
+  width: 100%;
+  height: 100%;
+  perspective: 800px;
 }
 
 .card-stage.is-lifted,
@@ -896,12 +922,10 @@ input[type="checkbox"]:focus-visible {
     translateZ(calc(var(--lift) * 12px));
 }
 
+/* The turn is a number. A transform transition would swing back on the way home. */
 .card-flip {
-  transition: transform 0.6s ease;
-}
-
-.card-flip.is-flipped {
-  transform: rotateY(180deg);
+  transition: --flip-turn 0.6s ease;
+  transform: rotateY(calc(var(--flip-turn) * 180deg));
 }
 
 .card-face {
@@ -1071,11 +1095,6 @@ input[type="checkbox"]:focus-visible {
   letter-spacing: 0.04em;
   text-align: left;
   font-variant-numeric: tabular-nums;
-}
-
-.card.is-compact .card-frame {
-  gap: 8px;
-  padding: 12px 10px 10px;
 }
 
 .card[data-rarity="common"] .rarity-mark {
@@ -1542,7 +1561,7 @@ input[type="checkbox"]:focus-visible {
 }
 
 .random-card {
-  width: min(260px, 100%);
+  width: min(280px, 100%);
 }
 
 .card-dialog:not([open]) {
@@ -1671,6 +1690,7 @@ input[type="checkbox"]:focus-visible {
 
 .inspect-flight .card-stage {
   width: 100%;
+  height: 100%;
 }
 
 .inspect-copy {
