@@ -236,19 +236,24 @@ option {
 .shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
   width: 100%;
-  max-width: 1404px; /* 220 sidebar + 64 content padding + 1120 column */
+  max-width: 1440px; /* 12 inset + 220 sidebar + 12 gap + 64 content padding + 1120 column + 12 inset */
   margin-inline: auto;
   height: 100vh;
+  padding: 12px;
 }
 
 .sidebar {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
   padding: 22px 14px 16px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
 }
 
 .brand {
@@ -394,21 +399,26 @@ option {
 
   .sidebar {
     gap: 10px;
+    min-width: 0;
     padding: 12px 12px 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    overflow: hidden;
   }
 
   .tabs {
     flex: none;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 4px;
+    /* The labels set a minimum width; this keeps the card put and scrolls the row. */
+    min-width: 0;
+    overflow-x: auto;
   }
 
   .tabs .tab {
+    flex: none;
     gap: 6px;
     padding: 8px 6px;
+    white-space: nowrap;
   }
 
   .tabs .icon-nav {
