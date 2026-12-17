@@ -1623,22 +1623,36 @@ input[type="checkbox"]:focus-visible {
   box-shadow: var(--shadow);
 }
 
-/* A quiet rare plate: bronze rules and a brushed sheen, soft enough to sit behind the cards. */
+/* The frame stays bronze. Each stage only changes the wash and the brushed lines. */
 .random-scene,
 .rate-scene {
   border-color: color-mix(in srgb, var(--metal-bronze) 46%, var(--line));
+  box-shadow:
+    var(--shadow),
+    inset 1px 1px 0 var(--emboss-light),
+    inset -1px -1px 0 var(--emboss-dark);
+}
+
+.random-scene {
+  background-color: color-mix(in srgb, var(--metal-steel) 7%, var(--card));
+  background-image:
+    repeating-linear-gradient(
+      108deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--metal-steel) 13%, transparent) 5px 6px
+    ),
+    radial-gradient(120% 72% at 50% 0%, color-mix(in srgb, white 9%, transparent), transparent 62%);
+}
+
+.rate-scene {
   background-color: color-mix(in srgb, var(--metal-bronze) 7%, var(--card));
   background-image:
     repeating-linear-gradient(
       108deg,
       transparent 0 5px,
-      color-mix(in srgb, var(--metal-bronze) 20%, transparent) 5px 6px
+      color-mix(in srgb, var(--metal-bronze) 13%, transparent) 5px 6px
     ),
-    radial-gradient(120% 72% at 50% 0%, color-mix(in srgb, white 14%, transparent), transparent 62%);
-  box-shadow:
-    var(--shadow),
-    inset 1px 1px 0 var(--emboss-light),
-    inset -1px -1px 0 var(--emboss-dark);
+    radial-gradient(120% 72% at 50% 0%, color-mix(in srgb, white 9%, transparent), transparent 62%);
 }
 
 .random-empty {
