@@ -276,6 +276,16 @@
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
 
+  function yearText(event: Event): string {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return "";
+    }
+    const next = input.value.replace(/\D/gu, "").slice(0, 4);
+    input.value = next;
+    return next;
+  }
+
   function yearBound(text: string): YearBound {
     const trimmed = text.trim();
     if (trimmed === "") {
@@ -824,15 +834,33 @@
             <div class="year-set" role="group" aria-labelledby="rate-year">
               <label>
                 От
-                <input bind:value={yearFrom} type="text" inputmode="numeric" />
+                <input
+                  value={yearFrom}
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  oninput={(event) => (yearFrom = yearText(event))}
+                />
               </label>
               <label>
                 Точный
-                <input bind:value={yearExact} type="text" inputmode="numeric" />
+                <input
+                  value={yearExact}
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  oninput={(event) => (yearExact = yearText(event))}
+                />
               </label>
               <label>
                 До
-                <input bind:value={yearTo} type="text" inputmode="numeric" />
+                <input
+                  value={yearTo}
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  oninput={(event) => (yearTo = yearText(event))}
+                />
               </label>
             </div>
           </div>

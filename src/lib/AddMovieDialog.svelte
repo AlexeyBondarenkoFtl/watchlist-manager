@@ -28,6 +28,16 @@
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
+
+  function yearText(event: Event): string {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return "";
+    }
+    const next = input.value.replace(/\D/gu, "").slice(0, 4);
+    input.value = next;
+    return next;
+  }
   let titleInput = $state<HTMLInputElement | null>(null);
 
   $effect(() => {
@@ -78,7 +88,15 @@
         <Calendar class="icon" aria-hidden="true" />
         Год
       </span>
-      <input bind:value={year} type="text" inputmode="numeric" name="year" autocomplete="off" />
+      <input
+        value={year}
+        type="text"
+        inputmode="numeric"
+        name="year"
+        maxlength="4"
+        autocomplete="off"
+        oninput={(event) => (year = yearText(event))}
+      />
     </label>
     <div class="add-field">
       <span class="with-icon">

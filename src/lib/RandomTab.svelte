@@ -3,6 +3,7 @@
   import Dices from "@lucide/svelte/icons/dices";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
+  import Star from "@lucide/svelte/icons/star";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
@@ -11,11 +12,14 @@
 
   let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
 
-  let watched = $state(false);
-  let count = $state<1 | 3>(3);
+  const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+  type ScorePick = "any" | "none" | (typeof scores)[number];
+
+  let watched = $state<boolean | null>(false);
+  let count = $state<1 | 2 | 3>(3);
   let yearFrom = $state("");
-  let yearExact = $state("");
   let yearTo = $state("");
+  let score = $state<ScorePick>("any");
   let tag = $state("");
   let catalog = $state<Movie[]>([]);
   let spinDeck = $state<Movie[]>([]);
@@ -92,6 +96,26 @@
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
 
+  function ratedPick(pick: ScorePick): boolean | number | null {
+    if (pick === "any") {
+      return null;
+    }
+    if (pick === "none") {
+      return false;
+    }
+    return pick;
+  }
+
+  function yearText(event: Event): string {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return "";
+    }
+    const next = input.value.replace(/\D/gu, "").slice(0, 4);
+    input.value = next;
+    return next;
+  }
+
   function yearBound(text: string): YearBound {
     const trimmed = text.trim();
     if (trimmed === "") {
@@ -114,11 +138,11 @@
 
   function sceneIsClear(): boolean {
     return (
-      !watched &&
+      watched === false &&
       count === 3 &&
       yearFrom === "" &&
-      yearExact === "" &&
       yearTo === "" &&
+      score === "any" &&
       tag === "" &&
       movies.length === 0 &&
       empty === null &&
@@ -162,8 +186,8 @@
     watched = false;
     count = 3;
     yearFrom = "";
-    yearExact = "";
     yearTo = "";
+    score = "any";
     tag = "";
     error = null;
     openedId = null;
@@ -185,9 +209,8 @@
       return;
     }
     const from = yearBound(yearFrom);
-    const exact = yearBound(yearExact);
     const to = yearBound(yearTo);
-    if (!from.accepted || !exact.accepted || !to.accepted) {
+    if (!from.accepted || !to.accepted) {
       error = "Введите год.";
       return;
     }
@@ -201,10 +224,10 @@
         watched,
         count,
         yearFrom: from.year,
-        yearExact: exact.year,
+        yearExact: null,
         yearTo: to.year,
         tag: tag === "" ? null : tag,
-        rated: null,
+        rated: ratedPick(score),
       });
       if (stamp !== epoch) {
         return;
@@ -220,9 +243,11 @@
       origin = null;
       empty =
         picked.length === 0
-          ? watched
-            ? "Нет просмотренных фильмов по этим параметрам."
-            : "Нет непросмотренных фильмов по этим параметрам."
+          ? watched === null
+            ? "Нет фильмов по этим параметрам."
+            : watched
+              ? "Нет просмотренных фильмов по этим параметрам."
+              : "Нет непросмотренных фильмов по этим параметрам."
           : null;
       error = null;
     } catch (caught) {
@@ -330,17 +355,20 @@
     <p class="banner">{error}</p>
   {/if}
   <div class="random-params">
-    <div class="random-field">
+    <div class="random-field random-status">
       <span class="with-icon" id="random-status">
         <Eye class="icon" aria-hidden="true" />
         Статус
       </span>
-      <div class="segment" role="group" aria-labelledby="random-status">
-        <button type="button" aria-pressed={!watched} onclick={() => (watched = false)}>
+      <div class="segment segment-wide" role="group" aria-labelledby="random-status">
+        <button type="button" aria-pressed={watched === false} onclick={() => (watched = false)}>
           Непросмотренный
         </button>
-        <button type="button" aria-pressed={watched} onclick={() => (watched = true)}>
+        <button type="button" aria-pressed={watched === true} onclick={() => (watched = true)}>
           Просмотренный
+        </button>
+        <button type="button" aria-pressed={watched === null} onclick={() => (watched = null)}>
+          Любой
         </button>
       </div>
     </div>
@@ -348,6 +376,7 @@
       <span class="with-icon" id="random-count">Количество</span>
       <div class="segment" role="group" aria-labelledby="random-count">
         <button type="button" aria-pressed={count === 1} onclick={() => (count = 1)}>1</button>
+        <button type="button" aria-pressed={count === 2} onclick={() => (count = 2)}>2</button>
         <button type="button" aria-pressed={count === 3} onclick={() => (count = 3)}>3</button>
       </div>
     </div>
@@ -359,16 +388,43 @@
       <div class="year-set" role="group" aria-labelledby="random-year">
         <label>
           От
-          <input bind:value={yearFrom} type="text" inputmode="numeric" />
-        </label>
-        <label>
-          Точный
-          <input bind:value={yearExact} type="text" inputmode="numeric" />
+          <input
+            value={yearFrom}
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            oninput={(event) => (yearFrom = yearText(event))}
+          />
         </label>
         <label>
           До
-          <input bind:value={yearTo} type="text" inputmode="numeric" />
+          <input
+            value={yearTo}
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            oninput={(event) => (yearTo = yearText(event))}
+          />
         </label>
+      </div>
+    </div>
+    <div class="random-field random-score">
+      <span class="with-icon" id="random-score">
+        <Star class="icon" aria-hidden="true" />
+        Оценка
+      </span>
+      <div class="segment segment-score" role="group" aria-labelledby="random-score">
+        <button type="button" aria-pressed={score === "any"} onclick={() => (score = "any")}>
+          Любой
+        </button>
+        <button type="button" aria-pressed={score === "none"} onclick={() => (score = "none")}>
+          Без оценки
+        </button>
+        {#each scores as value (value)}
+          <button type="button" aria-pressed={score === value} onclick={() => (score = value)}>
+            {value}
+          </button>
+        {/each}
       </div>
     </div>
     <div class="random-field">

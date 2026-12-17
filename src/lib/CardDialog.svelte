@@ -487,6 +487,16 @@
     return { ok: true, year: parsed };
   }
 
+  function yearText(event: Event): string {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return "";
+    }
+    const next = input.value.replace(/\D/gu, "").slice(0, 4);
+    input.value = next;
+    return next;
+  }
+
   function keepTyping() {
     fieldError = null;
   }
@@ -641,11 +651,13 @@
             <span class="inspect-box inspect-box-year">
               <input
                 bind:this={yearInput}
-                bind:value={year}
+                value={year}
                 type="text"
                 inputmode="numeric"
                 name="year"
+                maxlength="4"
                 autocomplete="off"
+                oninput={(event) => (year = yearText(event))}
                 onfocus={keepTyping}
                 onblur={commit}
                 onkeydown={onFieldKey}

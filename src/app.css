@@ -733,6 +733,23 @@ select {
   background: var(--card);
 }
 
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  /* The system arrow sits on the border. This chevron uses the muted ink and stays inset. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d655c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b1a89c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
 input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
@@ -1780,6 +1797,23 @@ input[type="checkbox"]:focus-visible {
   min-width: 180px;
 }
 
+.random-score {
+  flex-basis: 100%;
+}
+
+.segment.segment-score {
+  display: flex;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 18px;
+}
+
+.segment.segment-score button {
+  min-width: 32px;
+  padding: 6px 10px;
+}
+
 .rate-pick {
   display: flex;
   align-items: flex-start;
@@ -2339,8 +2373,23 @@ input[type="checkbox"]:focus-visible {
     flex-wrap: wrap;
   }
 
-  .segment {
+  .segment:not(.segment-score) {
+    display: grid;
+    width: 100%;
     max-width: 100%;
+  }
+
+  .segment button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .random-status {
+    flex-basis: 100%;
+  }
+
+  .segment-wide {
+    grid-auto-flow: row;
   }
 }
 
