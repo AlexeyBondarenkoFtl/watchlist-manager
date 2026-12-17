@@ -171,6 +171,34 @@
     });
   }
 
+  // The grid card is only the front. Turn the flying card home before it is swapped away.
+  function flipEnd(): Promise<void> {
+    const node = flight?.querySelector(".card-flip");
+    if (!(node instanceof HTMLElement)) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const stop = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        node.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const onEnd = (event: TransitionEvent) => {
+        if (event.target !== node || event.propertyName !== "--flip-turn") {
+          return;
+        }
+        stop();
+      };
+      node.addEventListener("transitionend", onEnd);
+      const timer = window.setTimeout(stop, 800);
+    });
+  }
+
   async function runOpen(next: Movie) {
     const node = dialog;
     if (!node || node.open) {
@@ -274,6 +302,11 @@
       transform = "scale(0.96)";
     }
     await flightEnd();
+    if (flipped && from?.isConnected) {
+      turns += 1;
+      flipped = false;
+      await flipEnd();
+    }
     if (dialog) {
       finish(dialog);
     }
