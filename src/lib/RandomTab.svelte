@@ -1,20 +1,25 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
-  import Dice5 from "@lucide/svelte/icons/dice-5";
+  import Dices from "@lucide/svelte/icons/dices";
+  import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
+  import Star from "@lucide/svelte/icons/star";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import RandomReel from "$lib/RandomReel.svelte";
 
-  let { generation }: { generation: number } = $props();
+  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
 
-  let watched = $state(false);
-  let count = $state<1 | 3>(3);
+  const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+  type ScorePick = "any" | "none" | (typeof scores)[number];
+
+  let watched = $state<boolean | null>(false);
+  let count = $state<1 | 2 | 3>(3);
   let yearFrom = $state("");
-  let yearExact = $state("");
   let yearTo = $state("");
+  let score = $state<ScorePick>("any");
   let tag = $state("");
   let catalog = $state<Movie[]>([]);
   let spinDeck = $state<Movie[]>([]);
@@ -30,6 +35,10 @@
   let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
   let tagRequest = 0;
+  let epoch = 0;
+  let clearing = $state(false);
+  let clearStamp = 0;
+  let clearTimer = 0;
 
   const openedMovie = $derived(
     openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
@@ -37,6 +46,9 @@
 
   $effect(() => {
     const opened = generation;
+    window.clearTimeout(clearTimer);
+    clearStamp += 1;
+    clearing = false;
     movies = [];
     empty = null;
     error = null;
@@ -45,6 +57,19 @@
     openedId = null;
     origin = null;
     void loadTags(opened);
+  });
+
+  $effect(() => {
+    return () => window.clearTimeout(clearTimer);
+  });
+
+  // A modal card stays in the top layer. Close it when this screen is hidden.
+  $effect(() => {
+    if (shown) {
+      return;
+    }
+    openedId = null;
+    origin = null;
   });
 
   async function loadTags(opened: number) {
@@ -71,6 +96,26 @@
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
 
+  function ratedPick(pick: ScorePick): boolean | number | null {
+    if (pick === "any") {
+      return null;
+    }
+    if (pick === "none") {
+      return false;
+    }
+    return pick;
+  }
+
+  function yearText(event: Event): string {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return "";
+    }
+    const next = input.value.replace(/\D/gu, "").slice(0, 4);
+    input.value = next;
+    return next;
+  }
+
   function yearBound(text: string): YearBound {
     const trimmed = text.trim();
     if (trimmed === "") {
@@ -91,28 +136,102 @@
     return `${(2.05 + index * 0.6).toFixed(2)}s`;
   }
 
+  function sceneIsClear(): boolean {
+    return (
+      watched === false &&
+      count === 3 &&
+      yearFrom === "" &&
+      yearTo === "" &&
+      score === "any" &&
+      tag === "" &&
+      movies.length === 0 &&
+      empty === null &&
+      error === null &&
+      !spinning &&
+      openedId === null &&
+      !busy
+    );
+  }
+
+  function dropResult() {
+    movies = [];
+    empty = null;
+    spinning = false;
+    animate = false;
+    stops = 0;
+    clearing = false;
+  }
+
+  function finishClear(stamp: number) {
+    if (stamp !== clearStamp) {
+      return;
+    }
+    clearStamp += 1;
+    window.clearTimeout(clearTimer);
+    dropResult();
+  }
+
+  function onResultFade(event: TransitionEvent) {
+    if (!clearing || event.target !== event.currentTarget || event.propertyName !== "opacity") {
+      return;
+    }
+    finishClear(clearStamp);
+  }
+
+  function reset() {
+    if (clearing || sceneIsClear()) {
+      return;
+    }
+    epoch += 1;
+    watched = false;
+    count = 3;
+    yearFrom = "";
+    yearTo = "";
+    score = "any";
+    tag = "";
+    error = null;
+    openedId = null;
+    origin = null;
+    const hasResult = movies.length > 0 || empty !== null;
+    if (!hasResult || reduceMotion()) {
+      dropResult();
+      return;
+    }
+    const stamp = ++clearStamp;
+    clearing = true;
+    spinning = false;
+    window.clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(() => finishClear(stamp), 450);
+  }
+
   async function choose() {
     if (busy) {
       return;
     }
     const from = yearBound(yearFrom);
-    const exact = yearBound(yearExact);
     const to = yearBound(yearTo);
-    if (!from.accepted || !exact.accepted || !to.accepted) {
+    if (!from.accepted || !to.accepted) {
       error = "Введите год.";
       return;
     }
+    window.clearTimeout(clearTimer);
+    clearStamp += 1;
+    clearing = false;
+    const stamp = epoch;
     busy = true;
     try {
       const picked = await api.randomMovie({
         watched,
         count,
         yearFrom: from.year,
-        yearExact: exact.year,
+        yearExact: null,
         yearTo: to.year,
         tag: tag === "" ? null : tag,
-        rated: null,
+        rated: ratedPick(score),
       });
+      if (stamp !== epoch) {
+        return;
+      }
       const motion = picked.length > 0 && !reduceMotion();
       spinDeck = catalog;
       stops = 0;
@@ -124,12 +243,17 @@
       origin = null;
       empty =
         picked.length === 0
-          ? watched
-            ? "Нет просмотренных фильмов по этим параметрам."
-            : "Нет непросмотренных фильмов по этим параметрам."
+          ? watched === null
+            ? "Нет фильмов по этим параметрам."
+            : watched
+              ? "Нет просмотренных фильмов по этим параметрам."
+              : "Нет непросмотренных фильмов по этим параметрам."
           : null;
       error = null;
     } catch (caught) {
+      if (stamp !== epoch) {
+        return;
+      }
       movies = [];
       empty = null;
       spinning = false;
@@ -164,6 +288,19 @@
     origin = null;
   }
 
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+  }
+
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    catalog = catalog.filter((item) => item.id !== movie.id);
+    if (openedId === movie.id) {
+      openedId = null;
+    }
+    void loadTags(generation);
+  }
+
   async function toggle(movie: Movie, next: boolean) {
     const previous = movie.watched;
     movies = movies.map((item) => (item.id === movie.id ? { ...item, watched: next } : item));
@@ -182,10 +319,10 @@
 
 <section class="panel random-panel">
   <h2>Случайный фильм</h2>
-  <div class="random-scene" aria-busy={spinning}>
+  <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
     {#if movies.length > 0}
       {#key draw}
-        <div class="reels">
+        <div class="reels" ontransitionend={onResultFade}>
           {#each movies as movie, index (movie.id)}
             <RandomReel
               {movie}
@@ -201,30 +338,37 @@
         </div>
       {/key}
     {:else if empty}
-      <p class="random-empty">{empty}</p>
+      <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
   </div>
   <div class="random-action">
     <button class="primary" type="button" disabled={busy} onclick={choose}>
-      <Dice5 class="icon" aria-hidden="true" />
+      <Dices class="icon" aria-hidden="true" />
       Выбрать
+    </button>
+    <button class="ghost" type="button" onclick={reset}>
+      <Eraser class="icon" aria-hidden="true" />
+      Сбросить
     </button>
   </div>
   {#if error}
     <p class="banner">{error}</p>
   {/if}
   <div class="random-params">
-    <div class="random-field">
+    <div class="random-field random-status">
       <span class="with-icon" id="random-status">
         <Eye class="icon" aria-hidden="true" />
         Статус
       </span>
-      <div class="segment" role="group" aria-labelledby="random-status">
-        <button type="button" aria-pressed={!watched} onclick={() => (watched = false)}>
+      <div class="segment segment-wide" role="group" aria-labelledby="random-status">
+        <button type="button" aria-pressed={watched === false} onclick={() => (watched = false)}>
           Непросмотренный
         </button>
-        <button type="button" aria-pressed={watched} onclick={() => (watched = true)}>
+        <button type="button" aria-pressed={watched === true} onclick={() => (watched = true)}>
           Просмотренный
+        </button>
+        <button type="button" aria-pressed={watched === null} onclick={() => (watched = null)}>
+          Любой
         </button>
       </div>
     </div>
@@ -232,6 +376,7 @@
       <span class="with-icon" id="random-count">Количество</span>
       <div class="segment" role="group" aria-labelledby="random-count">
         <button type="button" aria-pressed={count === 1} onclick={() => (count = 1)}>1</button>
+        <button type="button" aria-pressed={count === 2} onclick={() => (count = 2)}>2</button>
         <button type="button" aria-pressed={count === 3} onclick={() => (count = 3)}>3</button>
       </div>
     </div>
@@ -243,16 +388,43 @@
       <div class="year-set" role="group" aria-labelledby="random-year">
         <label>
           От
-          <input bind:value={yearFrom} type="text" inputmode="numeric" />
-        </label>
-        <label>
-          Точный
-          <input bind:value={yearExact} type="text" inputmode="numeric" />
+          <input
+            value={yearFrom}
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            oninput={(event) => (yearFrom = yearText(event))}
+          />
         </label>
         <label>
           До
-          <input bind:value={yearTo} type="text" inputmode="numeric" />
+          <input
+            value={yearTo}
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            oninput={(event) => (yearTo = yearText(event))}
+          />
         </label>
+      </div>
+    </div>
+    <div class="random-field random-score">
+      <span class="with-icon" id="random-score">
+        <Star class="icon" aria-hidden="true" />
+        Оценка
+      </span>
+      <div class="segment segment-score" role="group" aria-labelledby="random-score">
+        <button type="button" aria-pressed={score === "any"} onclick={() => (score = "any")}>
+          Любой
+        </button>
+        <button type="button" aria-pressed={score === "none"} onclick={() => (score = "none")}>
+          Без оценки
+        </button>
+        {#each scores as value (value)}
+          <button type="button" aria-pressed={score === value} onclick={() => (score = value)}>
+            {value}
+          </button>
+        {/each}
       </div>
     </div>
     <div class="random-field">
@@ -275,5 +447,7 @@
     {origin}
     onclose={close}
     onwatched={(movie, next) => void toggle(movie, next)}
+    onrevised={adopt}
+    ondeleted={forget}
   />
 </section>

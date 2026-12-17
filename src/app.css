@@ -153,6 +153,8 @@ body {
   font-weight: var(--text-body-weight);
   line-height: 1.45;
   font-synthesis: none;
+  /* A click on static text drops a collapsed caret. Hide it; a dragged selection still paints. */
+  caret-color: transparent;
 }
 
 button,
@@ -161,6 +163,11 @@ select,
 textarea {
   font-family: inherit;
   color: inherit;
+}
+
+input,
+textarea {
+  caret-color: auto;
 }
 
 button {
@@ -218,7 +225,7 @@ th[aria-sort="ascending"] .icon,
 th[aria-sort="descending"] .icon,
 .icon-button:hover .icon,
 .inspect-close:hover .icon,
-.inspect-facts .icon {
+.inspect-turn .icon {
   color: currentColor;
 }
 
@@ -291,6 +298,10 @@ option {
   border: 0;
 }
 
+.sidebar-head {
+  display: contents;
+}
+
 .sidebar-quote {
   display: -webkit-box;
   min-height: calc(1.35em * 3);
@@ -329,6 +340,10 @@ option {
 .tab[aria-expanded="true"] {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.tab-narrow {
+  display: none;
 }
 
 .source-path {
@@ -406,16 +421,34 @@ option {
 }
 
 @media (max-width: 720px) {
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   .shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
+    /* 100vh sits under the browser chrome, so the window scrolls and the logo never hears it. */
+    height: 100dvh;
+    overflow: hidden;
   }
 
   .sidebar {
-    gap: 10px;
+    gap: 0;
     min-width: 0;
-    margin: 12px 12px 0;
+    margin: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left));
     padding: 12px 12px 10px;
+    overflow: hidden;
+  }
+
+  .sidebar-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
     overflow: hidden;
   }
 
@@ -429,17 +462,41 @@ option {
     flex: none;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 2px;
     /* The labels set a minimum width; this keeps the card put and scrolls the row. */
     min-width: 0;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tabs .tab {
     flex: none;
     gap: 6px;
-    padding: 8px 6px;
+    min-height: 44px;
+    padding: 0 6px;
     white-space: nowrap;
+  }
+
+  .tab-settings {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .tab-settings .tab-copy {
+    display: none;
+  }
+
+  .tab-narrow {
+    display: inline;
+  }
+
+  .tab:has(.tab-narrow) .tab-copy {
+    display: none;
   }
 
   .tabs .icon-nav {
@@ -451,14 +508,20 @@ option {
     margin-top: 0;
   }
 
-  .content {
-    padding: 16px;
-  }
 }
 
 .content {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-column: 4;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen {
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding: 28px 32px 40px;
   /* 1120 is the column inside the centered shell. Extra width stays as padding, so the scrollbar reaches the screen. */
@@ -469,6 +532,13 @@ option {
   .sidebar,
   .content {
     grid-column: auto;
+  }
+
+  .screen {
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
   }
 }
 
@@ -543,6 +613,24 @@ th.cell-status button {
   width: 16px;
   height: 16px;
   gap: 0;
+}
+
+.sort-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.watch-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* In flow the arrow would pull the icon off the checkbox. */
@@ -708,28 +796,37 @@ select {
   background: var(--card);
 }
 
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  /* The system arrow sits on the border. This chevron uses the muted ink and stays inset. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d655c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b1a89c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
 input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  display: inline-grid;
-  place-content: center;
   width: 16px;
   height: 16px;
   margin: 0;
   border: 1.5px solid color-mix(in srgb, var(--ink) 42%, var(--line));
   border-radius: 4px;
-  background: transparent;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
   vertical-align: middle;
   cursor: pointer;
-}
-
-input[type="checkbox"]::before {
-  content: "";
-  width: 8px;
-  height: 5px;
-  border-bottom: 2px solid transparent;
-  border-left: 2px solid transparent;
-  transform: rotate(-45deg) translateY(-1px);
 }
 
 input[type="checkbox"]:hover {
@@ -738,16 +835,14 @@ input[type="checkbox"]:hover {
 
 input[type="checkbox"]:checked {
   border-color: var(--accent);
-  background: var(--accent);
-}
-
-input[type="checkbox"]:checked::before {
-  border-color: white;
+  background-color: var(--accent);
+  /* A rotated border mark sits off the square. This stroke is centered in its box. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
-  input[type="checkbox"]:checked::before {
-    border-color: #1a120f;
+  input[type="checkbox"]:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a120f' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   }
 }
 
@@ -1684,12 +1779,33 @@ input[type="checkbox"]:focus-visible {
   text-align: center;
 }
 
+.random-scene .reels,
+.random-scene .random-empty,
+.rate-scene .card-arrive,
+.rate-scene .random-empty {
+  transition: opacity 0.35s ease;
+}
+
+.random-scene.is-clearing .reels,
+.random-scene.is-clearing .random-empty,
+.rate-scene.is-clearing .card-arrive,
+.rate-scene.is-clearing .random-empty {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.random-scene.is-clearing .reel-strip {
+  animation-play-state: paused;
+}
+
 .random-action {
   display: flex;
   justify-content: center;
+  gap: 10px;
 }
 
-.random-action .primary {
+.random-action .primary,
+.random-action .ghost {
   min-width: 168px;
   justify-content: center;
   padding: 10px 22px;
@@ -1742,6 +1858,23 @@ input[type="checkbox"]:focus-visible {
 
 .random-field select {
   min-width: 180px;
+}
+
+.random-score {
+  flex-basis: 100%;
+}
+
+.segment.segment-score {
+  display: flex;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 18px;
+}
+
+.segment.segment-score button {
+  min-width: 32px;
+  padding: 6px 10px;
 }
 
 .rate-pick {
@@ -1847,6 +1980,10 @@ input[type="checkbox"]:focus-visible {
   transform-style: preserve-3d;
   transition: --rate-spin 0.6s ease-in-out;
   transform: rotateY(calc(var(--rate-spin) * 180deg));
+}
+
+.rate-scene.is-clearing .rate-turn {
+  transition: none;
 }
 
 .rate-face {
@@ -2103,6 +2240,17 @@ input[type="checkbox"]:focus-visible {
   opacity: 0.4;
 }
 
+.rarity-current {
+  display: none;
+  margin: 0;
+  min-height: 1.35em;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+  text-align: center;
+}
+
 .rate-random {
   display: flex;
   align-items: center;
@@ -2162,6 +2310,7 @@ input[type="checkbox"]:focus-visible {
   transition: opacity 0.2s ease;
 }
 
+.rate-help.is-open .rate-tip,
 .rate-help:hover .rate-tip,
 .rate-help:focus-within .rate-tip {
   opacity: 1;
@@ -2299,8 +2448,23 @@ input[type="checkbox"]:focus-visible {
     flex-wrap: wrap;
   }
 
-  .segment {
+  .segment:not(.segment-score) {
+    display: grid;
+    width: 100%;
     max-width: 100%;
+  }
+
+  .segment button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .random-status {
+    flex-basis: 100%;
+  }
+
+  .segment-wide {
+    grid-auto-flow: row;
   }
 }
 
@@ -2341,9 +2505,9 @@ input[type="checkbox"]:focus-visible {
 
 .inspect-panel {
   position: relative;
-  width: min(880px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  border-radius: 14px;
+  width: min(920px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  border-radius: 16px;
   color: inherit;
 }
 
@@ -2379,8 +2543,54 @@ input[type="checkbox"]:focus-visible {
 
 .card-dialog.is-open .inspect-close,
 .card-dialog.is-open .inspect-turn,
-.card-dialog.is-open .inspect-copy {
+.card-dialog.is-open .inspect-copy,
+.card-dialog.is-open .inspect-delete {
   opacity: 1;
+}
+
+.inspect-delete {
+  position: absolute;
+  z-index: 4;
+  right: 16px;
+  bottom: 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #c4453a;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.inspect-delete::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: 0;
+  background: #8d2b24;
+}
+
+.inspect-delete.is-holding::before {
+  width: 100%;
+  transition: width var(--hold, 1s) linear;
+}
+
+.inspect-delete:disabled {
+  cursor: default;
+}
+
+.inspect-delete-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspect-delete .icon {
+  color: currentColor;
 }
 
 .inspect-layout {
@@ -2388,10 +2598,10 @@ input[type="checkbox"]:focus-visible {
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
-  gap: 28px;
+  gap: 36px;
   align-items: start;
-  max-height: calc(100vh - 32px);
-  padding: 18px 18px 22px;
+  max-height: calc(100dvh - 32px);
+  padding: 16px 16px 64px;
   overflow: auto;
 }
 
@@ -2451,68 +2661,142 @@ input[type="checkbox"]:focus-visible {
 .inspect-copy {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 18px;
   min-width: 0;
-  padding-top: 36px;
+  padding-top: 48px;
+  padding-right: 4px;
   opacity: 0;
   transition: opacity 0.35s ease;
 }
 
-.inspect-copy .inspect-kicker {
-  margin: 18px 0 0;
+.inspect-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   color: var(--muted);
-  font-size: var(--text-badge-size-small);
-  font-weight: var(--text-badge-weight);
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 400;
 }
 
-.inspect-copy .inspect-kicker:first-child {
-  margin-top: 0;
-}
-
-.inspect-copy h2 {
-  margin: 0;
-  font-size: var(--text-title-size);
-  font-weight: var(--text-title-weight);
-  line-height: 1.2;
-}
-
-.inspect-facts {
-  display: grid;
-  gap: 12px;
-  margin: 4px 0 8px;
-}
-
-.inspect-facts div {
-  display: grid;
-  gap: 4px;
-}
-
-.inspect-facts dt {
-  color: var(--muted);
-  font-size: var(--text-caption-size);
-  font-weight: var(--text-caption-weight);
-}
-
-.inspect-facts dd {
-  margin: 0;
-}
-
-.inspect-rarity {
-  margin: 0;
-  font-size: var(--text-section-size);
-  font-weight: var(--text-section-weight);
+.inspect-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 46%, var(--card));
+  color: var(--ink);
+  font-size: var(--text-input-size);
+  font-weight: var(--text-input-weight);
   line-height: 1.25;
 }
 
-.inspect-copy p {
-  margin: 0;
-  line-height: 1.45;
+.inspect-box input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
 }
 
-@media (max-width: 719px) {
+.inspect-box input[type="text"]:focus {
+  outline: none;
+}
+
+.inspect-box:focus-within {
+  border-color: var(--accent);
+}
+
+.inspect-box-year {
+  width: 168px;
+  padding-right: 6px;
+}
+
+.inspect-clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.inspect-clear:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.inspect-clear .icon {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+.inspect-spin {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.inspect-spin button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 14px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.inspect-spin button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.inspect-spin .icon {
+  width: 14px;
+  height: 12px;
+  color: currentColor;
+}
+
+.inspect-box-tags .icon {
+  color: var(--muted);
+}
+
+.inspect-field .check {
+  color: var(--ink);
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+}
+
+@media (max-width: 720px) {
+  .card-dialog[open] {
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .inspect-panel,
+  .inspect-layout {
+    max-height: 100%;
+  }
+
   .inspect-layout {
     grid-template-columns: 1fr;
     padding-top: 48px;
@@ -2520,6 +2804,11 @@ input[type="checkbox"]:focus-visible {
 
   .inspect-copy {
     padding-top: 0;
+  }
+
+  .inspect-delete {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
 
@@ -2530,6 +2819,14 @@ input[type="checkbox"]:focus-visible {
 }
 
 @media (prefers-color-scheme: dark) {
+  .inspect-delete {
+    background: #6d2c28;
+  }
+
+  .inspect-delete::before {
+    background: #e15d52;
+  }
+
   .card-shadow {
     background: rgb(0 0 0 / 62%);
   }
@@ -2580,7 +2877,12 @@ input[type="checkbox"]:focus-visible {
 
   .card-arrive,
   .card-glare,
-  .card-foil {
+  .card-foil,
+  .random-scene .reels,
+  .random-scene .random-empty,
+  .rate-scene .card-arrive,
+  .rate-scene .random-empty,
+  .rate-scene.is-clearing .rate-turn {
     transition: none;
     animation: none;
   }
@@ -2652,9 +2954,9 @@ input[type="checkbox"]:focus-visible {
 
 @media (max-width: 720px) {
   .add-dialog {
-    width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px);
-    margin: 12px auto auto;
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin: max(12px, env(safe-area-inset-top)) auto max(12px, env(safe-area-inset-bottom));
   }
 
   .add-dialog .picker-actions {
@@ -2873,6 +3175,20 @@ input[type="checkbox"]:focus-visible {
     border-radius: 0;
   }
 
+  .settings-head {
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-right: calc(12px + env(safe-area-inset-right));
+    padding-left: calc(18px + env(safe-area-inset-left));
+  }
+
+  .settings-nav {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .settings-pane {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
   .settings-body {
     grid-template-columns: 1fr;
   }
@@ -2897,5 +3213,313 @@ input[type="checkbox"]:focus-visible {
 
   .settings-actions button {
     min-height: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .table-wrap {
+    overflow: clip;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .table-wrap table,
+  .table-wrap thead,
+  .table-wrap tbody,
+  .table-wrap th,
+  .table-wrap td {
+    display: block;
+  }
+
+  .table-wrap thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table-wrap th button,
+  .table-wrap th.cell-status button {
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .table-wrap th.cell-status .sort-mark {
+    position: static;
+  }
+
+  .sort-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "title watch"
+      "year watch"
+      "tags watch";
+    gap: 4px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-wrap .cell-title {
+    grid-area: title;
+  }
+
+  .table-wrap .cell-year {
+    grid-area: year;
+    color: var(--muted);
+  }
+
+  .table-wrap .cell-tags {
+    grid-area: tags;
+  }
+
+  .table-wrap td.cell-status {
+    grid-area: watch;
+    width: auto;
+    padding: 0;
+  }
+
+  .watch-hit {
+    width: 44px;
+    height: 44px;
+  }
+
+  .watch-hit input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    background-size: 16px 16px;
+  }
+
+  .view-modes button,
+  .sorts button {
+    min-height: 44px;
+  }
+
+  .filters.collection-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .collection-filters label {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .collection-filters select {
+    height: 44px;
+  }
+
+  .collection-filters .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .card-grid {
+    gap: 12px;
+    padding: 4px 0 28px;
+  }
+
+  /* The unscaled card is 280px wide. Without a clip it widens the page in every direction. */
+  .card-grid .card-stage {
+    overflow: clip;
+  }
+
+  .random-scene {
+    --scene-x: 8px;
+    --reel-gap: 8px;
+    --row-gap: 12px;
+    --frame: 20px;
+  }
+
+  /* A third of a phone scales a 280px card until the title cannot be read. */
+  .reel .card-fit {
+    width: 100%;
+    height: 100%;
+    transform: none;
+  }
+
+  .reel .card-frame {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .reel .card-art {
+    min-height: 0;
+    padding: 6px;
+  }
+
+  .reel .card-art h3 {
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+
+  .random-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .random-action .primary,
+  .random-action .ghost {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .random-params {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .random-field,
+  .year-set,
+  .year-set label {
+    width: 100%;
+  }
+
+  .year-set {
+    flex-direction: column;
+  }
+
+  .random-field select,
+  .year-set input {
+    min-width: 0;
+    height: 44px;
+  }
+
+  .segment.segment-score {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .segment.segment-score button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .rate-scene {
+    overflow: clip;
+  }
+
+  .rate-pick {
+    flex-wrap: wrap;
+  }
+
+  .rate-pick .finder {
+    flex-basis: 100%;
+  }
+
+  .rate-pick > .primary {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .score-switch {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .score-key {
+    height: 44px;
+  }
+
+  /* Band widths mirror one score row. That row is two lines here, so the bands share the width. */
+  .rarity-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rarity-key {
+    width: auto;
+    height: 44px;
+  }
+
+  .rarity-key .rarity-mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .rate-random {
+    align-items: center;
+    white-space: normal;
+  }
+
+  .rate-random label {
+    flex: 1;
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .rate-random input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    background-size: 16px 16px;
+  }
+
+  .rate-help-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .rate-tip {
+    left: auto;
+    right: 0;
+    width: min(240px, calc(100vw - 48px));
+    transform: none;
+  }
+
+  .rate-pop {
+    position: fixed;
+    z-index: 20;
+    top: auto;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow: auto;
+  }
+
+  .rate-pop .year-set label {
+    flex: none;
+    width: 100%;
+  }
+}
+
+@media (max-width: 720px) and (hover: none) {
+  .rarity-current {
+    display: block;
   }
 }

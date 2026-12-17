@@ -1,5 +1,5 @@
 import type { Result } from "./error";
-import type { Movie, MovieId, NewMovie } from "./movie";
+import type { Movie, MovieId, MovieRevision, NewMovie } from "./movie";
 import type { StoredRarity } from "./rarity";
 
 export type MovieList = {
@@ -13,5 +13,7 @@ export interface MovieRepository {
   list(): Promise<Result<MovieList>>;
   add(movie: NewMovie): Promise<Result<Movie>>;
   setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>>;
+  revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>>;
+  remove(id: MovieId): Promise<Result<void>>;
   setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>>;
 }

@@ -39,6 +39,13 @@ export type NewMovie = {
   tags: string[];
 };
 
+/** Title, year, and tags the user edited. The file name and the watched flag stay. */
+export type MovieRevision = {
+  title: string;
+  year: number | null;
+  tags: string[];
+};
+
 /** A score is one of `1/10` through `10/10`. Spaces inside that tag are not part of the score. */
 export function isRating(tag: string): boolean {
   return (
@@ -62,6 +69,23 @@ export function canonicalizeTag(tag: string): string {
     return compact;
   }
   return tag;
+}
+
+/** Drop blanks and repeated tags. A score is stored without spaces, so `8 / 10` and `8/10` are one tag. */
+export function normalizeTags(tags: string[]): string[] {
+  const normalized: string[] = [];
+  for (const raw of tags) {
+    const tag = raw.trim();
+    if (tag.length === 0) {
+      continue;
+    }
+    const canonical = canonicalizeTag(tag);
+    if (normalized.includes(canonical)) {
+      continue;
+    }
+    normalized.push(canonical);
+  }
+  return normalized;
 }
 
 /**

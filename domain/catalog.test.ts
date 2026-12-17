@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import {
   AddMovie,
+  DeleteMovie,
   cardFace,
   rarityShare,
   ImportLibrary,
@@ -10,6 +11,7 @@ import {
   PickRandomMovie,
   RateMovie,
   replaceScore,
+  ReviseMovie,
   SetWatched,
   ok,
   type CatalogQuery,
@@ -18,6 +20,7 @@ import {
   type LibraryDocument,
   type Movie,
   type MovieCatalog,
+  type MovieRevision,
   type MovieList,
   type MovieRepository,
   type NewMovie,
@@ -133,6 +136,62 @@ it("rejects an empty title and a year outside 1888 2100", async () => {
   expect(saved.year).toBe(1888);
   expect(saved.tags).toEqual(["быт", "комедия"]);
   expect(unwrap(await repo.list()).movies).toHaveLength(1);
+});
+
+it("revises the title, year, and tags and leaves the file name", async () => {
+  const repo = new MemoryRepo([film("Кейн", 1941, true, ["драма"], "rare")]);
+  const id = unwrap(await repo.list()).movies[0]?.id;
+  if (id === undefined) {
+    throw new Error("missing film");
+  }
+  const revise = new ReviseMovie(repo);
+
+  expect(await revise.execute(id, { title: "   ", year: 1941, tags: [] })).toEqual({
+    ok: false,
+    error: { kind: "empty_title" },
+  });
+  expect(await revise.execute(id, { title: "Гражданин Кейн", year: 1887, tags: [] })).toEqual({
+    ok: false,
+    error: { kind: "year_out_of_range" },
+  });
+  expect(await revise.execute(MovieId.new("нет.md"), { title: "Нет", year: 1941, tags: [] })).toEqual({
+    ok: false,
+    error: { kind: "movie_not_found" },
+  });
+
+  const saved = unwrap(
+    await revise.execute(id, {
+      title: "  Гражданин Кейн  ",
+      year: null,
+      tags: [" драма ", "8 / 10", "драма"],
+    }),
+  );
+  expect(saved.id.asStr()).toBe("Кейн.md");
+  expect(saved.title).toBe("Гражданин Кейн");
+  expect(saved.year).toBeNull();
+  expect(saved.watched).toBe(true);
+  expect(saved.rarity).toBe("rare");
+  expect(saved.tags).toEqual(["8/10", "драма"]);
+
+  const stored = unwrap(await repo.list()).movies[0];
+  expect(stored?.tags).toEqual(["драма", "8/10"]);
+  expect(stored?.year).toBeNull();
+});
+
+it("removes one movie and reports a missing one", async () => {
+  const repo = new MemoryRepo([film("Кейн", 1941, true, []), film("Другой", 2001, false, [])]);
+  const id = unwrap(await repo.list()).movies.find((movie) => movie.title === "Кейн")?.id;
+  if (id === undefined) {
+    throw new Error("missing film");
+  }
+  const remove = new DeleteMovie(repo);
+
+  expect(await remove.execute(id)).toEqual({ ok: true, value: undefined });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.title)).toEqual(["Другой"]);
+  expect(await remove.execute(id)).toEqual({
+    ok: false,
+    error: { kind: "movie_not_found" },
+  });
 });
 
 it("shows a stored score first without rewriting it", async () => {
@@ -276,15 +335,24 @@ it("picks several films and honors watched, an exact year, and a tag", async () 
   ]);
   expect(await titles({ tag: "торт" })).toEqual([]);
   expect(await titles({ watched: true, tag: "торт" })).toEqual(["Жених и три неразрезанных торта"]);
+  expect(await titles({ watched: null, count: 7 })).toEqual([
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Кукла с вешалки секонд-хенда",
+    "Pizza Poltergeist, Grey Print",
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+    "Черновик немого крика",
+  ]);
 });
 
-it("picks only rated or only unrated films", async () => {
+it("picks only rated, only unrated, or one score", async () => {
   const repo = new MemoryRepo([
     film("Без оценки", 2001, false, ["быт"]),
     film("С оценкой", 2002, false, ["7/10", "быт"]),
     film("Чужой балл", 2003, false, ["0/10", "11/10"]),
   ]);
-  const titles = async (rated: boolean | null) => {
+  const titles = async (rated: boolean | number | null) => {
     const picked = unwrap(
       await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery({ rated, count: 3 })),
     );
@@ -294,6 +362,8 @@ it("picks only rated or only unrated films", async () => {
   expect(await titles(false)).toEqual(["Без оценки", "Чужой балл"]);
   expect(await titles(true)).toEqual(["С оценкой"]);
   expect(await titles(null)).toEqual(["Без оценки", "С оценкой", "Чужой балл"]);
+  expect(await titles(7)).toEqual(["С оценкой"]);
+  expect(await titles(4)).toEqual([]);
 });
 
 it("gives the same face to the same title and year", () => {
@@ -818,6 +888,26 @@ class MemoryRepo implements MovieRepository {
     }
     movie.watched = watched;
     return ok(cloneMovie(movie));
+  }
+
+  async revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>> {
+    const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
+    if (movie === undefined) {
+      return { ok: false, error: { kind: "movie_not_found" } };
+    }
+    movie.title = revision.title;
+    movie.year = revision.year;
+    movie.tags = [...revision.tags];
+    return ok(cloneMovie(movie));
+  }
+
+  async remove(id: MovieId): Promise<Result<void>> {
+    const index = this.movies.findIndex((item) => item.id.asStr() === id.asStr());
+    if (index < 0) {
+      return { ok: false, error: { kind: "movie_not_found" } };
+    }
+    this.movies.splice(index, 1);
+    return ok(undefined);
   }
 
   async setRating(id: MovieId, score: number, rarity: Movie["rarity"]): Promise<Result<Movie>> {

@@ -3,7 +3,6 @@
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Eye from "@lucide/svelte/icons/eye";
   import FilterX from "@lucide/svelte/icons/filter-x";
-  import Gem from "@lucide/svelte/icons/gem";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import TagsIcon from "@lucide/svelte/icons/tags";
@@ -20,6 +19,7 @@
     pickedId,
     pickStamp,
     onmovies,
+    active = true,
   }: {
     generation: number;
     revision: number;
@@ -27,6 +27,7 @@
     pickedId: string | null;
     pickStamp: number;
     onmovies: (movies: Movie[]) => void;
+    active?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -133,6 +134,14 @@
   });
 
   $effect(() => {
+    if (active) {
+      return;
+    }
+    selected = null;
+    origin = null;
+  });
+
+  $effect(() => {
     const opened = generation;
     const key = sortKey;
     const asc = ascending;
@@ -204,6 +213,40 @@
     }
   }
 
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    if (selected?.id === movie.id) {
+      selected = null;
+    }
+    void load(
+      generation,
+      sortKey,
+      ascending,
+      watchedFilter,
+      tagFilter,
+      rarityFilter,
+      titleQuery,
+      revision,
+    );
+  }
+
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+    if (selected?.id === updated.id) {
+      selected = updated;
+    }
+    void load(
+      generation,
+      sortKey,
+      ascending,
+      watchedFilter,
+      tagFilter,
+      rarityFilter,
+      titleQuery,
+      revision,
+    );
+  }
+
   async function toggle(movie: Movie, watched: boolean) {
     const previous = movie.watched;
     replace(movie.id, watched);
@@ -268,7 +311,7 @@
     </label>
     <label>
       <span class="with-icon">
-        <Gem class="icon" aria-hidden="true" />
+        <Sparkles class="icon" aria-hidden="true" />
         Редкость
       </span>
       <select bind:value={rarityFilter}>
@@ -338,4 +381,11 @@
   {/if}
 </div>
 
-<CardDialog movie={selected} {origin} onclose={close} onwatched={(movie, watched) => void toggle(movie, watched)} />
+<CardDialog
+  movie={selected}
+  {origin}
+  onclose={close}
+  onwatched={(movie, watched) => void toggle(movie, watched)}
+  onrevised={adopt}
+  ondeleted={forget}
+/>

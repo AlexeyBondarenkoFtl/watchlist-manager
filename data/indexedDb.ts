@@ -1,9 +1,16 @@
 import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
-import { MovieId, type Movie, type NewMovie } from "../domain/movie";
+import { MovieId, type Movie, type MovieRevision, type NewMovie } from "../domain/movie";
 import type { StoredRarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
-import { allocateFileName, parseMovie, renderMovie, withRating, withWatched } from "./markdown";
+import {
+  allocateFileName,
+  parseMovie,
+  renderMovie,
+  withRating,
+  withRevision,
+  withWatched,
+} from "./markdown";
 
 const DATABASE = "watchlist";
 const STORE = "documents";
@@ -24,6 +31,14 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
 
   setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>> {
     return this.enqueue(() => this.setWatchedNow(id, watched));
+  }
+
+  revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>> {
+    return this.enqueue(() => this.reviseNow(id, revision));
+  }
+
+  remove(id: MovieId): Promise<Result<void>> {
+    return this.enqueue(() => this.removeNow(id));
   }
 
   setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>> {
@@ -109,6 +124,48 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         return err({ kind: "io" });
       }
       return ok(parsed.movie);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  private async reviseNow(id: MovieId, revision: MovieRevision): Promise<Result<Movie>> {
+    const name = id.asStr();
+    if (!containedName(name)) {
+      return err({ kind: "movie_not_found" });
+    }
+    try {
+      const text = await this.get(name);
+      if (text === null) {
+        return err({ kind: "movie_not_found" });
+      }
+      const updated = withRevision(text, name, revision);
+      if (!updated.ok) {
+        return updated;
+      }
+      await this.put(name, updated.value);
+      const parsed = parseMovie(name, updated.value);
+      if (!parsed.ok) {
+        return err({ kind: "io" });
+      }
+      return ok(parsed.movie);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  private async removeNow(id: MovieId): Promise<Result<void>> {
+    const name = id.asStr();
+    if (!containedName(name)) {
+      return err({ kind: "movie_not_found" });
+    }
+    try {
+      const text = await this.get(name);
+      if (text === null) {
+        return err({ kind: "movie_not_found" });
+      }
+      await this.drop(name);
+      return ok(undefined);
     } catch (caught) {
       return ioResult(caught);
     }
@@ -204,6 +261,13 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     const db = await this.database();
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put(text, name);
+    await transactionDone(tx);
+  }
+
+  private async drop(name: string): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(name);
     await transactionDone(tx);
   }
 

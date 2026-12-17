@@ -17,7 +17,7 @@
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
 
-  let { generation }: { generation: number } = $props();
+  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
 
   let movies = $state<Movie[]>([]);
   let collectionMovies = $state<Movie[]>([]);
@@ -46,8 +46,11 @@
   let collectionPick = $state(0);
   let finderRoot = $state<HTMLDivElement | null>(null);
   let tableWrap = $state<HTMLDivElement | null>(null);
+  let panel = $state<HTMLElement | null>(null);
   let request = 0;
   let seenListPick = 0;
+  // The screen scroller is shared by both modes. Each mode keeps the place it had when it was left.
+  const scrollPlace: Record<"list" | "collection", number> = { list: 0, collection: 0 };
 
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
@@ -111,28 +114,59 @@
     }
   }
 
-  $effect(() => {
-    if (view === "collection") {
-      return;
-    }
-    // The collection list is only meaningful in that view. Drop a late response
-    // that lands after the screen has returned to the table.
-    if (collectionMovies.length > 0) {
-      collectionMovies = [];
-    }
-  });
-
+  // The table stays current while the collection is on screen, so a switch
+  // does not paint the previous rows and then replace them.
   $effect(() => {
     const opened = generation;
     const key = sortKey;
     const asc = ascending;
-    const mode = view;
     const title = finder.search;
-    if (mode !== "list") {
-      request += 1;
+    void load(opened, key, asc, title);
+  });
+
+  function screenOf(): HTMLElement | null {
+    const node = panel;
+    if (node === null) {
+      return null;
+    }
+    const parent = node.closest(".screen");
+    return parent instanceof HTMLElement ? parent : null;
+  }
+
+  function setView(next: "list" | "collection") {
+    if (next === view) {
       return;
     }
-    void load(opened, key, asc, title);
+    const scroller = screenOf();
+    if (scroller) {
+      scrollPlace[view] = scroller.scrollTop;
+    }
+    view = next;
+  }
+
+  $effect(() => {
+    const mode = view;
+    const scroller = screenOf();
+    if (scroller === null) {
+      return;
+    }
+    scroller.scrollTop = scrollPlace[mode];
+  });
+
+  // A modal card stays in the top layer. Close it when its screen is hidden,
+  // so it does not sit over the next one. The rest of the draft stays.
+  $effect(() => {
+    if (shown && view === "list") {
+      return;
+    }
+    selected = null;
+  });
+
+  $effect(() => {
+    if (shown || adding) {
+      return;
+    }
+    dialogOpen = false;
   });
 
   $effect(() => {
@@ -179,7 +213,7 @@
 
   function openRow(movie: Movie, event: MouseEvent) {
     const target = event.target;
-    if (target instanceof Element && target.closest("input, button, a")) {
+    if (target instanceof Element && target.closest("input, button, a, label")) {
       return;
     }
     selected = movie;
@@ -202,6 +236,20 @@
     movies = movies.map((item) => (item.id === id ? { ...item, watched } : item));
     if (selected?.id === id) {
       selected = { ...selected, watched };
+    }
+  }
+
+  function adopt(updated: Movie) {
+    movies = movies.map((item) => (item.id === updated.id ? updated : item));
+    if (selected?.id === updated.id) {
+      selected = updated;
+    }
+  }
+
+  function forget(movie: Movie) {
+    movies = movies.filter((item) => item.id !== movie.id);
+    if (selected?.id === movie.id) {
+      selected = null;
     }
   }
 
@@ -371,7 +419,7 @@
   }
 </script>
 
-<section class="panel" class:collection={view === "collection"}>
+<section class="panel" class:collection={view === "collection"} bind:this={panel}>
   <h2>Список</h2>
   <div class="finder" bind:this={finderRoot}>
     <div class="finder-field">
@@ -442,20 +490,102 @@
     <p class="status">Фильм добавлен.</p>
   {/if}
   <div class="view-modes" role="group" aria-label="Режим показа">
-    <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
+    <button type="button" aria-pressed={view === "list"} onclick={() => setView("list")}>
       <SquareList class="icon" aria-hidden="true" />
       Список
     </button>
     <button
       type="button"
       aria-pressed={view === "collection"}
-      onclick={() => (view = "collection")}
+      onclick={() => setView("collection")}
     >
       <SquareLibrary class="icon" aria-hidden="true" />
       Коллекция
     </button>
   </div>
-  {#if view === "collection"}
+  <div hidden={view !== "list"} inert={view !== "list" ? true : undefined}>
+    {#if !ready}
+      <p class="muted">Загрузка…</p>
+    {:else}
+      {#if error}
+        <p class="banner">{error}</p>
+      {/if}
+      {#if movies.length === 0 && warnings.length === 0}
+        {#if !error}
+          <p class="empty">{finder.search === "" ? "В этой папке пока нет фильмов." : "Ничего не найдено."}</p>
+        {/if}
+      {:else}
+        <div class="table-wrap" bind:this={tableWrap}>
+          <table>
+            <thead>
+              <tr>
+                {#each columns as column}
+                  {@const Icon = column.icon}
+                  <th
+                    class:cell-status={column.iconOnly}
+                    aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}
+                  >
+                    <button
+                      type="button"
+                      aria-label={column.iconOnly ? column.label : undefined}
+                      onclick={() => chooseSort(column.key)}
+                    >
+                      <Icon class="icon" aria-hidden="true" />
+                      {#if column.iconOnly}
+                        <span class="sort-name">{column.label}</span>
+                      {:else}
+                        {column.label}
+                      {/if}
+                      <span class="sort-mark" aria-hidden="true"
+                        >{sortKey === column.key ? (ascending ? "↑" : "↓") : ""}</span
+                      >
+                    </button>
+                  </th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each movies as movie (movie.id)}
+                <tr
+                  data-id={movie.id}
+                  class:is-picked={movie.id === listPick}
+                  onclick={(event) => openRow(movie, event)}
+                >
+                  <td class="cell-status">
+                    <label class="watch-hit">
+                      <input
+                        type="checkbox"
+                        checked={movie.watched}
+                        aria-label={`Просмотрен: ${movie.title}`}
+                        onclick={(event) => toggle(movie, event.currentTarget.checked)}
+                      />
+                    </label>
+                  </td>
+                  <td class="cell-title">{movie.title}</td>
+                  <td class="cell-year">{movie.year ?? "—"}</td>
+                  <td class="cell-tags">
+                    {#if movie.tags.length === 0}
+                      —
+                    {:else}
+                      <Tags tags={movie.tags} />
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+        {#if warnings.length > 0}
+          <ul class="warnings">
+            {#each warnings as warning}
+              <li>Не удалось прочитать {warning}</li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+    {/if}
+  </div>
+  <div hidden={view !== "collection"} inert={view !== "collection" ? true : undefined}>
     <CollectionTab
       {generation}
       {revision}
@@ -463,88 +593,16 @@
       pickedId={collectionPickId}
       pickStamp={collectionPick}
       onmovies={takeCollection}
+      active={shown && view === "collection"}
     />
-  {:else if !ready}
-    <p class="muted">Загрузка…</p>
-  {:else}
-    {#if error}
-      <p class="banner">{error}</p>
-    {/if}
-    {#if movies.length === 0 && warnings.length === 0}
-      {#if !error}
-        <p class="empty">{finder.search === "" ? "В этой папке пока нет фильмов." : "Ничего не найдено."}</p>
-      {/if}
-    {:else}
-      <div class="table-wrap" bind:this={tableWrap}>
-        <table>
-          <thead>
-            <tr>
-              {#each columns as column}
-                {@const Icon = column.icon}
-                <th
-                  class:cell-status={column.iconOnly}
-                  aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}
-                >
-                  <button
-                    type="button"
-                    aria-label={column.iconOnly ? column.label : undefined}
-                    onclick={() => chooseSort(column.key)}
-                  >
-                    <Icon class="icon" aria-hidden="true" />
-                    {#if !column.iconOnly}
-                      {column.label}
-                    {/if}
-                    <span class="sort-mark" aria-hidden="true"
-                      >{sortKey === column.key ? (ascending ? "↑" : "↓") : ""}</span
-                    >
-                  </button>
-                </th>
-              {/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each movies as movie (movie.id)}
-              <tr
-                data-id={movie.id}
-                class:is-picked={movie.id === listPick}
-                onclick={(event) => openRow(movie, event)}
-              >
-                <td class="cell-status">
-                  <input
-                    type="checkbox"
-                    checked={movie.watched}
-                    aria-label={`Просмотрен: ${movie.title}`}
-                    onclick={(event) => toggle(movie, event.currentTarget.checked)}
-                  />
-                </td>
-                <td class="cell-title">{movie.title}</td>
-                <td>{movie.year ?? "—"}</td>
-                <td>
-                  {#if movie.tags.length === 0}
-                    —
-                  {:else}
-                    <Tags tags={movie.tags} />
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      {#if warnings.length > 0}
-        <ul class="warnings">
-          {#each warnings as warning}
-            <li>Не удалось прочитать {warning}</li>
-          {/each}
-        </ul>
-      {/if}
-    {/if}
-  {/if}
+  </div>
   <CardDialog
     movie={selected}
     origin={null}
     onclose={closeCard}
     onwatched={(movie, watched) => void toggle(movie, watched)}
+    onrevised={adopt}
+    ondeleted={forget}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

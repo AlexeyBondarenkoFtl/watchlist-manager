@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, RateMovie, SetWatched, type Result } from "../domain/index";
+import { AddMovie, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
@@ -278,6 +278,122 @@ tags:
   expect("year" in value).toBe(false);
 });
 
+it("revises title, year, and tags without dropping an unknown key or the body", async () => {
+  const repo = await libraryFromCatalog();
+  const movie = unwrap(await repo.list()).movies.find(
+    (item) => item.title === "Жених и три неразрезанных торта",
+  );
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+
+  const updated = unwrap(
+    await new ReviseMovie(repo).execute(movie.id, {
+      title: "Жених",
+      year: 1999,
+      tags: [" торт ", "2 / 10", "торт"],
+    }),
+  );
+  expect(updated.id.asStr()).toBe(movie.id.asStr());
+  expect(updated.title).toBe("Жених");
+  expect(updated.year).toBe(1999);
+  expect(updated.watched).toBe(true);
+  expect(updated.tags).toEqual(["2/10", "торт"]);
+
+  const stored = unwrap(await repo.readAll()).find((document) => document.name === movie.id.asStr());
+  if (stored === undefined) {
+    throw new Error("missing file");
+  }
+  expect(stored.text).toContain("Жених не двигается. Торты тоже.");
+  const value = parse(stored.text.split("---")[1] ?? "");
+  if (!isRecord(value)) {
+    throw new Error("frontmatter");
+  }
+  expect(value.poster).toBe("handmade");
+  expect(value.title).toBe("Жених");
+  expect(value.year).toBe(1999);
+  expect(value.watched).toBe(true);
+  expect(value.tags).toEqual(["торт", "2/10"]);
+});
+
+it("keeps a personal note's keys and writes the year on the key the file uses", async () => {
+  const watchedKey = "\u0063мотрел?";
+  const name = "2001 год: Космическая одиссея.md";
+  const repo = new IndexedDbMovieRepository(databaseName());
+  unwrap(
+    await repo.replace([
+      {
+        name,
+        text: `---
+год: 1968
+${watchedKey}: true
+tags:
+- космос
+награда: 🙈
+---
+Текст под шапкой.
+`,
+      },
+    ]),
+  );
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+
+  const tagged = unwrap(
+    await new ReviseMovie(repo).execute(movie.id, {
+      title: movie.title,
+      year: 1968,
+      tags: ["космос", "классика"],
+    }),
+  );
+  expect(tagged.title).toBe("2001 год: Космическая одиссея");
+  expect(tagged.tags).toEqual(["космос", "классика"]);
+
+  const afterTags = unwrap(await repo.readAll())[0];
+  if (afterTags === undefined) {
+    throw new Error("missing file");
+  }
+  expect(afterTags.text).toContain("Текст под шапкой.");
+  const taggedValue = parse(afterTags.text.split("---")[1] ?? "");
+  if (!isRecord(taggedValue)) {
+    throw new Error("frontmatter");
+  }
+  expect("title" in taggedValue).toBe(false);
+  expect("year" in taggedValue).toBe(false);
+  expect(taggedValue.год).toBe(1968);
+  expect(taggedValue[watchedKey]).toBe(true);
+  expect(taggedValue.награда).toBe("🙈");
+
+  const renamed = unwrap(
+    await new ReviseMovie(repo).execute(movie.id, {
+      title: "Космическая одиссея",
+      year: null,
+      tags: ["классика"],
+    }),
+  );
+  expect(renamed.title).toBe("Космическая одиссея");
+  expect(renamed.year).toBeNull();
+  expect(renamed.id.asStr()).toBe(name);
+
+  const stored = unwrap(await repo.readAll())[0];
+  if (stored === undefined) {
+    throw new Error("missing file");
+  }
+  expect(stored.text).toContain("Текст под шапкой.");
+  const value = parse(stored.text.split("---")[1] ?? "");
+  if (!isRecord(value)) {
+    throw new Error("frontmatter");
+  }
+  expect(value.title).toBe("Космическая одиссея");
+  expect("год" in value).toBe(false);
+  expect("year" in value).toBe(false);
+  expect(value[watchedKey]).toBe(true);
+  expect(value.награда).toBe("🙈");
+  expect(value.tags).toEqual(["классика"]);
+});
+
 it("writes one score and a rarity without dropping an unknown key or the body", async () => {
   const repo = new IndexedDbMovieRepository(databaseName());
   const name = "Комедия.md";
@@ -362,6 +478,34 @@ rarity: random
   const movie = unwrap(await repo.list()).movies[0];
   expect(movie?.rarity).toBe("random");
   expect(movie?.tags).toEqual(["3/10"]);
+});
+
+it("deletes one movie and leaves the other files", async () => {
+  const repo = await libraryFromCatalog();
+  const movie = unwrap(await repo.list()).movies.find(
+    (item) => item.title === "Жених и три неразрезанных торта",
+  );
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  const remove = new DeleteMovie(repo);
+
+  expect(await remove.execute(movie.id)).toEqual({ ok: true, value: undefined });
+  const names = unwrap(await repo.readAll()).map((document) => document.name);
+  expect(names).not.toContain(movie.id.asStr());
+  expect(names).toHaveLength(catalog.length - 1);
+  const kept = unwrap(await repo.list()).movies.find((item) => item.title === "Белый");
+  expect(kept?.year).toBe(2000);
+
+  expect(await remove.execute(movie.id)).toEqual({
+    ok: false,
+    error: { kind: "movie_not_found" },
+  });
+  expect(await remove.execute(MovieId.new("../чужой.md"))).toEqual({
+    ok: false,
+    error: { kind: "movie_not_found" },
+  });
+  expect(unwrap(await repo.readAll())).toHaveLength(catalog.length - 1);
 });
 
 it("adds a sanitized file and avoids a name collision", async () => {
