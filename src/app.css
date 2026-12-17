@@ -291,6 +291,10 @@ option {
   border: 0;
 }
 
+.sidebar-head {
+  display: contents;
+}
+
 .sidebar-quote {
   display: -webkit-box;
   min-height: calc(1.35em * 3);
@@ -412,10 +416,18 @@ option {
   }
 
   .sidebar {
-    gap: 10px;
+    gap: 0;
     min-width: 0;
     margin: 12px 12px 0;
     padding: 12px 12px 10px;
+    overflow: hidden;
+  }
+
+  .sidebar-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
     overflow: hidden;
   }
 

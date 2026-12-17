@@ -26,6 +26,8 @@
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
   const quote = pickQuote();
+  let content = $state<HTMLElement | null>(null);
+  let head = $state<HTMLDivElement | null>(null);
 
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
@@ -54,6 +56,45 @@
     return null;
   }
 
+  // The top bar gives up the logo as the page scrolls, one pixel at a time.
+  $effect(() => {
+    const scroller = content;
+    const block = head;
+    if (!scroller || !block) {
+      return;
+    }
+    const query = window.matchMedia("(max-width: 720px)");
+    let full = 0;
+    const sync = () => {
+      if (!query.matches) {
+        block.style.height = "";
+        block.style.marginBottom = "";
+        block.style.opacity = "";
+        return;
+      }
+      const shrink = Math.min(1, Math.max(0, scroller.scrollTop / (full + 10)));
+      block.style.height = `${full * (1 - shrink)}px`;
+      block.style.marginBottom = `${10 * (1 - shrink)}px`;
+      block.style.opacity = (1 - shrink).toFixed(3);
+    };
+    const measure = () => {
+      block.style.height = "auto";
+      block.style.marginBottom = "";
+      block.style.opacity = "";
+      full = block.offsetHeight;
+      sync();
+    };
+    measure();
+    scroller.addEventListener("scroll", sync, { passive: true });
+    query.addEventListener("change", measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      scroller.removeEventListener("scroll", sync);
+      query.removeEventListener("change", measure);
+      window.removeEventListener("resize", measure);
+    };
+  });
+
   async function exportLibrary() {
     try {
       saveZip(await api.exportLibrary());
@@ -66,13 +107,15 @@
 
 <div class="shell">
   <aside class="sidebar">
-    <p class="brand">
-      <span class="brand-mark">
-        <span class="brand-name">Watchlist</span>
-        <span aria-hidden="true">watch</span><span class="brand-list" aria-hidden="true">list</span>
-      </span>
-    </p>
-    <p class="sidebar-quote">{quote}</p>
+    <div class="sidebar-head" bind:this={head}>
+      <p class="brand">
+        <span class="brand-mark">
+          <span class="brand-name">Watchlist</span>
+          <span aria-hidden="true">watch</span><span class="brand-list" aria-hidden="true">list</span>
+        </span>
+      </p>
+      <p class="sidebar-quote">{quote}</p>
+    </div>
     <nav class="tabs" aria-label="Разделы">
       {#each tabs as item}
         {@const Icon = item.icon}
@@ -99,7 +142,7 @@
       </button>
     </nav>
   </aside>
-  <main class="content">
+  <main class="content" bind:this={content}>
     {#if tab === "list"}
       <ListTab {generation} />
     {:else if tab === "random"}
