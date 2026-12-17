@@ -210,6 +210,8 @@ th button,
 
 .primary .icon,
 .tab[aria-current="page"] .icon,
+.tab[aria-expanded="true"] .icon,
+.settings-nav button[aria-current="true"] .icon,
 .sorts button[aria-pressed="true"] .icon,
 .view-modes button[aria-pressed="true"] .icon,
 th[aria-sort="ascending"] .icon,
@@ -233,7 +235,11 @@ option {
 
 .shell {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 1428px; /* 12 sidebar margin + 220 sidebar + 12 gap + 64 content padding + 1120 column */
+  margin-inline: auto;
   height: 100vh;
 }
 
@@ -241,9 +247,13 @@ option {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+  margin: 12px 0 12px 12px;
   padding: 22px 14px 16px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
 }
 
 .brand {
@@ -285,8 +295,13 @@ option {
 
 .tabs {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
+}
+
+.tab-settings {
+  margin-top: auto;
 }
 
 .tab {
@@ -297,17 +312,10 @@ option {
   background: transparent;
 }
 
-.tab[aria-current="page"] {
+.tab[aria-current="page"],
+.tab[aria-expanded="true"] {
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.source {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 8px;
 }
 
 .source-path {
@@ -391,17 +399,35 @@ option {
 
   .sidebar {
     gap: 10px;
+    min-width: 0;
+    margin: 12px 12px 0;
     padding: 12px 12px 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    overflow: hidden;
   }
 
   .tabs {
+    flex: none;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 4px;
+    /* The labels set a minimum width; this keeps the card put and scrolls the row. */
+    min-width: 0;
+    overflow-x: auto;
   }
 
-  .source {
+  .tabs .tab {
+    flex: none;
+    gap: 6px;
+    padding: 8px 6px;
+    white-space: nowrap;
+  }
+
+  .tabs .icon-nav {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tab-settings {
     margin-top: 0;
   }
 
@@ -420,11 +446,6 @@ option {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-width: 920px;
-}
-
-.panel.collection {
-  max-width: 1120px;
 }
 
 h2 {
@@ -448,6 +469,8 @@ h2 {
 }
 
 .table-wrap {
+  /* A flex item otherwise keeps the table's minimum width and the list jumps. */
+  min-width: 0;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -474,6 +497,33 @@ td {
   font-weight: var(--text-movie-weight);
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.cell-status {
+  width: 1%;
+  padding-right: 20px;
+  padding-left: 14px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+th.cell-status button {
+  position: relative;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  gap: 0;
+}
+
+/* In flow the arrow would pull the icon off the checkbox. */
+th.cell-status .sort-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 tr:last-child td {
@@ -504,6 +554,17 @@ th[aria-sort="descending"] .sort-mark,
   font-size: var(--text-badge-size-small);
 }
 
+/* The slot stays in every header, so a sort click does not change the table width. */
+th .sort-mark {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  min-width: 16px;
+  overflow: hidden;
+  text-align: center;
+  line-height: 1;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -512,13 +573,17 @@ th[aria-sort="descending"] .sort-mark,
 
 .tag {
   display: inline-flex;
+  max-width: 100%;
   padding: 2px 8px;
-  border-radius: 999px;
+  /* 999px follows the chip height, so a wrapped tag turns into a capsule.
+     10px is already a pill on one line and stays a small corner when the text wraps. */
+  border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: var(--text-badge-size);
   font-weight: var(--text-badge-weight);
   line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 .tag.rating-1 {
@@ -607,6 +672,54 @@ select {
   border-radius: 8px;
   padding: 8px 10px;
   background: var(--card);
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 42%, var(--line));
+  border-radius: 4px;
+  background: transparent;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-bottom: 2px solid transparent;
+  border-left: 2px solid transparent;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type="checkbox"]:checked::before {
+  border-color: white;
+}
+
+@media (prefers-color-scheme: dark) {
+  input[type="checkbox"]:checked::before {
+    border-color: #1a120f;
+  }
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .filters {
@@ -756,17 +869,49 @@ select {
   initial-value: 18deg;
 }
 
+@property --flip-turn {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --shadow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 .card-stage {
+  --card-w: 280px;
+  --card-h: 420px;
   --tilt-x: 0;
   --tilt-y: 0;
   --lift: 0;
   position: relative;
-  width: min(260px, 100%);
-  perspective: 800px;
+  width: min(var(--card-w), 100%);
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
   transition:
     --tilt-x 0.45s ease,
     --tilt-y 0.45s ease,
     --lift 0.45s ease;
+}
+
+/* One layout. A narrower slot only scales it, so the frame does not reflow. */
+.card-fit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform-origin: top left;
+  transform: scale(calc(100cqw / var(--card-w)));
+}
+
+.card-view {
+  width: 100%;
+  height: 100%;
+  perspective: 800px;
 }
 
 .card-stage.is-lifted,
@@ -792,12 +937,10 @@ select {
     translateZ(calc(var(--lift) * 12px));
 }
 
+/* The turn is a number. A transform transition would swing back on the way home. */
 .card-flip {
-  transition: transform 0.6s ease;
-}
-
-.card-flip.is-flipped {
-  transform: rotateY(180deg);
+  transition: --flip-turn 0.6s ease;
+  transform: rotateY(calc(var(--flip-turn) * 180deg));
 }
 
 .card-face {
@@ -829,7 +972,7 @@ select {
   background: rgb(0 0 0 / 38%);
   pointer-events: none;
   filter: blur(calc(14px + var(--lift) * 8px));
-  opacity: calc(0.32 + var(--lift) * 0.28);
+  opacity: calc((0.32 + var(--lift) * 0.28) * var(--shadow));
   transform: translate(calc(var(--tilt-x) * -14px), calc(10px + var(--lift) * 8px + var(--tilt-y) * -12px))
     scale(calc(0.9 + var(--lift) * 0.05));
 }
@@ -967,11 +1110,6 @@ select {
   letter-spacing: 0.04em;
   text-align: left;
   font-variant-numeric: tabular-nums;
-}
-
-.card.is-compact .card-frame {
-  gap: 8px;
-  padding: 12px 10px 10px;
 }
 
 .card[data-rarity="common"] .rarity-mark {
@@ -1437,8 +1575,237 @@ select {
   visibility: hidden;
 }
 
-.random-card {
-  width: min(260px, 100%);
+.random-panel {
+  container-type: inline-size;
+}
+
+.random-scene {
+  --scene-x: 24px;
+  --reel-gap: 36px;
+  --row-gap: 48px;
+  --frame: 72px;
+  --reel-w: min(210px, calc((100cqi - 2 * var(--scene-x) - 2 * var(--reel-gap)) / 3));
+  --cell: calc(var(--reel-w) * 3 / 2);
+  --stride: calc(var(--cell) + var(--row-gap));
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  height: calc(var(--cell) + var(--frame));
+  padding: 0 var(--scene-x);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--card));
+  box-shadow: var(--shadow);
+}
+
+.random-empty {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.random-action {
+  display: flex;
+  justify-content: center;
+}
+
+.random-action .primary {
+  min-width: 168px;
+  justify-content: center;
+  padding: 10px 22px;
+}
+
+.random-action .primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.random-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 28px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.random-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.3;
+}
+
+.random-field > label,
+.year-set label {
+  gap: 6px;
+}
+
+.year-set {
+  display: flex;
+  gap: 8px;
+}
+
+.year-set label {
+  width: 108px;
+}
+
+.year-set input,
+.random-field select {
+  width: 100%;
+  height: 36px;
+}
+
+.random-field select {
+  min-width: 180px;
+}
+
+.segment {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+
+.segment button {
+  min-width: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.segment button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.segment button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reels {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  justify-content: center;
+  gap: var(--reel-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+.reel {
+  --shadow: 1;
+  position: relative;
+  flex: none;
+  width: var(--reel-w);
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  transition: --shadow 0.45s ease;
+}
+
+.reel.is-holding:not(.is-grounded) {
+  --shadow: 0;
+}
+
+/* The strip is centered on its first card. While the column is held, that card sits under `lead` backs. */
+.reel-strip {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap);
+  width: 100%;
+  transform: translateY(calc(var(--cell) / -2));
+}
+
+.reel.is-holding .reel-strip {
+  transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
+}
+
+.reel.is-spinning .reel-strip {
+  animation: reel-spin var(--spin) linear forwards;
+  will-change: transform;
+}
+
+@keyframes reel-spin {
+  from {
+    transform: translateY(calc(-1 * (var(--lead) + var(--travel)) * var(--stride) - var(--cell) / 2));
+  }
+
+  to {
+    transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
+  }
+}
+
+.reel-cell {
+  flex: none;
+  height: var(--cell);
+  min-height: 0;
+}
+
+.reel-cell[aria-hidden="true"] {
+  pointer-events: none;
+}
+
+.reel-cell .card-open {
+  height: 100%;
+}
+
+.reel-cell .card-open:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.reel .card-stage {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.reel .card-flip {
+  transition: none;
+}
+
+.reel.is-live .card-flip {
+  transition: --flip-turn 0.7s ease;
+}
+
+.reel:hover,
+.reel:focus-within {
+  z-index: 2;
+}
+
+@media (max-width: 720px) {
+  .random-scene {
+    --scene-x: 16px;
+  }
+
+  .year-set {
+    flex-wrap: wrap;
+  }
+
+  .segment {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .segment button[aria-pressed="true"] {
+    color: #1a120f;
+  }
 }
 
 .card-dialog:not([open]) {
@@ -1567,6 +1934,7 @@ select {
 
 .inspect-flight .card-stage {
   width: 100%;
+  height: 100%;
 }
 
 .inspect-copy {
@@ -1707,6 +2075,12 @@ select {
   .card[data-rarity="holo_rare"] .card-foil {
     opacity: 0.42;
   }
+
+  .reel.is-spinning .reel-strip,
+  .reel.is-live .card-flip {
+    animation: none;
+    transition: none;
+  }
 }
 
 .banner {
@@ -1825,4 +2199,171 @@ select {
 .picker-actions button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.settings-dialog:not([open]) {
+  display: none;
+}
+
+.settings-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.settings-dialog::backdrop {
+  background: rgb(20 16 12 / 45%);
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 48px));
+  height: min(520px, calc(100dvh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: inherit;
+}
+
+.settings-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-back {
+  display: none;
+  flex: none;
+}
+
+.settings-close {
+  flex: none;
+  margin-left: auto;
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  background: var(--sidebar);
+}
+
+.settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  background: transparent;
+}
+
+.settings-nav button:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.settings-nav button[aria-current="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.settings-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 22px 24px 28px;
+}
+
+.settings-pane h3 {
+  margin: 0;
+  font-size: var(--text-section-size);
+  font-weight: var(--text-section-weight);
+  line-height: 1.25;
+}
+
+.settings-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 280px);
+}
+
+@media (max-width: 720px) {
+  .settings-dialog[open] {
+    padding: 0;
+  }
+
+  .settings-panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-body {
+    grid-template-columns: 1fr;
+  }
+
+  /* The list and the open section take turns; a side column does not fit. */
+  .settings-dialog.is-pane .settings-nav,
+  .settings-dialog:not(.is-pane) .settings-pane {
+    display: none;
+  }
+
+  .settings-dialog.is-pane .settings-back {
+    display: inline-flex;
+  }
+
+  .settings-pane h3 {
+    display: none;
+  }
+
+  .settings-actions {
+    width: 100%;
+  }
+
+  .settings-actions button {
+    min-height: 44px;
+  }
 }

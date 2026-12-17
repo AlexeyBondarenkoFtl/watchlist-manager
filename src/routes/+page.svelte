@@ -1,7 +1,5 @@
 <script lang="ts">
-  import FileDown from "@lucide/svelte/icons/file-down";
-  import FileUp from "@lucide/svelte/icons/file-up";
-  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Cog from "@lucide/svelte/icons/cog";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Shuffle from "@lucide/svelte/icons/shuffle";
   import type { LucideIcon } from "@lucide/svelte";
@@ -9,6 +7,7 @@
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
+  import SettingsDialog from "$lib/SettingsDialog.svelte";
   import { readTransfer, saveZip } from "$lib/transfer";
 
   type Tab = "list" | "random";
@@ -21,8 +20,7 @@
   let tab = $state<Tab>("list");
   let generation = $state(0);
   let notice = $state<string | null>(null);
-  let fileInput = $state<HTMLInputElement | null>(null);
-  let folderInput = $state<HTMLInputElement | null>(null);
+  let settingsOpen = $state(false);
 
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
@@ -59,13 +57,6 @@
       notice = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
-
-  function onFiles(event: Event) {
-    const input = event.currentTarget;
-    if (input instanceof HTMLInputElement) {
-      void takeFiles(input);
-    }
-  }
 </script>
 
 <div class="shell">
@@ -89,41 +80,18 @@
           {item.label}
         </button>
       {/each}
+      <button
+        class="tab tab-settings"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={settingsOpen}
+        aria-controls="settings-dialog"
+        onclick={() => (settingsOpen = true)}
+      >
+        <Cog class="icon icon-nav" aria-hidden="true" />
+        Настройки
+      </button>
     </nav>
-    <div class="source">
-      <p class="source-path">Импорт заменяет библиотеку.</p>
-      {#if notice}
-        <p class="banner">{notice}</p>
-      {/if}
-      <button class="ghost" type="button" onclick={() => fileInput?.click()}>
-        <FileUp class="icon" aria-hidden="true" />
-        Импорт
-      </button>
-      <button class="ghost" type="button" onclick={() => folderInput?.click()}>
-        <FolderOpen class="icon" aria-hidden="true" />
-        Папка
-      </button>
-      <button class="ghost" type="button" onclick={() => void exportLibrary()}>
-        <FileDown class="icon" aria-hidden="true" />
-        Экспорт
-      </button>
-      <input
-        bind:this={fileInput}
-        type="file"
-        multiple
-        accept=".md,.zip,text/markdown,application/zip"
-        hidden
-        onchange={onFiles}
-      />
-      <input
-        bind:this={folderInput}
-        type="file"
-        multiple
-        webkitdirectory
-        hidden
-        onchange={onFiles}
-      />
-    </div>
   </aside>
   <main class="content">
     {#if tab === "list"}
@@ -133,3 +101,10 @@
     {/if}
   </main>
 </div>
+<SettingsDialog
+  open={settingsOpen}
+  {notice}
+  onclose={() => (settingsOpen = false)}
+  onfiles={(input) => void takeFiles(input)}
+  onexport={() => void exportLibrary()}
+/>

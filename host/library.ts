@@ -85,18 +85,28 @@ export async function setWatched(id: string, watched: boolean): Promise<Answer<M
   return coded(ok(presentMovie(updated.value)));
 }
 
-export async function randomMovie(
-  yearFrom: number | null,
-  yearTo: number | null,
-): Promise<Answer<MovieBody | null>> {
-  const picked = await new PickRandomMovie(repository, random).execute({ yearFrom, yearTo });
+export type RandomPick = {
+  watched: boolean;
+  count: number;
+  yearFrom: number | null;
+  yearExact: number | null;
+  yearTo: number | null;
+  tag: string | null;
+};
+
+export async function randomMovie(pick: RandomPick): Promise<Answer<MovieBody[]>> {
+  const picked = await new PickRandomMovie(repository, random).execute({
+    watched: pick.watched,
+    count: pick.count,
+    yearFrom: pick.yearFrom,
+    yearExact: pick.yearExact,
+    yearTo: pick.yearTo,
+    tag: pick.tag,
+  });
   if (!picked.ok) {
     return coded(picked);
   }
-  if (picked.value === null) {
-    return coded(ok(null));
-  }
-  return coded(ok(presentMovie(picked.value)));
+  return coded(ok(picked.value.map(presentMovie)));
 }
 
 export async function importLibrary(files: LibraryDocument[]): Promise<Answer<ImportReport>> {

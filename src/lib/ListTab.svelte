@@ -1,11 +1,11 @@
 <script lang="ts">
   import ArrowDownAZ from "@lucide/svelte/icons/arrow-down-a-z";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-  import Library from "@lucide/svelte/icons/library";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
+  import SquareLibrary from "@lucide/svelte/icons/square-library";
+  import SquareList from "@lucide/svelte/icons/square-list";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
@@ -49,15 +49,16 @@
 
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
-  // still finds a movie named "Взвод". A bare year stays in the search text.
+  // still finds a movie named "Взвод". A bare year stays in the search text,
+  // and the catalog ranks releases by distance from that year.
   const yearSuffix = /^(.*\S)\s+(\d{4})$/;
 
   const finder = $derived(readFinder(query));
   const suggestions = $derived(view === "collection" ? collectionMovies : movies);
 
-  const columns: { key: SortKey; label: string; icon: LucideIcon }[] = [
+  const columns: { key: SortKey; label: string; icon: LucideIcon; iconOnly?: boolean }[] = [
+    { key: "watched", label: "Статус", icon: ListChecks, iconOnly: true },
     { key: "title", label: "Название", icon: ArrowDownAZ },
-    { key: "watched", label: "Статус", icon: ListChecks },
     { key: "year", label: "Год", icon: CalendarDays },
     { key: "tags", label: "Теги", icon: TagsIcon },
   ];
@@ -363,9 +364,9 @@
         aria-controls="finder-list"
         aria-activedescendant={menuOpen ? optionId(active) : undefined}
         aria-autocomplete="list"
-        aria-label="Поиск или новый фильм"
+        aria-label="Поиск/Добавить"
         autocomplete="off"
-        placeholder="Поиск или новый фильм"
+        placeholder="Поиск/Добавить"
         oninput={onInput}
         onfocus={onFocus}
         onkeydown={onFinderKey}
@@ -422,7 +423,7 @@
   {/if}
   <div class="view-modes" role="group" aria-label="Режим показа">
     <button type="button" aria-pressed={view === "list"} onclick={() => (view = "list")}>
-      <LayoutGrid class="icon" aria-hidden="true" />
+      <SquareList class="icon" aria-hidden="true" />
       Список
     </button>
     <button
@@ -430,7 +431,7 @@
       aria-pressed={view === "collection"}
       onclick={() => (view = "collection")}
     >
-      <Library class="icon" aria-hidden="true" />
+      <SquareLibrary class="icon" aria-hidden="true" />
       Коллекция
     </button>
   </div>
@@ -460,13 +461,22 @@
             <tr>
               {#each columns as column}
                 {@const Icon = column.icon}
-                <th aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}>
-                  <button type="button" onclick={() => chooseSort(column.key)}>
+                <th
+                  class:cell-status={column.iconOnly}
+                  aria-sort={sortKey === column.key ? (ascending ? "ascending" : "descending") : "none"}
+                >
+                  <button
+                    type="button"
+                    aria-label={column.iconOnly ? column.label : undefined}
+                    onclick={() => chooseSort(column.key)}
+                  >
                     <Icon class="icon" aria-hidden="true" />
-                    {column.label}
-                    {#if sortKey === column.key}
-                      <span class="sort-mark">{ascending ? "↑" : "↓"}</span>
+                    {#if !column.iconOnly}
+                      {column.label}
                     {/if}
+                    <span class="sort-mark" aria-hidden="true"
+                      >{sortKey === column.key ? (ascending ? "↑" : "↓") : ""}</span
+                    >
                   </button>
                 </th>
               {/each}
@@ -475,8 +485,7 @@
           <tbody>
             {#each movies as movie (movie.id)}
               <tr data-id={movie.id} class:is-picked={movie.id === listPick}>
-                <td class="cell-title">{movie.title}</td>
-                <td>
+                <td class="cell-status">
                   <input
                     type="checkbox"
                     checked={movie.watched}
@@ -484,6 +493,7 @@
                     onclick={(event) => toggle(movie, event.currentTarget.checked)}
                   />
                 </td>
+                <td class="cell-title">{movie.title}</td>
                 <td>{movie.year ?? "—"}</td>
                 <td>
                   {#if movie.tags.length === 0}

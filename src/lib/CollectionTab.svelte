@@ -322,7 +322,7 @@
             data-id={movie.id}
             onclick={(event) => open(movie, event)}
           >
-            <MovieCard {movie} compact />
+            <MovieCard {movie} />
           </button>
         {/each}
       </div>

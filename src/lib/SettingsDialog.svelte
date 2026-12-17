@@ -1,0 +1,210 @@
+<script lang="ts">
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import FileDown from "@lucide/svelte/icons/file-down";
+  import FileUp from "@lucide/svelte/icons/file-up";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Library from "@lucide/svelte/icons/library";
+  import X from "@lucide/svelte/icons/x";
+  import type { LucideIcon } from "@lucide/svelte";
+  import { tick } from "svelte";
+
+  type SectionId = "library";
+
+  const library: { id: SectionId; label: string; icon: LucideIcon } = {
+    id: "library",
+    label: "Библиотека",
+    icon: Library,
+  };
+
+  const sections = [library];
+
+  let {
+    open,
+    notice,
+    onclose,
+    onfiles,
+    onexport,
+  }: {
+    open: boolean;
+    notice: string | null;
+    onclose: () => void;
+    onfiles: (input: HTMLInputElement) => void;
+    onexport: () => void;
+  } = $props();
+
+  let dialog = $state<HTMLDialogElement | null>(null);
+  let panel = $state<HTMLDivElement | null>(null);
+  let nav = $state<HTMLElement | null>(null);
+  let backButton = $state<HTMLButtonElement | null>(null);
+  let fileInput = $state<HTMLInputElement | null>(null);
+  let folderInput = $state<HTMLInputElement | null>(null);
+  let section = $state<SectionId>("library");
+  let narrow = $state(false);
+  // A narrow window cannot hold the section list beside the section.
+  // The list opens first; choosing a section replaces it until Back.
+  let showPane = $state(false);
+
+  const current = $derived(sections.find((item) => item.id === section) ?? library);
+
+  $effect(() => {
+    const query = window.matchMedia("(max-width: 720px)");
+    const apply = () => {
+      narrow = query.matches;
+    };
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
+  });
+
+  $effect(() => {
+    const node = dialog;
+    const showing = open;
+    if (!node) {
+      return;
+    }
+    if (showing && !node.open) {
+      showPane = false;
+      node.showModal();
+      void tick().then(() => focusCurrent());
+      return;
+    }
+    if (!showing && node.open) {
+      node.close();
+    }
+  });
+
+  function focusCurrent() {
+    const button = nav?.querySelector("[aria-current='true']");
+    if (button instanceof HTMLButtonElement) {
+      button.focus();
+    }
+  }
+
+  function chooseSection(id: SectionId) {
+    section = id;
+    if (!narrow) {
+      return;
+    }
+    showPane = true;
+    void tick().then(() => backButton?.focus());
+  }
+
+  function back() {
+    showPane = false;
+    void tick().then(() => focusCurrent());
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    if (narrow && showPane) {
+      back();
+      return;
+    }
+    onclose();
+  }
+
+  function outside(event: MouseEvent) {
+    const surface = panel;
+    if (!(event.target instanceof Node) || surface === null) {
+      return;
+    }
+    if (event.target === surface || surface.contains(event.target)) {
+      return;
+    }
+    onclose();
+  }
+
+  function onFiles(event: Event) {
+    const input = event.currentTarget;
+    if (input instanceof HTMLInputElement) {
+      onfiles(input);
+    }
+  }
+</script>
+
+<dialog
+  id="settings-dialog"
+  class="settings-dialog"
+  class:is-pane={narrow && showPane}
+  bind:this={dialog}
+  aria-labelledby="settings-title"
+  oncancel={cancel}
+  onclick={outside}
+>
+  <div class="settings-panel" bind:this={panel}>
+    <header class="settings-head">
+      <button
+        bind:this={backButton}
+        class="ghost icon-button settings-back"
+        type="button"
+        aria-label="Настройки"
+        onclick={back}
+      >
+        <ChevronLeft class="icon" aria-hidden="true" />
+      </button>
+      <h2 id="settings-title">{narrow && showPane ? current.label : "Настройки"}</h2>
+      <button
+        class="ghost icon-button settings-close"
+        type="button"
+        aria-label="Закрыть"
+        onclick={onclose}
+      >
+        <X class="icon" aria-hidden="true" />
+      </button>
+    </header>
+    <div class="settings-body">
+      <nav class="settings-nav" aria-label="Разделы настроек" bind:this={nav}>
+        {#each sections as item (item.id)}
+          {@const Icon = item.icon}
+          <button
+            type="button"
+            aria-current={section === item.id ? "true" : undefined}
+            onclick={() => chooseSection(item.id)}
+          >
+            <Icon class="icon icon-nav" aria-hidden="true" />
+            {item.label}
+          </button>
+        {/each}
+      </nav>
+      <div class="settings-pane" id="settings-pane">
+        {#if section === "library"}
+          <h3>Библиотека</h3>
+          <p class="source-path">Импорт заменяет библиотеку.</p>
+          {#if notice}
+            <p class="banner">{notice}</p>
+          {/if}
+          <div class="settings-actions">
+            <button class="ghost" type="button" onclick={() => fileInput?.click()}>
+              <FileUp class="icon" aria-hidden="true" />
+              Импорт
+            </button>
+            <button class="ghost" type="button" onclick={() => folderInput?.click()}>
+              <FolderOpen class="icon" aria-hidden="true" />
+              Папка
+            </button>
+            <button class="ghost" type="button" onclick={() => void onexport()}>
+              <FileDown class="icon" aria-hidden="true" />
+              Экспорт
+            </button>
+          </div>
+        {/if}
+      </div>
+    </div>
+    <input
+      bind:this={fileInput}
+      type="file"
+      multiple
+      accept=".md,.zip,text/markdown,application/zip"
+      hidden
+      onchange={onFiles}
+    />
+    <input
+      bind:this={folderInput}
+      type="file"
+      multiple
+      webkitdirectory
+      hidden
+      onchange={onFiles}
+    />
+  </div>
+</dialog>
