@@ -44,6 +44,8 @@
   // A narrow window cannot hold the section list beside the section.
   // The list opens first; choosing a section replaces it until Back.
   let showPane = $state(false);
+  let closing = false;
+  let motion = 0;
 
   const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
 
@@ -63,20 +65,24 @@
     if (!node) {
       return;
     }
-    if (showing && !node.open) {
-      showPane = false;
-      const reduced = reducedMotion();
-      shown = reduced;
-      node.showModal();
-      if (reduced) {
-        void tick().then(() => focusCurrent());
-        return;
+    if (showing) {
+      const token = ++motion;
+      closing = false;
+      if (!node.open) {
+        showPane = false;
+        const reduced = reducedMotion();
+        shown = reduced;
+        node.showModal();
+        if (reduced) {
+          void tick().then(() => focusCurrent());
+          return;
+        }
       }
-      void reveal(node);
+      void reveal(node, token);
       return;
     }
-    if (!showing && node.open) {
-      node.close();
+    if (node.open && !closing) {
+      void hide(node);
     }
   });
 
@@ -93,14 +99,58 @@
   }
 
   // The dialog opens hidden so the backdrop and panel can fade in.
-  async function reveal(node: HTMLDialogElement) {
+  async function reveal(node: HTMLDialogElement, token: number) {
     await paint();
-    if (!node.open) {
+    if (token !== motion || !node.open) {
       return;
     }
     shown = true;
     await tick();
     focusCurrent();
+  }
+
+  // display:none on close cuts the transition, so the fade has to finish first.
+  async function hide(node: HTMLDialogElement) {
+    const token = ++motion;
+    closing = true;
+    if (!reducedMotion() && shown) {
+      shown = false;
+      await fadeEnd(node);
+    }
+    if (token !== motion) {
+      return;
+    }
+    if (node.open) {
+      node.close();
+    }
+    closing = false;
+  }
+
+  function fadeEnd(node: HTMLDialogElement): Promise<void> {
+    const panelNode = node.querySelector(".settings-panel");
+    if (!(panelNode instanceof HTMLElement)) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const stop = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        panelNode.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const onEnd = (event: TransitionEvent) => {
+        if (event.target !== panelNode || event.propertyName !== "opacity") {
+          return;
+        }
+        stop();
+      };
+      panelNode.addEventListener("transitionend", onEnd);
+      const timer = window.setTimeout(stop, 500);
+    });
   }
 
   function focusCurrent() {
