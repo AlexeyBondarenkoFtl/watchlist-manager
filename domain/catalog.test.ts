@@ -539,6 +539,39 @@ it("ranks a tag or a score behind a title hit", async () => {
   expect(await titles("экш")).toEqual(["Боевик"]);
   expect(await titles("7/10")).toEqual(["Счёт 7/10", "Ровно семь", "Семь из десяти"]);
   expect(await titles("7 / 10")).toEqual(["Счёт 7/10", "Ровно семь", "Семь из десяти"]);
+  expect(await titles("8/10")).toEqual(["Драма"]);
+});
+
+it("finds a title or a tag with a typo and keeps an exact title ahead", async () => {
+  const repo = new MemoryRepo([
+    film("Привет", 2010, false, []),
+    film("Провет", 2011, false, []),
+    film("Молчание", 2012, false, ["привет"]),
+    film("Ёлка", 2013, false, []),
+    film("Зима", 2014, false, ["ёлка"]),
+    film("Интерстеллар", 2014, false, []),
+    film("Взвод", 1986, false, []),
+    film("Черновик немого крика", 1999, false, ["хоррор"]),
+  ]);
+  const titles = async (title: string) =>
+    unwrap(await new ListMovies(repo).execute(query({ key: "title", ascending: true }, title))).movies.map(
+      (movie) => movie.title,
+    );
+
+  expect(await titles("привет")).toEqual(["Привет", "Провет", "Молчание"]);
+  expect(await titles("првиет")).toEqual(["Привет", "Провет", "Молчание"]);
+  expect(await titles("привт")).toEqual(["Привет", "Молчание"]);
+  expect(await titles("привеет")).toEqual(["Привет", "Провет", "Молчание"]);
+  expect(await titles("прветт")).toEqual(["Привет", "Провет", "Молчание"]);
+  expect(await titles("пвет")).toEqual([]);
+  expect(await titles("бю")).toEqual([]);
+  expect(await titles("елка")).toEqual(["Ёлка", "Зима"]);
+  expect(await titles("елко")).toEqual(["Ёлка", "Зима"]);
+  expect(await titles("интрстелар")).toEqual(["Интерстеллар"]);
+  expect(await titles("интр")).toEqual(["Интерстеллар"]);
+  expect(await titles("немого крка")).toEqual(["Черновик немого крика"]);
+  expect(await titles("хорор")).toEqual(["Черновик немого крика"]);
+  expect(await titles("взводддд")).toEqual([]);
 });
 
 it("keeps the first file when a name is repeated and leaves the library when nothing qualifies", async () => {

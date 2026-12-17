@@ -1,6 +1,7 @@
 import { ok, type Result } from "./error";
 import { otherLayout } from "./keyboard";
-import { canonicalizeTag, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
+import { canonicalizeTag, isRating, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
+import { hasTypo, letters } from "./typo";
 import { cardFace, rarityRank, type Rarity } from "./rarity";
 import type { MovieRepository } from "./repository";
 
@@ -130,17 +131,32 @@ function requestedTitle(title: string | null): string | null {
 
 type Search = {
   needles: string[];
+  fuzzy: string[];
   year: number | null;
 };
 
 function searchOf(query: string): Search {
-  const needles = [query, ...otherLayout(query)];
+  const needles: string[] = [];
+  for (const reading of [query, ...otherLayout(query)]) {
+    const text = letters(reading);
+    if (!needles.includes(text)) {
+      needles.push(text);
+    }
+  }
   // `7 / 10` is the same score as the tag `7/10` shown after ratingFirst.
-  const compact = canonicalizeTag(query).toLowerCase();
+  const compact = letters(canonicalizeTag(query));
   if (!needles.includes(compact)) {
     needles.push(compact);
   }
-  return { needles, year: releaseYear(query) };
+  return { needles, fuzzy: needles.filter(allowsTypos), year: releaseYear(query) };
+}
+
+/** A year and a score stay exact: one edit would turn `1984` into `1985` and `7/10` into `8/10`. */
+function allowsTypos(needle: string): boolean {
+  if (isRating(canonicalizeTag(needle)) || /^\d{4}$/.test(needle)) {
+    return false;
+  }
+  return [...needle].length > 2;
 }
 
 /** Four digits inside the typed-year bounds. `1887` stays ordinary text. */
@@ -178,7 +194,7 @@ function keeps(
 }
 
 function matchesSearch(movie: Movie, search: Search): boolean {
-  if (searchBand(movie, search) < 2) {
+  if (searchBand(movie, search) < 4) {
     return true;
   }
   // A release year keeps the rest of the catalog so neighbors can follow.
@@ -186,10 +202,11 @@ function matchesSearch(movie: Movie, search: Search): boolean {
 }
 
 /**
- * Title text, then a tag (a score is a tag), then every other movie when the
- * query is a release year. A title hit stays ahead of a nearer year.
- * Distance from that year orders the year band and breaks ties inside an
- * earlier band. The chosen column breaks whatever is still tied.
+ * Exact title, then a title with a typo, then an exact tag, then a tag with a
+ * typo, then every other movie when the query is a release year. A title hit
+ * stays ahead of a nearer year. Distance from that year orders the year band
+ * and breaks ties inside an earlier band. The chosen column breaks whatever
+ * is still tied.
  */
 function compareSearch(left: Movie, right: Movie, search: Search, sort: Sort): number {
   const byBand = searchBand(left, search) - searchBand(right, search);
@@ -209,16 +226,32 @@ function searchBand(movie: Movie, search: Search): number {
   if (includesAny(movie.title, search.needles)) {
     return 0;
   }
-  if (movie.tags.some((tag) => includesAny(tag, search.needles))) {
+  if (fuzzyAny(movie.title, search.fuzzy)) {
     return 1;
   }
-  return 2;
+  if (movie.tags.some((tag) => includesAny(tag, search.needles))) {
+    return 2;
+  }
+  if (movie.tags.some((tag) => fuzzyAny(tag, search.fuzzy))) {
+    return 3;
+  }
+  return 4;
 }
 
 function includesAny(value: string, needles: string[]): boolean {
-  const text = value.toLowerCase();
+  const text = letters(value);
   for (const needle of needles) {
     if (text.includes(needle)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function fuzzyAny(value: string, needles: string[]): boolean {
+  const text = letters(value);
+  for (const needle of needles) {
+    if (hasTypo(text, needle)) {
       return true;
     }
   }
