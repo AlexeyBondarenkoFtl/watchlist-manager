@@ -217,6 +217,7 @@ th button,
 th[aria-sort="ascending"] .icon,
 th[aria-sort="descending"] .icon,
 .icon-button:hover .icon,
+.inspect-close:hover .icon,
 .inspect-facts .icon {
   color: currentColor;
 }
@@ -337,7 +338,8 @@ option {
   padding: 0;
 }
 
-.icon-button:hover {
+.icon-button:hover,
+.inspect-close:hover {
   background: var(--accent-soft);
   color: var(--accent);
 }
