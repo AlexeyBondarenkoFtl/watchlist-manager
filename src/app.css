@@ -153,6 +153,8 @@ body {
   font-weight: var(--text-body-weight);
   line-height: 1.45;
   font-synthesis: none;
+  /* A click on static text drops a collapsed caret. Hide it; a dragged selection still paints. */
+  caret-color: transparent;
 }
 
 button,
@@ -161,6 +163,11 @@ select,
 textarea {
   font-family: inherit;
   color: inherit;
+}
+
+input,
+textarea {
+  caret-color: auto;
 }
 
 button {
