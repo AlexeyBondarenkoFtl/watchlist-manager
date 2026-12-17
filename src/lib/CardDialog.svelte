@@ -1,6 +1,8 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
   import Eye from "@lucide/svelte/icons/eye";
+  import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
@@ -394,6 +396,11 @@
         <div class="inspect-side">
           <div class="inspect-slot" bind:this={slot}></div>
           <button class="ghost inspect-turn" type="button" onclick={turnCard}>
+            {#if flipped}
+              <FaceSlightlySmiling class="icon" aria-hidden="true" />
+            {:else}
+              <RotateCcw class="icon" aria-hidden="true" />
+            {/if}
             {flipped ? "Лицевая сторона" : "Оборот"}
           </button>
         </div>

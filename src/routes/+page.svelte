@@ -1,8 +1,13 @@
 <script lang="ts">
   import Cog from "@lucide/svelte/icons/cog";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-  import Shuffle from "@lucide/svelte/icons/shuffle";
-  import Star from "@lucide/svelte/icons/star";
+  import Dice1 from "@lucide/svelte/icons/dice-1";
+  import Dice2 from "@lucide/svelte/icons/dice-2";
+  import Dice3 from "@lucide/svelte/icons/dice-3";
+  import Dice4 from "@lucide/svelte/icons/dice-4";
+  import Dice5 from "@lucide/svelte/icons/dice-5";
+  import Dice6 from "@lucide/svelte/icons/dice-6";
+  import Podium from "@lucide/svelte/icons/podium";
+  import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
   import { api, ApiError, type ImportReport } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
@@ -15,11 +20,19 @@
 
   type Tab = "list" | "random" | "rate";
 
-  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
-    { id: "list", label: "Список", icon: LayoutGrid },
-    { id: "random", label: "Случайный фильм", icon: Shuffle },
-    { id: "rate", label: "Оценка", icon: Star },
-  ];
+  const diceFaces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6];
+
+  function rollFace(): LucideIcon {
+    return diceFaces[Math.floor(Math.random() * diceFaces.length)] ?? Dice1;
+  }
+
+  let randomFace = $state(rollFace());
+
+  const tabs = $derived([
+    { id: "list" as Tab, label: "Список", icon: Videotape },
+    { id: "random" as Tab, label: "Случайный фильм", icon: randomFace },
+    { id: "rate" as Tab, label: "Оценка", icon: Podium },
+  ]);
 
   let tab = $state<Tab>("list");
   let generation = $state(0);
@@ -28,6 +41,13 @@
   const quote = pickQuote();
   let content = $state<HTMLElement | null>(null);
   let head = $state<HTMLDivElement | null>(null);
+
+  function openTab(id: Tab) {
+    if (id === "random") {
+      randomFace = rollFace();
+    }
+    tab = id;
+  }
 
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
@@ -123,7 +143,7 @@
           class="tab"
           type="button"
           aria-current={tab === item.id ? "page" : undefined}
-          onclick={() => (tab = item.id)}
+          onclick={() => openTab(item.id)}
         >
           <Icon class="icon icon-nav" aria-hidden="true" />
           {item.label}

@@ -1,9 +1,10 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
-  import Cog from "@lucide/svelte/icons/cog";
-  import Dice5 from "@lucide/svelte/icons/dice-5";
+  import Dices from "@lucide/svelte/icons/dices";
   import Eye from "@lucide/svelte/icons/eye";
+  import Save from "@lucide/svelte/icons/save";
   import Search from "@lucide/svelte/icons/search";
+  import Settings from "@lucide/svelte/icons/settings";
   import Star from "@lucide/svelte/icons/star";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
@@ -622,7 +623,7 @@
       {/if}
     </div>
     <button class="primary" type="button" disabled={busy} onclick={() => void roll()}>
-      <Dice5 class="icon" aria-hidden="true" />
+      <Dices class="icon" aria-hidden="true" />
       Случайно
     </button>
     <div class="rate-gear" bind:this={gearRoot}>
@@ -635,7 +636,7 @@
         aria-controls="rate-gear"
         onclick={() => (gearOpen = !gearOpen)}
       >
-        <Cog class="icon" aria-hidden="true" />
+        <Settings class="icon" aria-hidden="true" />
       </button>
       {#if gearOpen}
         <div class="rate-pop" id="rate-gear">
@@ -792,6 +793,7 @@
       disabled={selected === null || score === null || saving || turning}
       onclick={() => void save()}
     >
+      <Save class="icon" aria-hidden="true" />
       Сохранить
     </button>
   </div>

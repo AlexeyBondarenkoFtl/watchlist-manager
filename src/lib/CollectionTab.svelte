@@ -3,7 +3,6 @@
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Eye from "@lucide/svelte/icons/eye";
   import FilterX from "@lucide/svelte/icons/filter-x";
-  import Gem from "@lucide/svelte/icons/gem";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import TagsIcon from "@lucide/svelte/icons/tags";
@@ -268,7 +267,7 @@
     </label>
     <label>
       <span class="with-icon">
-        <Gem class="icon" aria-hidden="true" />
+        <Sparkles class="icon" aria-hidden="true" />
         Редкость
       </span>
       <select bind:value={rarityFilter}>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
-  import Dice5 from "@lucide/svelte/icons/dice-5";
+  import Dices from "@lucide/svelte/icons/dices";
   import Eye from "@lucide/svelte/icons/eye";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
@@ -206,7 +206,7 @@
   </div>
   <div class="random-action">
     <button class="primary" type="button" disabled={busy} onclick={choose}>
-      <Dice5 class="icon" aria-hidden="true" />
+      <Dices class="icon" aria-hidden="true" />
       Выбрать
     </button>
   </div>
