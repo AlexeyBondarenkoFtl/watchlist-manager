@@ -1,22 +1,22 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import CloudSync from "@lucide/svelte/icons/cloud-sync";
+  import DatabaseZap from "@lucide/svelte/icons/database-zap";
   import FileDown from "@lucide/svelte/icons/file-down";
   import FileUp from "@lucide/svelte/icons/file-up";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
-  import Library from "@lucide/svelte/icons/library";
+  import Palette from "@lucide/svelte/icons/palette";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
   import { tick } from "svelte";
 
-  type SectionId = "library";
+  type SectionId = "appearance" | "exchange" | "sync";
 
-  const library: { id: SectionId; label: string; icon: LucideIcon } = {
-    id: "library",
-    label: "Библиотека",
-    icon: Library,
-  };
-
-  const sections = [library];
+  const sections: { id: SectionId; label: string; icon: LucideIcon }[] = [
+    { id: "appearance", label: "Внешний вид", icon: Palette },
+    { id: "exchange", label: "Импорт/экспорт", icon: DatabaseZap },
+    { id: "sync", label: "Синхронизация", icon: CloudSync },
+  ];
 
   let {
     open,
@@ -38,13 +38,13 @@
   let backButton = $state<HTMLButtonElement | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
   let folderInput = $state<HTMLInputElement | null>(null);
-  let section = $state<SectionId>("library");
+  let section = $state<SectionId>("appearance");
   let narrow = $state(false);
   // A narrow window cannot hold the section list beside the section.
   // The list opens first; choosing a section replaces it until Back.
   let showPane = $state(false);
 
-  const current = $derived(sections.find((item) => item.id === section) ?? library);
+  const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
 
   $effect(() => {
     const query = window.matchMedia("(max-width: 720px)");
@@ -167,8 +167,8 @@
         {/each}
       </nav>
       <div class="settings-pane" id="settings-pane">
-        {#if section === "library"}
-          <h3>Библиотека</h3>
+        <h3>{current.label}</h3>
+        {#if section === "exchange"}
           <p class="source-path">Импорт заменяет библиотеку.</p>
           {#if notice}
             <p class="banner">{notice}</p>
