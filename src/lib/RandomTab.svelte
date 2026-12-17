@@ -1,29 +1,73 @@
 <script lang="ts">
   import Calendar from "@lucide/svelte/icons/calendar";
   import Dice5 from "@lucide/svelte/icons/dice-5";
+  import Eye from "@lucide/svelte/icons/eye";
+  import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
-  import MovieCard from "$lib/MovieCard.svelte";
+  import RandomReel from "$lib/RandomReel.svelte";
 
   let { generation }: { generation: number } = $props();
 
+  let watched = $state(false);
+  let count = $state<1 | 3>(3);
   let yearFrom = $state("");
+  let yearExact = $state("");
   let yearTo = $state("");
-  let picked = $state<Movie | null>(null);
-  let looked = $state(false);
+  let tag = $state("");
+  let catalog = $state<Movie[]>([]);
+  let spinDeck = $state<Movie[]>([]);
+  let catalogTags = $state<string[]>([]);
+  let movies = $state<Movie[]>([]);
+  let empty = $state<string | null>(null);
   let error = $state<string | null>(null);
-  let opened = $state(false);
+  let busy = $state(false);
+  let spinning = $state(false);
+  let animate = $state(false);
+  let draw = $state(0);
+  let stops = 0;
+  let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
+  let tagRequest = 0;
+
+  const openedMovie = $derived(
+    openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
+  );
 
   $effect(() => {
-    generation;
-    picked = null;
-    looked = false;
+    const opened = generation;
+    movies = [];
+    empty = null;
     error = null;
-    opened = false;
+    spinning = false;
+    animate = false;
+    openedId = null;
     origin = null;
+    void loadTags(opened);
   });
+
+  async function loadTags(opened: number) {
+    const current = ++tagRequest;
+    try {
+      const list = await api.listMovies("title", true);
+      if (current !== tagRequest || opened !== generation) {
+        return;
+      }
+      catalog = list.movies;
+      catalogTags = list.catalog_tags;
+      if (tag !== "" && !catalogTags.includes(tag)) {
+        tag = "";
+      }
+    } catch (caught) {
+      if (current !== tagRequest || opened !== generation) {
+        return;
+      }
+      catalog = [];
+      catalogTags = [];
+      error = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
 
@@ -39,87 +83,196 @@
     return { accepted: true, year: parsed };
   }
 
+  function reduceMotion(): boolean {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function spinDuration(index: number): string {
+    return `${(2.05 + index * 0.6).toFixed(2)}s`;
+  }
+
   async function choose() {
-    const from = yearBound(yearFrom);
-    const to = yearBound(yearTo);
-    if (!from.accepted || !to.accepted) {
-      error = "Введите год.";
-      looked = false;
+    if (busy) {
       return;
     }
+    const from = yearBound(yearFrom);
+    const exact = yearBound(yearExact);
+    const to = yearBound(yearTo);
+    if (!from.accepted || !exact.accepted || !to.accepted) {
+      error = "Введите год.";
+      return;
+    }
+    busy = true;
     try {
-      picked = await api.randomMovie(from.year, to.year);
-      looked = true;
+      const picked = await api.randomMovie({
+        watched,
+        count,
+        yearFrom: from.year,
+        yearExact: exact.year,
+        yearTo: to.year,
+        tag: tag === "" ? null : tag,
+      });
+      const motion = picked.length > 0 && !reduceMotion();
+      spinDeck = catalog;
+      stops = 0;
+      draw += 1;
+      movies = picked;
+      animate = motion;
+      spinning = motion;
+      openedId = null;
+      origin = null;
+      empty =
+        picked.length === 0
+          ? watched
+            ? "Нет просмотренных фильмов по этим параметрам."
+            : "Нет непросмотренных фильмов по этим параметрам."
+          : null;
       error = null;
     } catch (caught) {
-      picked = null;
-      looked = false;
+      movies = [];
+      empty = null;
+      spinning = false;
+      animate = false;
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      busy = false;
     }
   }
 
-  function open(event: MouseEvent) {
+  function reelStopped(stamp: number) {
+    if (stamp !== draw) {
+      return;
+    }
+    stops += 1;
+    if (stops >= movies.length) {
+      spinning = false;
+    }
+  }
+
+  function open(movie: Movie, event: MouseEvent) {
     const button = event.currentTarget;
-    if (!(button instanceof HTMLElement) || !picked) {
+    if (!(button instanceof HTMLElement)) {
       return;
     }
     origin = button;
-    opened = true;
+    openedId = movie.id;
   }
 
   function close() {
-    opened = false;
+    openedId = null;
     origin = null;
   }
 
-  async function toggle(movie: Movie, watched: boolean) {
+  async function toggle(movie: Movie, next: boolean) {
     const previous = movie.watched;
-    picked = { ...movie, watched };
+    movies = movies.map((item) => (item.id === movie.id ? { ...item, watched: next } : item));
     try {
-      picked = await api.setWatched(movie.id, watched);
+      const updated = await api.setWatched(movie.id, next);
+      movies = movies.map((item) => (item.id === updated.id ? updated : item));
       error = null;
     } catch (caught) {
-      picked = { ...movie, watched: previous };
+      movies = movies.map((item) =>
+        item.id === movie.id ? { ...item, watched: previous } : item,
+      );
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
 </script>
 
-<section class="panel">
+<section class="panel random-panel">
   <h2>Случайный фильм</h2>
-  <div class="filters">
-    <label>
-      <span class="with-icon">
-        <Calendar class="icon" aria-hidden="true" />
-        Год от
-      </span>
-      <input bind:value={yearFrom} type="text" inputmode="numeric" />
-    </label>
-    <label>
-      <span class="with-icon">
-        <Calendar class="icon" aria-hidden="true" />
-        Год до
-      </span>
-      <input bind:value={yearTo} type="text" inputmode="numeric" />
-    </label>
-    <button class="primary" type="button" onclick={choose}>
+  <div class="random-scene" aria-busy={spinning}>
+    {#if movies.length > 0}
+      {#key draw}
+        <div class="reels">
+          {#each movies as movie, index (movie.id)}
+            <RandomReel
+              {movie}
+              stamp={draw}
+              {animate}
+              duration={spinDuration(index)}
+              deck={spinDeck}
+              column={index}
+              onstop={reelStopped}
+              onopen={(event) => open(movie, event)}
+            />
+          {/each}
+        </div>
+      {/key}
+    {:else if empty}
+      <p class="random-empty">{empty}</p>
+    {/if}
+  </div>
+  <div class="random-action">
+    <button class="primary" type="button" disabled={busy} onclick={choose}>
       <Dice5 class="icon" aria-hidden="true" />
       Выбрать
     </button>
   </div>
   {#if error}
     <p class="banner">{error}</p>
-  {:else if picked}
-    <button class="card-open random-card" type="button" onclick={open}>
-      <MovieCard movie={picked} />
-    </button>
-  {:else if looked}
-    <p class="empty">Нет непросмотренных фильмов по этим параметрам.</p>
   {/if}
+  <div class="random-params">
+    <div class="random-field">
+      <span class="with-icon" id="random-status">
+        <Eye class="icon" aria-hidden="true" />
+        Статус
+      </span>
+      <div class="segment" role="group" aria-labelledby="random-status">
+        <button type="button" aria-pressed={!watched} onclick={() => (watched = false)}>
+          Непросмотренный
+        </button>
+        <button type="button" aria-pressed={watched} onclick={() => (watched = true)}>
+          Просмотренный
+        </button>
+      </div>
+    </div>
+    <div class="random-field">
+      <span class="with-icon" id="random-count">Количество</span>
+      <div class="segment" role="group" aria-labelledby="random-count">
+        <button type="button" aria-pressed={count === 1} onclick={() => (count = 1)}>1</button>
+        <button type="button" aria-pressed={count === 3} onclick={() => (count = 3)}>3</button>
+      </div>
+    </div>
+    <div class="random-field">
+      <span class="with-icon" id="random-year">
+        <Calendar class="icon" aria-hidden="true" />
+        Год
+      </span>
+      <div class="year-set" role="group" aria-labelledby="random-year">
+        <label>
+          От
+          <input bind:value={yearFrom} type="text" inputmode="numeric" />
+        </label>
+        <label>
+          Точный
+          <input bind:value={yearExact} type="text" inputmode="numeric" />
+        </label>
+        <label>
+          До
+          <input bind:value={yearTo} type="text" inputmode="numeric" />
+        </label>
+      </div>
+    </div>
+    <div class="random-field">
+      <label>
+        <span class="with-icon">
+          <TagsIcon class="icon" aria-hidden="true" />
+          Тег
+        </span>
+        <select bind:value={tag}>
+          <option value="">Не выбран</option>
+          {#each catalogTags as name (name)}
+            <option value={name}>{name}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+  </div>
   <CardDialog
-    movie={opened ? picked : null}
+    movie={openedMovie}
     {origin}
     onclose={close}
-    onwatched={(movie, watched) => void toggle(movie, watched)}
+    onwatched={(movie, next) => void toggle(movie, next)}
   />
 </section>

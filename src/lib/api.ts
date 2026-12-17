@@ -9,6 +9,7 @@ import {
   type ImportReport,
   type LibraryDocument,
   type MovieFilters,
+  type RandomPick,
   type Rarity,
   type SortKey,
 } from "../../host/library";
@@ -16,7 +17,7 @@ import type { MovieBody, MovieListBody } from "../../host/present";
 
 export type Movie = MovieBody;
 export type MovieList = MovieListBody;
-export type { ImportReport, LibraryDocument, MovieFilters, Rarity, SortKey };
+export type { ImportReport, LibraryDocument, MovieFilters, RandomPick, Rarity, SortKey };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -42,8 +43,7 @@ export const api = {
   addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[] }) =>
     unwrap(addMovie(movie)),
   setWatched: (id: string, watched: boolean) => unwrap(setWatched(id, watched)),
-  randomMovie: (yearFrom: number | null, yearTo: number | null) =>
-    unwrap(randomMovie(yearFrom, yearTo)),
+  randomMovie: (pick: RandomPick) => unwrap(randomMovie(pick)),
   importLibrary: (files: LibraryDocument[]) => unwrap(importLibrary(files)),
   exportLibrary: () => unwrap(exportLibrary()),
 };

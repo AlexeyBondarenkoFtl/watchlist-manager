@@ -3,8 +3,12 @@ import { ratingFirst, type Movie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export type RandomQuery = {
+  watched: boolean;
+  count: number;
   yearFrom: number | null;
+  yearExact: number | null;
   yearTo: number | null;
+  tag: string | null;
 };
 
 export interface IndexPicker {
@@ -17,31 +21,45 @@ export class PickRandomMovie {
     private readonly picker: IndexPicker,
   ) {}
 
-  async execute(query: RandomQuery): Promise<Result<Movie | null>> {
+  async execute(query: RandomQuery): Promise<Result<Movie[]>> {
     const listed = await this.repo.list();
     if (!listed.ok) {
       return listed;
     }
-    const pool = listed.value.movies.filter((movie) => isCandidate(movie, query));
-    const index = this.picker.pick(pool.length);
-    if (index === null) {
-      return ok(null);
+    const pool = listed.value.movies.map(ratingFirst).filter((movie) => isCandidate(movie, query));
+    const picked: Movie[] = [];
+    const remaining = [...pool];
+    while (picked.length < query.count) {
+      const index = this.picker.pick(remaining.length);
+      if (index === null) {
+        break;
+      }
+      const movie = remaining[index];
+      if (movie === undefined) {
+        break;
+      }
+      remaining.splice(index, 1);
+      picked.push(movie);
     }
-    const movie = pool[index];
-    if (movie === undefined) {
-      return ok(null);
-    }
-    return ok(ratingFirst(movie));
+    return ok(picked);
   }
 }
 
 function isCandidate(movie: Movie, query: RandomQuery): boolean {
-  if (movie.watched) {
+  if (movie.watched !== query.watched) {
     return false;
   }
+  if (!inYears(movie, query)) {
+    return false;
+  }
+  return hasTag(movie, query.tag);
+}
+
+function inYears(movie: Movie, query: RandomQuery): boolean {
   const from = query.yearFrom;
+  const exact = query.yearExact;
   const to = query.yearTo;
-  if (from === null && to === null) {
+  if (from === null && exact === null && to === null) {
     return true;
   }
   if (from !== null && to !== null && from > to) {
@@ -51,6 +69,9 @@ function isCandidate(movie: Movie, query: RandomQuery): boolean {
   if (movie.year === null) {
     return false;
   }
+  if (exact !== null && movie.year !== exact) {
+    return false;
+  }
   if (from !== null && movie.year < from) {
     return false;
   }
@@ -58,4 +79,12 @@ function isCandidate(movie: Movie, query: RandomQuery): boolean {
     return false;
   }
   return true;
+}
+
+/** A blank tag means the whole pool. Any other tag must equal a shown tag. */
+function hasTag(movie: Movie, tag: string | null): boolean {
+  if (tag === null || tag.trim() === "") {
+    return true;
+  }
+  return movie.tags.includes(tag);
 }

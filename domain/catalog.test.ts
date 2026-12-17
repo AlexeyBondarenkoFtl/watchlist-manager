@@ -156,14 +156,19 @@ it("shows a stored score first without rewriting it", async () => {
     "10 / 10",
   ]);
 
-  const picked = unwrap(await new PickRandomMovie(repo, new FixedPicker(0)).execute(openYears()));
-  if (picked === null) {
+  const picked = unwrap(await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery()));
+  const movie = picked[0];
+  if (movie === undefined) {
     throw new Error("missing pick");
   }
-  expect(picked.title).toBe("Комедия с оценкой");
-  expect(picked.tags).toEqual(["8/10", "2/10", "10/10", "комедия", "быт"]);
+  expect(movie.title).toBe("Комедия с оценкой");
+  expect(movie.tags).toEqual(["8/10", "2/10", "10/10", "комедия", "быт"]);
+  const scored = unwrap(
+    await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery({ tag: "8/10" })),
+  );
+  expect(scored.map((item) => item.title)).toEqual(["Комедия с оценкой"]);
 
-  const updated = unwrap(await new SetWatched(repo).execute(picked.id, true));
+  const updated = unwrap(await new SetWatched(repo).execute(movie.id, true));
   expect(updated.watched).toBe(true);
   expect(updated.tags).toEqual(["8/10", "2/10", "10/10", "комедия", "быт"]);
   expect(tagsOf(unwrap(await repo.list()).movies, "Комедия с оценкой")).toEqual([
@@ -213,7 +218,7 @@ it("picks unwatched films inside the year window", async () => {
   const repo = catalogRepo();
   const names = async (query: RandomQuery, index: number) => {
     const picked = unwrap(await new PickRandomMovie(repo, new FixedPicker(index)).execute(query));
-    return picked?.title ?? null;
+    return picked[0]?.title ?? null;
   };
 
   const unwatched = [
@@ -223,16 +228,51 @@ it("picks unwatched films inside the year window", async () => {
     "Черновик немого крика",
     "Шашлык, поданный на поминках",
   ];
-  const picked = await Promise.all(unwatched.map((_, index) => names(openYears(), index)));
+  const picked = await Promise.all(unwatched.map((_, index) => names(randomQuery(), index)));
   expect(picked.sort()).toEqual([...unwatched].sort());
 
-  expect(await names({ yearFrom: 1990, yearTo: 2005 }, 0)).toBe("Pizza Poltergeist, Grey Print");
+  expect(await names(randomQuery({ yearFrom: 1990, yearTo: 2005 }), 0)).toBe(
+    "Pizza Poltergeist, Grey Print",
+  );
 
-  const from2014 = { yearFrom: 2014, yearTo: 2014 };
+  const from2014 = randomQuery({ yearFrom: 2014, yearTo: 2014 });
   expect(await names(from2014, 0)).toBe("Тёща молчит, пылесос работает");
   expect(await names(from2014, 1)).toBe("Шашлык, поданный на поминках");
 
-  expect(await names({ yearFrom: 1980, yearTo: 1990 }, 0)).toBeNull();
+  expect(await names(randomQuery({ yearFrom: 1980, yearTo: 1990 }), 0)).toBeNull();
+});
+
+it("picks several films and honors watched, an exact year, and a tag", async () => {
+  const repo = catalogRepo();
+  const titles = async (query: Partial<RandomQuery>) => {
+    const picked = unwrap(
+      await new PickRandomMovie(repo, new FixedPicker(0)).execute(randomQuery(query)),
+    );
+    return picked.map((movie) => movie.title);
+  };
+
+  expect(await titles({ count: 3 })).toEqual([
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+    "Кукла с вешалки секонд-хенда",
+  ]);
+  expect(await titles({ watched: true, count: 3 })).toEqual([
+    "Жених и три неразрезанных торта",
+    "Кетчуп, поднятый из-под земли",
+  ]);
+  expect(await titles({ yearExact: 2014, count: 3 })).toEqual([
+    "Тёща молчит, пылесос работает",
+    "Шашлык, поданный на поминках",
+  ]);
+  expect(await titles({ yearExact: 2003, yearFrom: 2014, yearTo: 2014 })).toEqual([]);
+  expect(await titles({ yearFrom: 2020, yearTo: 2010 })).toEqual([]);
+  expect(await titles({ tag: "хоррор", count: 3 })).toEqual([
+    "Кукла с вешалки секонд-хенда",
+    "Pizza Poltergeist, Grey Print",
+    "Черновик немого крика",
+  ]);
+  expect(await titles({ tag: "торт" })).toEqual([]);
+  expect(await titles({ watched: true, tag: "торт" })).toEqual(["Жених и три неразрезанных торта"]);
 });
 
 it("gives the same face to the same title and year", () => {
@@ -657,8 +697,16 @@ function film(title: string, year: number | null, watched: boolean, tags: string
   };
 }
 
-function openYears(): RandomQuery {
-  return { yearFrom: null, yearTo: null };
+function randomQuery(query: Partial<RandomQuery> = {}): RandomQuery {
+  return {
+    watched: false,
+    count: 1,
+    yearFrom: null,
+    yearExact: null,
+    yearTo: null,
+    tag: null,
+    ...query,
+  };
 }
 
 function unwrap<T>(result: Result<T>): T {

@@ -866,6 +866,12 @@ input[type="checkbox"]:focus-visible {
   initial-value: 0;
 }
 
+@property --shadow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 .card-stage {
   --card-w: 280px;
   --card-h: 420px;
@@ -957,7 +963,7 @@ input[type="checkbox"]:focus-visible {
   background: rgb(0 0 0 / 38%);
   pointer-events: none;
   filter: blur(calc(14px + var(--lift) * 8px));
-  opacity: calc(0.32 + var(--lift) * 0.28);
+  opacity: calc((0.32 + var(--lift) * 0.28) * var(--shadow));
   transform: translate(calc(var(--tilt-x) * -14px), calc(10px + var(--lift) * 8px + var(--tilt-y) * -12px))
     scale(calc(0.9 + var(--lift) * 0.05));
 }
@@ -1560,8 +1566,238 @@ input[type="checkbox"]:focus-visible {
   visibility: hidden;
 }
 
-.random-card {
-  width: min(280px, 100%);
+.random-panel {
+  max-width: 1080px;
+  container-type: inline-size;
+}
+
+.random-scene {
+  --scene-x: 24px;
+  --reel-gap: 36px;
+  --row-gap: 48px;
+  --frame: 72px;
+  --reel-w: min(210px, calc((100cqi - 2 * var(--scene-x) - 2 * var(--reel-gap)) / 3));
+  --cell: calc(var(--reel-w) * 3 / 2);
+  --stride: calc(var(--cell) + var(--row-gap));
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  height: calc(var(--cell) + var(--frame));
+  padding: 0 var(--scene-x);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--card));
+  box-shadow: var(--shadow);
+}
+
+.random-empty {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.random-action {
+  display: flex;
+  justify-content: center;
+}
+
+.random-action .primary {
+  min-width: 168px;
+  justify-content: center;
+  padding: 10px 22px;
+}
+
+.random-action .primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.random-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 28px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.random-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.3;
+}
+
+.random-field > label,
+.year-set label {
+  gap: 6px;
+}
+
+.year-set {
+  display: flex;
+  gap: 8px;
+}
+
+.year-set label {
+  width: 108px;
+}
+
+.year-set input,
+.random-field select {
+  width: 100%;
+  height: 36px;
+}
+
+.random-field select {
+  min-width: 180px;
+}
+
+.segment {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+
+.segment button {
+  min-width: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.segment button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.segment button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reels {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  justify-content: center;
+  gap: var(--reel-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+.reel {
+  --shadow: 1;
+  position: relative;
+  flex: none;
+  width: var(--reel-w);
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  transition: --shadow 0.45s ease;
+}
+
+.reel.is-holding:not(.is-grounded) {
+  --shadow: 0;
+}
+
+/* The strip is centered on its first card. While the column is held, that card sits under `lead` backs. */
+.reel-strip {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap);
+  width: 100%;
+  transform: translateY(calc(var(--cell) / -2));
+}
+
+.reel.is-holding .reel-strip {
+  transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
+}
+
+.reel.is-spinning .reel-strip {
+  animation: reel-spin var(--spin) linear forwards;
+  will-change: transform;
+}
+
+@keyframes reel-spin {
+  from {
+    transform: translateY(calc(-1 * (var(--lead) + var(--travel)) * var(--stride) - var(--cell) / 2));
+  }
+
+  to {
+    transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
+  }
+}
+
+.reel-cell {
+  flex: none;
+  height: var(--cell);
+  min-height: 0;
+}
+
+.reel-cell[aria-hidden="true"] {
+  pointer-events: none;
+}
+
+.reel-cell .card-open {
+  height: 100%;
+}
+
+.reel-cell .card-open:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.reel .card-stage {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.reel .card-flip {
+  transition: none;
+}
+
+.reel.is-live .card-flip {
+  transition: --flip-turn 0.7s ease;
+}
+
+.reel:hover,
+.reel:focus-within {
+  z-index: 2;
+}
+
+@media (max-width: 720px) {
+  .random-scene {
+    --scene-x: 16px;
+  }
+
+  .year-set {
+    flex-wrap: wrap;
+  }
+
+  .segment {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .segment button[aria-pressed="true"] {
+    color: #1a120f;
+  }
 }
 
 .card-dialog:not([open]) {
@@ -1830,6 +2066,12 @@ input[type="checkbox"]:focus-visible {
 
   .card[data-rarity="holo_rare"] .card-foil {
     opacity: 0.42;
+  }
+
+  .reel.is-spinning .reel-strip,
+  .reel.is-live .card-flip {
+    animation: none;
+    transition: none;
   }
 }
 
