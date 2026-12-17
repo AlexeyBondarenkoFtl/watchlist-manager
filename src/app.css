@@ -236,6 +236,9 @@ option {
 .shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
+  width: 100%;
+  max-width: 1404px; /* 220 sidebar + 64 content padding + 1120 column */
+  margin-inline: auto;
   height: 100vh;
 }
 
@@ -432,11 +435,6 @@ option {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-width: 920px;
-}
-
-.panel.collection {
-  max-width: 1120px;
 }
 
 h2 {
@@ -1567,7 +1565,6 @@ input[type="checkbox"]:focus-visible {
 }
 
 .random-panel {
-  max-width: 1080px;
   container-type: inline-size;
 }
 
