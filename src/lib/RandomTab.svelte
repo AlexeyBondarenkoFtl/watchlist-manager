@@ -10,7 +10,11 @@
   import { messageFor } from "$lib/messages";
   import RandomReel from "$lib/RandomReel.svelte";
 
-  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
+  let {
+    generation,
+    shown = true,
+    onrate,
+  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
   type ScorePick = "any" | "none" | (typeof scores)[number];
@@ -114,6 +118,28 @@
     const next = input.value.replace(/\D/gu, "").slice(0, 4);
     input.value = next;
     return next;
+  }
+
+  // Bounds are inclusive. "До 1980" keeps 1980; "После 2000" starts at 2001.
+  // The current year is one of the ten.
+  function recentYearRange(): { from: string; to: string } {
+    const to = new Date().getFullYear();
+    return { from: String(to - 9), to: String(to) };
+  }
+
+  function yearPresets(): { label: string; from: string; to: string }[] {
+    const recent = recentYearRange();
+    return [
+      { label: "Последние 10 лет", from: recent.from, to: recent.to },
+      { label: "До 1980", from: "", to: "1980" },
+      { label: "1980-2000", from: "1980", to: "2000" },
+      { label: "После 2000", from: "2001", to: "" },
+    ];
+  }
+
+  function applyYearPreset(from: string, to: string) {
+    yearFrom = from;
+    yearTo = to;
   }
 
   function yearBound(text: string): YearBound {
@@ -321,22 +347,22 @@
   <h2>Случайный фильм</h2>
   <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
     {#if movies.length > 0}
-      {#key draw}
-        <div class="reels" ontransitionend={onResultFade}>
-          {#each movies as movie, index (movie.id)}
-            <RandomReel
-              {movie}
-              stamp={draw}
-              {animate}
-              duration={spinDuration(index)}
-              deck={spinDeck}
-              column={index}
-              onstop={reelStopped}
-              onopen={(event) => open(movie, event)}
-            />
-          {/each}
-        </div>
-      {/key}
+      <div class="reels" ontransitionend={onResultFade}>
+        <!-- The column keeps its node across draws, so the next spin leaves from the card on screen. -->
+        {#each movies as movie, index (index)}
+          <RandomReel
+            {movie}
+            stamp={draw}
+            {animate}
+            paused={clearing}
+            duration={spinDuration(index)}
+            deck={spinDeck}
+            column={index}
+            onstop={reelStopped}
+            onopen={(event) => open(movie, event)}
+          />
+        {/each}
+      </div>
     {:else if empty}
       <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
@@ -385,27 +411,40 @@
         <Calendar class="icon" aria-hidden="true" />
         Год
       </span>
-      <div class="year-set" role="group" aria-labelledby="random-year">
-        <label>
-          От
-          <input
-            value={yearFrom}
-            type="text"
-            inputmode="numeric"
-            maxlength="4"
-            oninput={(event) => (yearFrom = yearText(event))}
-          />
-        </label>
-        <label>
-          До
-          <input
-            value={yearTo}
-            type="text"
-            inputmode="numeric"
-            maxlength="4"
-            oninput={(event) => (yearTo = yearText(event))}
-          />
-        </label>
+      <div class="year-controls">
+        <div class="year-set" role="group" aria-labelledby="random-year">
+          <label>
+            От
+            <input
+              value={yearFrom}
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              oninput={(event) => (yearFrom = yearText(event))}
+            />
+          </label>
+          <label>
+            До
+            <input
+              value={yearTo}
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              oninput={(event) => (yearTo = yearText(event))}
+            />
+          </label>
+        </div>
+        <div class="segment year-presets" role="group" aria-label="Период">
+          {#each yearPresets() as preset (preset.label)}
+            <button
+              type="button"
+              aria-pressed={yearFrom === preset.from && yearTo === preset.to}
+              onclick={() => applyYearPreset(preset.from, preset.to)}
+            >
+              {preset.label}
+            </button>
+          {/each}
+        </div>
       </div>
     </div>
     <div class="random-field random-score">
@@ -449,5 +488,6 @@
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
+    {onrate}
   />
 </section>

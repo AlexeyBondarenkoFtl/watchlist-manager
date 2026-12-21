@@ -14,14 +14,30 @@
   import AddMovieDialog from "$lib/AddMovieDialog.svelte";
   import CardDialog from "$lib/CardDialog.svelte";
   import CollectionTab from "$lib/CollectionTab.svelte";
+  import FilterBar from "$lib/FilterBar.svelte";
+  import {
+    appliedFilters,
+    filtersConstrain,
+    sameApplied,
+    toMovieFilters,
+    type ActiveFilter,
+    type AppliedFilters,
+  } from "$lib/filters";
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
 
-  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
+  let {
+    generation,
+    shown = true,
+    onrate,
+  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
   let movies = $state<Movie[]>([]);
   let collectionMovies = $state<Movie[]>([]);
   let warnings = $state<string[]>([]);
+  let catalogTags = $state<string[]>([]);
+  let total = $state(0);
+  let filters = $state<ActiveFilter[]>([]);
   let error = $state<string | null>(null);
   let ready = $state(false);
   let sortKey = $state<SortKey>("year");
@@ -49,6 +65,7 @@
   let panel = $state<HTMLElement | null>(null);
   let request = 0;
   let seenListPick = 0;
+  let seenGeneration = -1;
   // The screen scroller is shared by both modes. Each mode keeps the place it had when it was left.
   const scrollPlace: Record<"list" | "collection", number> = { list: 0, collection: 0 };
 
@@ -86,21 +103,24 @@
     return `finder-option-${index}`;
   }
 
-  async function load(opened: number, key: SortKey, asc: boolean, title: string) {
+  async function load(opened: number, key: SortKey, asc: boolean, applied: AppliedFilters, title: string) {
     const current = ++request;
     try {
-      const list = await api.listMovies(key, asc, { title: title || undefined });
+      const list = await api.listMovies(key, asc, toMovieFilters(applied, title));
       if (
         current !== request ||
         opened !== generation ||
         key !== sortKey ||
         asc !== ascending ||
+        !sameApplied(applied, appliedFilters(filters)) ||
         title !== finder.search
       ) {
         return;
       }
       movies = list.movies;
       warnings = list.warnings;
+      catalogTags = list.catalog_tags;
+      total = list.total;
       error = null;
       ready = true;
     } catch (caught) {
@@ -109,6 +129,8 @@
       }
       movies = [];
       warnings = [];
+      catalogTags = [];
+      total = 0;
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
       ready = true;
     }
@@ -120,8 +142,16 @@
     const opened = generation;
     const key = sortKey;
     const asc = ascending;
+    const applied = appliedFilters(filters);
     const title = finder.search;
-    void load(opened, key, asc, title);
+    if (seenGeneration !== opened) {
+      seenGeneration = opened;
+      if (filters.length > 0) {
+        filters = [];
+        return;
+      }
+    }
+    void load(opened, key, asc, applied, title);
   });
 
   function screenOf(): HTMLElement | null {
@@ -503,7 +533,14 @@
       Коллекция
     </button>
   </div>
-  <div hidden={view !== "list"} inert={view !== "list" ? true : undefined}>
+  <div class="list-pane" hidden={view !== "list"} inert={view !== "list" ? true : undefined}>
+    <FilterBar
+      {filters}
+      tags={catalogTags}
+      scope="list"
+      active={view === "list"}
+      onchange={(next) => (filters = next)}
+    />
     {#if !ready}
       <p class="muted">Загрузка…</p>
     {:else}
@@ -512,7 +549,15 @@
       {/if}
       {#if movies.length === 0 && warnings.length === 0}
         {#if !error}
-          <p class="empty">{finder.search === "" ? "В этой папке пока нет фильмов." : "Ничего не найдено."}</p>
+          <p class="empty">
+            {#if filtersConstrain(filters)}
+              Нет фильмов по этим параметрам.
+            {:else if finder.search !== "" || total > 0}
+              Ничего не найдено.
+            {:else}
+              В этой папке пока нет фильмов.
+            {/if}
+          </p>
         {/if}
       {:else}
         <div class="table-wrap" bind:this={tableWrap}>
@@ -590,10 +635,14 @@
       {generation}
       {revision}
       titleQuery={finder.search}
+      {filters}
+      tags={catalogTags}
       pickedId={collectionPickId}
       pickStamp={collectionPick}
       onmovies={takeCollection}
+      onchange={(next) => (filters = next)}
       active={shown && view === "collection"}
+      {onrate}
     />
   </div>
   <CardDialog
@@ -603,6 +652,7 @@
     onwatched={(movie, watched) => void toggle(movie, watched)}
     onrevised={adopt}
     ondeleted={forget}
+    {onrate}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

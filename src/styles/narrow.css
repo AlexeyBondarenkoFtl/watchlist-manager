@@ -154,28 +154,12 @@
   }
 
   .view-modes button,
-  .sorts button {
+  .sorts button,
+  .filter-add,
+  .filter-value,
+  .filter-remove,
+  .filter-menu button {
     min-height: 44px;
-  }
-
-  .filters.collection-filters {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .collection-filters label {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .collection-filters select {
-    height: 44px;
-  }
-
-  .collection-filters .icon-button {
-    width: 44px;
-    height: 44px;
   }
 
   .card-grid {
@@ -235,13 +219,30 @@
   }
 
   .random-field,
+  .year-controls,
   .year-set,
   .year-set label {
     width: 100%;
   }
 
+  .year-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .year-set {
     flex-direction: column;
+  }
+
+  .segment.year-presets {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 16px;
+  }
+
+  .segment.year-presets button {
+    min-height: 44px;
+    white-space: normal;
   }
 
   .random-field select,

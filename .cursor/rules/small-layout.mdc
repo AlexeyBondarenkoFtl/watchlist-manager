@@ -1,6 +1,7 @@
 ---
-description: Keep a one or two line layout fix from a repo-wide search and a browser session
-alwaysApply: true
+description: CSS layout fixes, styling conventions and browser verification for small UI changes.
+globs: "src/styles/**/*.css"
+alwaysApply: false
 ---
 
 # Small layout fixes

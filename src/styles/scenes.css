@@ -122,9 +122,20 @@
   gap: 6px;
 }
 
+.year-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .year-set {
   display: flex;
   gap: 8px;
+}
+
+.year-presets {
+  border-radius: 18px;
 }
 
 .year-set label {
@@ -629,6 +640,7 @@
 }
 
 .reels {
+  --reel-fade: max(0px, calc(var(--frame) / 2 - 6px));
   display: flex;
   align-items: stretch;
   align-self: stretch;
@@ -636,9 +648,25 @@
   gap: var(--reel-gap);
   height: 100%;
   min-height: 0;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--reel-fade),
+    #000 calc(100% - var(--reel-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--reel-fade),
+    #000 calc(100% - var(--reel-fade)),
+    transparent 100%
+  );
 }
 
 .reel {
+  /* One card of travel, plus the frame above the window, plus a small gap. */
+  --enter: calc(var(--cell) + var(--frame) / 2 + 8px);
   --shadow: 1;
   position: relative;
   flex: none;
@@ -653,7 +681,19 @@
   --shadow: 0;
 }
 
-/* The strip is centered on its first card. While the column is held, that card sits under `lead` backs. */
+/* Focus is the cell centered in the window. Lift pulls that cell further up, off screen. */
+@property --reel-focus {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --reel-lift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .reel-strip {
   position: absolute;
   top: 50%;
@@ -662,26 +702,13 @@
   flex-direction: column;
   gap: var(--row-gap);
   width: 100%;
-  transform: translateY(calc(var(--cell) / -2));
-}
-
-.reel.is-holding .reel-strip {
-  transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
+  transform: translateY(
+    calc(-1 * var(--reel-focus) * var(--stride) - var(--cell) / 2 - var(--reel-lift))
+  );
 }
 
 .reel.is-spinning .reel-strip {
-  animation: reel-spin var(--spin) linear forwards;
   will-change: transform;
-}
-
-@keyframes reel-spin {
-  from {
-    transform: translateY(calc(-1 * (var(--lead) + var(--travel)) * var(--stride) - var(--cell) / 2));
-  }
-
-  to {
-    transform: translateY(calc(-1 * var(--lead) * var(--stride) - var(--cell) / 2));
-  }
 }
 
 .reel-cell {
@@ -713,8 +740,12 @@
   transition: none;
 }
 
-.reel.is-live .card-flip {
+.reel.is-live .reel-cell.is-result .card-flip {
   transition: --flip-turn 0.7s ease;
+}
+
+.reel.is-live .reel-cell.is-outgoing .card-flip {
+  transition: --flip-turn 0.32s cubic-bezier(0.4, 0.05, 0.2, 1);
 }
 
 .reel:hover,
