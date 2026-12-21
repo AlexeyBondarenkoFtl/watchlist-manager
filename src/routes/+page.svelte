@@ -29,7 +29,7 @@
   let randomFace = $state(rollFace());
 
   const tabs: { id: Tab; label: string; narrow?: string; icon: LucideIcon }[] = $derived([
-    { id: "list", label: "Список", icon: Videotape },
+    { id: "list", label: "Фильмы", icon: Videotape },
     { id: "random", label: "Случайный фильм", narrow: "Случайный", icon: randomFace },
     { id: "rate", label: "Оценка", icon: SquareStar },
   ]);

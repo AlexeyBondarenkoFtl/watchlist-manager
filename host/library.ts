@@ -53,6 +53,8 @@ export type MovieFilters = {
   watched?: boolean;
   tag?: string;
   rarity?: RarityFilter;
+  /** `false` keeps films with no score. A number keeps that score. */
+  rated?: boolean | number;
   title?: string;
 };
 
@@ -66,6 +68,7 @@ export async function listMovies(
     watched: filters.watched ?? null,
     tag: filters.tag ?? null,
     rarity: filters.rarity ?? null,
+    rated: filters.rated ?? null,
     title: filters.title ?? null,
   });
   if (!listed.ok) {

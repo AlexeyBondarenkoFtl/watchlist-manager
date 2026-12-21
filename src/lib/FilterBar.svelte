@@ -2,6 +2,7 @@
   import Eye from "@lucide/svelte/icons/eye";
   import Plus from "@lucide/svelte/icons/plus";
   import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Star from "@lucide/svelte/icons/star";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
@@ -11,6 +12,7 @@
     defaultFilterValue,
     filterKinds,
     rarities,
+    scores,
     type ActiveFilter,
     type FilterKind,
   } from "$lib/filters";
@@ -36,6 +38,7 @@
     watched: Eye,
     tag: TagsIcon,
     rarity: Sparkles,
+    rating: Star,
   };
 
   const slots = $derived([
@@ -91,6 +94,16 @@
       return [
         { value: "", label: "любой" },
         ...[...tags, ...extra].map((tag) => ({ value: tag, label: tag })),
+      ];
+    }
+    if (filter.kind === "rating") {
+      const known = new Set<string>(["", "none", ...scores.map(String)]);
+      const extra = filter.value !== "" && !known.has(filter.value) ? [{ value: filter.value, label: filter.value }] : [];
+      return [
+        { value: "", label: "любой" },
+        { value: "none", label: "Без оценки" },
+        ...scores.map((score) => ({ value: String(score), label: `${score}/10` })),
+        ...extra,
       ];
     }
     const extra =
