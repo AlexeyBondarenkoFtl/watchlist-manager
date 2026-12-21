@@ -235,13 +235,30 @@
   }
 
   .random-field,
+  .year-controls,
   .year-set,
   .year-set label {
     width: 100%;
   }
 
+  .year-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .year-set {
     flex-direction: column;
+  }
+
+  .segment.year-presets {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 16px;
+  }
+
+  .segment.year-presets button {
+    min-height: 44px;
+    white-space: normal;
   }
 
   .random-field select,

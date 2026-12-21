@@ -120,6 +120,28 @@
     return next;
   }
 
+  // Bounds are inclusive. "До 1980" keeps 1980; "После 2000" starts at 2001.
+  // The current year is one of the ten.
+  function recentYearRange(): { from: string; to: string } {
+    const to = new Date().getFullYear();
+    return { from: String(to - 9), to: String(to) };
+  }
+
+  function yearPresets(): { label: string; from: string; to: string }[] {
+    const recent = recentYearRange();
+    return [
+      { label: "Последние 10 лет", from: recent.from, to: recent.to },
+      { label: "До 1980", from: "", to: "1980" },
+      { label: "1980-2000", from: "1980", to: "2000" },
+      { label: "После 2000", from: "2001", to: "" },
+    ];
+  }
+
+  function applyYearPreset(from: string, to: string) {
+    yearFrom = from;
+    yearTo = to;
+  }
+
   function yearBound(text: string): YearBound {
     const trimmed = text.trim();
     if (trimmed === "") {
@@ -389,27 +411,40 @@
         <Calendar class="icon" aria-hidden="true" />
         Год
       </span>
-      <div class="year-set" role="group" aria-labelledby="random-year">
-        <label>
-          От
-          <input
-            value={yearFrom}
-            type="text"
-            inputmode="numeric"
-            maxlength="4"
-            oninput={(event) => (yearFrom = yearText(event))}
-          />
-        </label>
-        <label>
-          До
-          <input
-            value={yearTo}
-            type="text"
-            inputmode="numeric"
-            maxlength="4"
-            oninput={(event) => (yearTo = yearText(event))}
-          />
-        </label>
+      <div class="year-controls">
+        <div class="year-set" role="group" aria-labelledby="random-year">
+          <label>
+            От
+            <input
+              value={yearFrom}
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              oninput={(event) => (yearFrom = yearText(event))}
+            />
+          </label>
+          <label>
+            До
+            <input
+              value={yearTo}
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              oninput={(event) => (yearTo = yearText(event))}
+            />
+          </label>
+        </div>
+        <div class="segment year-presets" role="group" aria-label="Период">
+          {#each yearPresets() as preset (preset.label)}
+            <button
+              type="button"
+              aria-pressed={yearFrom === preset.from && yearTo === preset.to}
+              onclick={() => applyYearPreset(preset.from, preset.to)}
+            >
+              {preset.label}
+            </button>
+          {/each}
+        </div>
       </div>
     </div>
     <div class="random-field random-score">

@@ -122,9 +122,20 @@
   gap: 6px;
 }
 
+.year-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .year-set {
   display: flex;
   gap: 8px;
+}
+
+.year-presets {
+  border-radius: 18px;
 }
 
 .year-set label {
