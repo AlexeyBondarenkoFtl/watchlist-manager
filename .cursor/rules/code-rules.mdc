@@ -1,5 +1,5 @@
 ---
-description: Mandatory code standard for writing, changing, and refactoring
+description: Mandatory code standard and context discipline for every task
 alwaysApply: true
 ---
 
@@ -19,3 +19,21 @@ Match the nearest file in the same layer. A new pattern needs a reason the neare
 A use case is a class with a constructor and `execute`. A new `DomainError` variant gets a branch in `errorCode` and a line in `messages.ts`. A movie id is a single markdown file name. An exception to a rule is a comment at that spot naming the practical cost.
 
 Leave TypeScript layout to the neighboring file. Leave commit subjects to the commit rule.
+
+# Context
+
+Optimize context usage throughout every development task.
+
+1. Task isolation. Focus on one logical task at a time. Do not introduce unrelated improvements or refactoring. Keep investigation and implementation scoped to the requested task.
+
+2. Context discovery. Start with the smallest relevant set of files. Use targeted code search before reading entire files. Open `CODE_RULES.md` and `ARCHITECTURE_RULES.md` only for the triggers named above. When a trigger applies, prefer that documentation over reconstructing the boundary from source code. Do not repeatedly inspect files already understood unless their state may have changed.
+
+3. Implementation discipline. Make the smallest change that solves the problem. Avoid an abstraction or a dependency the nearest file does not need. Do not modify unrelated files. Do not expand the task without an explicit reason.
+
+4. Tool output. Avoid dumping complete files, logs, JSON responses, or database outputs. Prefer targeted output, filtered logs, and relevant excerpts. Summarize test results instead of reproducing full terminal output. Preserve detailed diagnostic output in a file when it is needed.
+
+5. Communication. Keep progress updates concise. Do not repeat previously established information. Report the relevant findings, modifications, and validation results. Skip a lengthy account of a routine operation.
+
+6. Session. Treat each conversation as the workspace for one logical task. When a task is complete, give a concise handoff: what changed, what is unfinished, and which decisions matter. Do not assume an unrelated future task continues in the same conversation.
+
+7. Quality. Do not trade correctness, security, architectural consistency, or test coverage for fewer tokens. Context optimization does not skip an investigation or a validation the task needs.
