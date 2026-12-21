@@ -428,7 +428,9 @@
   }
 
   .reel.is-spinning .reel-strip,
-  .reel.is-live .card-flip {
+  .reel.is-live .card-flip,
+  .reel.is-live .reel-cell.is-result .card-flip,
+  .reel.is-live .reel-cell.is-outgoing .card-flip {
     animation: none;
     transition: none;
   }

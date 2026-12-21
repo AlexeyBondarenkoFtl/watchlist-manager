@@ -347,22 +347,22 @@
   <h2>Случайный фильм</h2>
   <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
     {#if movies.length > 0}
-      {#key draw}
-        <div class="reels" ontransitionend={onResultFade}>
-          {#each movies as movie, index (movie.id)}
-            <RandomReel
-              {movie}
-              stamp={draw}
-              {animate}
-              duration={spinDuration(index)}
-              deck={spinDeck}
-              column={index}
-              onstop={reelStopped}
-              onopen={(event) => open(movie, event)}
-            />
-          {/each}
-        </div>
-      {/key}
+      <div class="reels" ontransitionend={onResultFade}>
+        <!-- The column keeps its node across draws, so the next spin leaves from the card on screen. -->
+        {#each movies as movie, index (index)}
+          <RandomReel
+            {movie}
+            stamp={draw}
+            {animate}
+            paused={clearing}
+            duration={spinDuration(index)}
+            deck={spinDeck}
+            column={index}
+            onstop={reelStopped}
+            onopen={(event) => open(movie, event)}
+          />
+        {/each}
+      </div>
     {:else if empty}
       <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
