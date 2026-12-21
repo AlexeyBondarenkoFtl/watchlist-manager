@@ -1,0 +1,24 @@
+---
+description: Keep a one or two line layout fix from a repo-wide search and a browser session
+alwaysApply: true
+---
+
+# Small layout fixes
+
+Styles are split under `src/styles/`. `src/app.css` only lists them in cascade order. Search for the selector and read that one file:
+
+- `tokens.css` — fonts, variables, dark scheme
+- `shell.css` — sidebar, tabs, buttons
+- `list.css` — table, filters, finder
+- `card.css` — the card
+- `scenes.css` — random pick and rating
+- `dialogs.css` — movie, add, folder picker, settings
+- `narrow.css` — phone overrides, imported last
+
+Do not read the other sheets. Do not read `app.css` to find a rule.
+
+The dev server, when it is already running, is http://127.0.0.1:1420. Do not search terminal logs to find it. Do not start a server unless the task needs the page.
+
+A change of one or two CSS declarations in a selector you have already found does not open a browser, does not start Chrome, and does not run a measuring script or take a screenshot. Read the selector and the property it inherits, then edit. The task is complete after that check.
+
+Open a browser when the change alters behavior, moves structure, or cannot be settled from the selector. Then check the affected flow, not every page.
