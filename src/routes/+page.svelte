@@ -6,10 +6,10 @@
   import Dice4 from "@lucide/svelte/icons/dice-4";
   import Dice5 from "@lucide/svelte/icons/dice-5";
   import Dice6 from "@lucide/svelte/icons/dice-6";
-  import Podium from "@lucide/svelte/icons/podium";
+  import SquareStar from "@lucide/svelte/icons/square-star";
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
-  import { api, ApiError, type ImportReport } from "$lib/api";
+  import { api, ApiError, type ImportReport, type Movie } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -31,12 +31,14 @@
   const tabs: { id: Tab; label: string; narrow?: string; icon: LucideIcon }[] = $derived([
     { id: "list", label: "Список", icon: Videotape },
     { id: "random", label: "Случайный фильм", narrow: "Случайный", icon: randomFace },
-    { id: "rate", label: "Оценка", icon: Podium },
+    { id: "rate", label: "Оценка", icon: SquareStar },
   ]);
 
   let tab = $state<Tab>("list");
   let randomSeen = $state(false);
   let rateSeen = $state(false);
+  let ratePick = $state<Movie | null>(null);
+  let rateStamp = $state(0);
   let generation = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
@@ -75,6 +77,12 @@
       rateSeen = true;
     }
     tab = id;
+  }
+
+  function rateMovie(movie: Movie) {
+    ratePick = movie;
+    rateStamp += 1;
+    openTab("rate");
   }
 
   async function takeFiles(input: HTMLInputElement) {
@@ -210,7 +218,7 @@
   </aside>
   <main class="content">
     <div class="screen" hidden={tab !== "list"} inert={tab !== "list" ? true : undefined} bind:this={listScreen}>
-      <ListTab {generation} shown={tab === "list"} />
+      <ListTab {generation} shown={tab === "list"} onrate={rateMovie} />
     </div>
     {#if randomSeen}
       <div
@@ -219,7 +227,7 @@
         inert={tab !== "random" ? true : undefined}
         bind:this={randomScreen}
       >
-        <RandomTab {generation} shown={tab === "random"} />
+        <RandomTab {generation} shown={tab === "random"} onrate={rateMovie} />
       </div>
     {/if}
     {#if rateSeen}
@@ -229,7 +237,7 @@
         inert={tab !== "rate" ? true : undefined}
         bind:this={rateScreen}
       >
-        <RateTab {generation} shown={tab === "rate"} />
+        <RateTab {generation} shown={tab === "rate"} {ratePick} {rateStamp} />
       </div>
     {/if}
   </main>

@@ -3,6 +3,7 @@
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import SquareStar from "@lucide/svelte/icons/square-star";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
@@ -18,6 +19,7 @@
     onwatched,
     onrevised,
     ondeleted,
+    onrate,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
@@ -25,6 +27,7 @@
     onwatched: (movie: Movie, watched: boolean) => void;
     onrevised: (movie: Movie) => void;
     ondeleted: (movie: Movie) => void;
+    onrate?: (movie: Movie) => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -466,6 +469,19 @@
     }
   }
 
+  function rate() {
+    const shown = held;
+    const node = dialog;
+    if (!shown || !node || closing || removing) {
+      return;
+    }
+    if (!onrate) {
+      return;
+    }
+    finish(node);
+    onrate(shown);
+  }
+
   function watch(event: Event) {
     const input = event.currentTarget;
     const shown = held;
@@ -589,26 +605,34 @@
         <X class="icon" aria-hidden="true" />
         Закрыть
       </button>
-      <button
-        class="inspect-delete"
-        class:is-holding={holding}
-        style:--hold="{holdMs}ms"
-        type="button"
-        disabled={removing}
-        onpointerdown={pressDelete}
-        onpointerup={releaseHold}
-        onpointercancel={releaseHold}
-        onlostpointercapture={releaseHold}
-        onkeydown={keyDelete}
-        onkeyup={releaseKey}
-        onblur={releaseHold}
-        oncontextmenu={(event) => event.preventDefault()}
-      >
-        <span class="inspect-delete-label">
-          <Trash2 class="icon" aria-hidden="true" />
-          Удалить
-        </span>
-      </button>
+      <div class="inspect-actions">
+        {#if onrate}
+          <button class="ghost inspect-rate" type="button" disabled={removing} onclick={rate}>
+            <SquareStar class="icon" aria-hidden="true" />
+            Оценить
+          </button>
+        {/if}
+        <button
+          class="inspect-delete"
+          class:is-holding={holding}
+          style:--hold="{holdMs}ms"
+          type="button"
+          disabled={removing}
+          onpointerdown={pressDelete}
+          onpointerup={releaseHold}
+          onpointercancel={releaseHold}
+          onlostpointercapture={releaseHold}
+          onkeydown={keyDelete}
+          onkeyup={releaseKey}
+          onblur={releaseHold}
+          oncontextmenu={(event) => event.preventDefault()}
+        >
+          <span class="inspect-delete-label">
+            <Trash2 class="icon" aria-hidden="true" />
+            Удалить
+          </span>
+        </button>
+      </div>
       <div class="inspect-layout" bind:this={layout}>
         <div class="inspect-side">
           <div class="inspect-slot" bind:this={slot}></div>

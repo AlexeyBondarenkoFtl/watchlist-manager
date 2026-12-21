@@ -68,23 +68,30 @@
 .card-dialog.is-open .inspect-close,
 .card-dialog.is-open .inspect-turn,
 .card-dialog.is-open .inspect-copy,
-.card-dialog.is-open .inspect-delete {
+.card-dialog.is-open .inspect-actions {
   opacity: 1;
 }
 
-.inspect-delete {
+.inspect-actions {
   position: absolute;
   z-index: 4;
   right: 16px;
   bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.inspect-delete {
+  position: relative;
   overflow: hidden;
   border: 0;
   border-radius: 8px;
   padding: 8px 12px;
   background: #c4453a;
   color: #fff;
-  opacity: 0;
-  transition: opacity 0.35s ease;
 }
 
 .inspect-delete::before {
@@ -330,7 +337,7 @@
     padding-top: 0;
   }
 
-  .inspect-delete {
+  .inspect-actions {
     right: max(16px, env(safe-area-inset-right));
     bottom: max(16px, env(safe-area-inset-bottom));
   }
@@ -383,6 +390,7 @@
   .inspect-copy,
   .inspect-turn,
   .inspect-close,
+  .inspect-actions,
   .card-dialog::backdrop,
   .settings-panel,
   .settings-dialog::backdrop {

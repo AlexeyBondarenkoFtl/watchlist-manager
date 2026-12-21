@@ -17,7 +17,11 @@
   import { messageFor } from "$lib/messages";
   import Tags from "$lib/Tags.svelte";
 
-  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
+  let {
+    generation,
+    shown = true,
+    onrate,
+  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
   let movies = $state<Movie[]>([]);
   let collectionMovies = $state<Movie[]>([]);
@@ -594,6 +598,7 @@
       pickStamp={collectionPick}
       onmovies={takeCollection}
       active={shown && view === "collection"}
+      {onrate}
     />
   </div>
   <CardDialog
@@ -603,6 +608,7 @@
     onwatched={(movie, watched) => void toggle(movie, watched)}
     onrevised={adopt}
     ondeleted={forget}
+    {onrate}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

@@ -10,7 +10,11 @@
   import { messageFor } from "$lib/messages";
   import RandomReel from "$lib/RandomReel.svelte";
 
-  let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
+  let {
+    generation,
+    shown = true,
+    onrate,
+  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
   type ScorePick = "any" | "none" | (typeof scores)[number];
@@ -449,5 +453,6 @@
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
+    {onrate}
   />
 </section>

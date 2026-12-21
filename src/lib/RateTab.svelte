@@ -16,7 +16,17 @@
   import MovieCard from "$lib/MovieCard.svelte";
   import RarityMark from "$lib/RarityMark.svelte";
 
-  let { generation, shown: screenShown = true }: { generation: number; shown?: boolean } = $props();
+  let {
+    generation,
+    shown: screenShown = true,
+    ratePick = null,
+    rateStamp = 0,
+  }: {
+    generation: number;
+    shown?: boolean;
+    ratePick?: Movie | null;
+    rateStamp?: number;
+  } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -73,6 +83,7 @@
   let origin = $state<HTMLElement | null>(null);
 
   let request = 0;
+  let seenRate = 0;
   let loadedGeneration = -1;
   let turnToken = 0;
   let turnTimer = 0;
@@ -94,6 +105,18 @@
     const opened = generation;
     const title = finder.search;
     void load(opened, title);
+  });
+
+  // A card opened on another tab asks for this movie by stamp, including the first visit.
+  $effect(() => {
+    const movie = ratePick;
+    const stamp = rateStamp;
+    if (movie === null || stamp === seenRate) {
+      return;
+    }
+    seenRate = stamp;
+    menuOpen = false;
+    showMovie(movie);
   });
 
   $effect(() => {

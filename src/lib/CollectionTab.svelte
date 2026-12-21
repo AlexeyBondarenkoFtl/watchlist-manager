@@ -19,6 +19,7 @@
     pickedId,
     pickStamp,
     onmovies,
+    onrate,
     active = true,
   }: {
     generation: number;
@@ -27,6 +28,7 @@
     pickedId: string | null;
     pickStamp: number;
     onmovies: (movies: Movie[]) => void;
+    onrate: (movie: Movie) => void;
     active?: boolean;
   } = $props();
 
@@ -388,4 +390,5 @@
   onwatched={(movie, watched) => void toggle(movie, watched)}
   onrevised={adopt}
   ondeleted={forget}
+  {onrate}
 />
