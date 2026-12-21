@@ -5,7 +5,9 @@ alwaysApply: true
 
 # Code
 
-When writing, changing, or refactoring code, follow `CODE_RULES.md`. Those rules are mandatory. Read the sections that cover the layer you touch before editing.
+When writing, changing, or refactoring code, follow the summary below. It is enough when the change stays in one layer and copies the nearest file.
+
+Open `CODE_RULES.md` only when you add a use case, a `DomainError`, a port, or a pattern the nearest file does not show. Open `ARCHITECTURE_RULES.md` only when you add a module, cross a layer, change storage, or change what crosses a boundary. Do not open either file for a local edit.
 
 Match the nearest file in the same layer. A new pattern needs a reason the nearest pattern cannot carry.
 
