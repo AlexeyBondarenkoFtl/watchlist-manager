@@ -1,0 +1,333 @@
+.icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.icon-nav {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-card {
+  width: 13px;
+  height: 13px;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab,
+.ghost,
+.primary,
+.sorts button,
+.view-modes button,
+th button,
+.inspect-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.primary .icon,
+.tab[aria-current="page"] .icon,
+.tab[aria-expanded="true"] .icon,
+.settings-nav button[aria-current="true"] .icon,
+.sorts button[aria-pressed="true"] .icon,
+.view-modes button[aria-pressed="true"] .icon,
+th[aria-sort="ascending"] .icon,
+th[aria-sort="descending"] .icon,
+.icon-button:hover .icon,
+.inspect-close:hover .icon,
+.inspect-turn .icon {
+  color: currentColor;
+}
+
+input,
+select,
+textarea {
+  font-size: var(--text-input-size);
+  font-weight: var(--text-input-weight);
+  line-height: 1.25;
+}
+
+option {
+  font-family: inherit;
+}
+
+.shell {
+  display: grid;
+  /* The side gutter keeps the column centered. The content track runs to the screen edge so its scrollbar sits there. */
+  grid-template-columns: max(0px, calc((100% - 1428px) / 2)) 232px 12px minmax(0, 1fr);
+  column-gap: 0;
+  width: 100%;
+  height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  grid-column: 2;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: 12px 0 12px 12px;
+  padding: 22px 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+
+.brand-mark {
+  position: relative;
+  display: inline-block;
+  color: var(--ink);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  font-synthesis: none;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+
+.brand-list {
+  color: var(--accent);
+}
+
+.brand-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sidebar-head {
+  display: contents;
+}
+
+.sidebar-quote {
+  display: -webkit-box;
+  min-height: calc(1.35em * 3);
+  margin: 0 -14px;
+  padding: 0 16px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tab-settings {
+  margin-top: auto;
+}
+
+.tab {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  background: transparent;
+}
+
+.tab[aria-current="page"],
+.tab[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tab-narrow {
+  display: none;
+}
+
+.source-path {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ghost,
+.primary {
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.icon-button {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.icon-button:hover,
+.inspect-close:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: white;
+}
+
+@media (prefers-color-scheme: dark) {
+  .primary {
+    color: #1a120f;
+  }
+}
+
+@media (max-width: 720px) {
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    /* 100vh sits under the browser chrome, so the window scrolls and the logo never hears it. */
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    gap: 0;
+    min-width: 0;
+    margin: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left));
+    padding: 12px 12px 10px;
+    overflow: hidden;
+  }
+
+  .sidebar-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+
+  .sidebar-quote {
+    min-height: calc(1.35em * 1);
+    margin-inline: -12px;
+    -webkit-line-clamp: 1;
+  }
+
+  .tabs {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 2px;
+    /* The labels set a minimum width; this keeps the card put and scrolls the row. */
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs .tab {
+    flex: none;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .tab-settings {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .tab-settings .tab-copy {
+    display: none;
+  }
+
+  .tab-narrow {
+    display: inline;
+  }
+
+  .tab:has(.tab-narrow) .tab-copy {
+    display: none;
+  }
+
+  .tabs .icon-nav {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tab-settings {
+    margin-top: 0;
+  }
+
+}
+

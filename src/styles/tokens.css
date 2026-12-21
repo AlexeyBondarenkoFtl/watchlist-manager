@@ -1,0 +1,179 @@
+@font-face {
+  font-family: Manrope;
+  src: url("../lib/fonts/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../lib/fonts/space-grotesk-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0020-007E;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --sidebar: #e6e0d4;
+  --ink: #1f1a16;
+  --muted: #6d655c;
+  --line: #d5ccbf;
+  --accent: #8c3a2f;
+  --accent-soft: #f3ddd6;
+  --card: #fffdf8;
+  --warn: #8a5a12;
+  --score-1: #8c3a2f;
+  --score-soft-1: #f3ddd6;
+  --score-2: #8c4228;
+  --score-soft-2: #f3e0d5;
+  --score-3: #8b4a21;
+  --score-soft-3: #f4e4d3;
+  --score-4: #8b5219;
+  --score-soft-4: #f4e7d2;
+  --score-5: #8a5a12;
+  --score-soft-5: #f4ead0;
+  --score-6: #7d5e1a;
+  --score-soft-6: #f1ebd1;
+  --score-7: #706221;
+  --score-soft-7: #eeebd2;
+  --score-8: #646629;
+  --score-soft-8: #eaecd4;
+  --score-9: #576a30;
+  --score-soft-9: #e7ecd5;
+  --score-10: #4a6e38;
+  --score-soft-10: #e4edd6;
+  --shadow: 0 1px 0 rgb(31 26 22 / 6%);
+  --foil-1: #c46a45;
+  --foil-2: #f4efe2;
+  --foil-3: #3f8f8a;
+  --foil-4: #7a5ea8;
+  --foil-5: #d4a24a;
+  --metal-steel: #8e98a3;
+  --metal-brass: #b8894a;
+  --metal-copper: #b5683d;
+  --metal-bronze: #a07848;
+  --metal-olive: #8a7a3a;
+  --metal-dark-brass: #6e542c;
+  --secret-ground: #12141c;
+  --secret-ink: #f4efe6;
+  --secret-star: #f6e7b2;
+  --secret-ring: #b9a4e6;
+  --emboss-light: rgb(255 255 255 / 70%);
+  --emboss-dark: rgb(40 28 18 / 28%);
+  --clay: #8d6248;
+  /* sans-serif covers only the blocked first paint and glyphs Manrope does not contain. */
+  --font-sans: Manrope, sans-serif;
+  --text-title-size: 24px;
+  --text-title-weight: 700;
+  --text-section-size: 20px;
+  --text-section-weight: 700;
+  --text-movie-size: 17px;
+  --text-movie-weight: 600;
+  --text-button-size: 14px;
+  --text-button-weight: 600;
+  --text-body-size: 14px;
+  --text-body-weight: 400;
+  --text-body-weight-medium: 500;
+  --text-input-size: 14px;
+  --text-input-weight: 400;
+  --text-meta-size: 12px;
+  --text-meta-weight: 500;
+  --text-badge-size: 12px;
+  --text-badge-size-small: 11px;
+  --text-badge-weight: 700;
+  --text-caption-size: 12px;
+  --text-caption-weight: 400;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141311;
+    --sidebar: #1d1c19;
+    --ink: #f4efe6;
+    --muted: #b1a89c;
+    --line: #34322c;
+    --accent: #e7a08f;
+    --accent-soft: #3a2a26;
+    --card: #24211d;
+    --warn: #e6c27a;
+    --score-1: #e7a08f;
+    --score-soft-1: #3a2a26;
+    --score-2: #e7a98a;
+    --score-soft-2: #3a2c25;
+    --score-3: #e7b185;
+    --score-soft-3: #3a2e23;
+    --score-4: #e6ba7f;
+    --score-soft-4: #3a3022;
+    --score-5: #e6c27a;
+    --score-soft-5: #3a3220;
+    --score-6: #ddc37d;
+    --score-soft-6: #373221;
+    --score-7: #d3c580;
+    --score-soft-7: #343222;
+    --score-8: #cac684;
+    --score-soft-8: #303322;
+    --score-9: #c0c887;
+    --score-soft-9: #2d3323;
+    --score-10: #b7c98a;
+    --score-soft-10: #2a3324;
+    --shadow: 0 1px 0 rgb(0 0 0 / 30%);
+    --secret-ground: #0c0d14;
+    --secret-ink: #f4efe6;
+    --emboss-light: rgb(255 255 255 / 24%);
+    --emboss-dark: rgb(0 0 0 / 48%);
+    --clay: #c4a48a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+  line-height: 1.45;
+  font-synthesis: none;
+  /* A click on static text drops a collapsed caret. Hide it; a dragged selection still paints. */
+  caret-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+input,
+textarea {
+  caret-color: auto;
+}
+
+button {
+  cursor: pointer;
+  font-size: var(--text-button-size);
+  font-weight: var(--text-button-weight);
+  line-height: 1.25;
+}
+

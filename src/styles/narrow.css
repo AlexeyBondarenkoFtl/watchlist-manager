@@ -1,0 +1,360 @@
+@media (max-width: 720px) {
+  .settings-dialog[open] {
+    padding: 0;
+  }
+
+  .settings-panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-head {
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-right: calc(12px + env(safe-area-inset-right));
+    padding-left: calc(18px + env(safe-area-inset-left));
+  }
+
+  .settings-nav {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .settings-pane {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .settings-body {
+    grid-template-columns: 1fr;
+  }
+
+  /* The list and the open section take turns; a side column does not fit. */
+  .settings-dialog.is-pane .settings-nav,
+  .settings-dialog:not(.is-pane) .settings-pane {
+    display: none;
+  }
+
+  .settings-dialog.is-pane .settings-back {
+    display: inline-flex;
+  }
+
+  .settings-pane h3 {
+    display: none;
+  }
+
+  .settings-actions {
+    width: 100%;
+  }
+
+  .settings-actions button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .table-wrap {
+    overflow: clip;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .table-wrap table,
+  .table-wrap thead,
+  .table-wrap tbody,
+  .table-wrap th,
+  .table-wrap td {
+    display: block;
+  }
+
+  .table-wrap thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table-wrap th button,
+  .table-wrap th.cell-status button {
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .table-wrap th.cell-status .sort-mark {
+    position: static;
+  }
+
+  .sort-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "title watch"
+      "year watch"
+      "tags watch";
+    gap: 4px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-wrap .cell-title {
+    grid-area: title;
+  }
+
+  .table-wrap .cell-year {
+    grid-area: year;
+    color: var(--muted);
+  }
+
+  .table-wrap .cell-tags {
+    grid-area: tags;
+  }
+
+  .table-wrap td.cell-status {
+    grid-area: watch;
+    width: auto;
+    padding: 0;
+  }
+
+  .watch-hit {
+    width: 44px;
+    height: 44px;
+  }
+
+  .watch-hit input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    background-size: 16px 16px;
+  }
+
+  .view-modes button,
+  .sorts button {
+    min-height: 44px;
+  }
+
+  .filters.collection-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .collection-filters label {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .collection-filters select {
+    height: 44px;
+  }
+
+  .collection-filters .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .card-grid {
+    gap: 12px;
+    padding: 4px 0 28px;
+  }
+
+  /* The unscaled card is 280px wide. Without a clip it widens the page in every direction. */
+  .card-grid .card-stage {
+    overflow: clip;
+  }
+
+  .random-scene {
+    --scene-x: 8px;
+    --reel-gap: 8px;
+    --row-gap: 12px;
+    --frame: 20px;
+  }
+
+  /* A third of a phone scales a 280px card until the title cannot be read. */
+  .reel .card-fit {
+    width: 100%;
+    height: 100%;
+    transform: none;
+  }
+
+  .reel .card-frame {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .reel .card-art {
+    min-height: 0;
+    padding: 6px;
+  }
+
+  .reel .card-art h3 {
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+
+  .random-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .random-action .primary,
+  .random-action .ghost {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .random-params {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .random-field,
+  .year-set,
+  .year-set label {
+    width: 100%;
+  }
+
+  .year-set {
+    flex-direction: column;
+  }
+
+  .random-field select,
+  .year-set input {
+    min-width: 0;
+    height: 44px;
+  }
+
+  .segment.segment-score {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .segment.segment-score button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .rate-scene {
+    overflow: clip;
+  }
+
+  .rate-pick {
+    flex-wrap: wrap;
+  }
+
+  .rate-pick .finder {
+    flex-basis: 100%;
+  }
+
+  .rate-pick > .primary {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .score-switch {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .score-key {
+    height: 44px;
+  }
+
+  /* Band widths mirror one score row. That row is two lines here, so the bands share the width. */
+  .rarity-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rarity-key {
+    width: auto;
+    height: 44px;
+  }
+
+  .rarity-key .rarity-mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .rate-random {
+    align-items: center;
+    white-space: normal;
+  }
+
+  .rate-random label {
+    flex: 1;
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .rate-random input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    background-size: 16px 16px;
+  }
+
+  .rate-help-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .rate-tip {
+    left: auto;
+    right: 0;
+    width: min(240px, calc(100vw - 48px));
+    transform: none;
+  }
+
+  .rate-pop {
+    position: fixed;
+    z-index: 20;
+    top: auto;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow: auto;
+  }
+
+  .rate-pop .year-set label {
+    flex: none;
+    width: 100%;
+  }
+}
+
+@media (max-width: 720px) and (hover: none) {
+  .rarity-current {
+    display: block;
+  }
+}
