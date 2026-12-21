@@ -154,28 +154,12 @@
   }
 
   .view-modes button,
-  .sorts button {
+  .sorts button,
+  .filter-add,
+  .filter-value,
+  .filter-remove,
+  .filter-menu button {
     min-height: 44px;
-  }
-
-  .filters.collection-filters {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .collection-filters label {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .collection-filters select {
-    height: 44px;
-  }
-
-  .collection-filters .icon-button {
-    width: 44px;
-    height: 44px;
   }
 
   .card-grid {
