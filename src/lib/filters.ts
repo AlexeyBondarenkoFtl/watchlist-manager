@@ -1,6 +1,6 @@
 import type { MovieFilters, RarityFilter } from "$lib/api";
 
-export type FilterKind = "watched" | "tag" | "rarity";
+export type FilterKind = "watched" | "tag" | "rarity" | "rating";
 
 export type ActiveFilter = {
   kind: FilterKind;
@@ -11,13 +11,17 @@ export type AppliedFilters = {
   watched: "any" | "yes" | "no";
   tag: string;
   rarity: string;
+  rating: string;
 };
 
 export const filterKinds: { kind: FilterKind; label: string }[] = [
   { kind: "watched", label: "Статус" },
   { kind: "tag", label: "Тег" },
   { kind: "rarity", label: "Редкость" },
+  { kind: "rating", label: "Оценка" },
 ];
+
+export const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export const rarities: { id: RarityFilter; label: string }[] = [
   { id: "plain", label: "Без редкости" },
@@ -39,12 +43,13 @@ export function appliedFilters(filters: ActiveFilter[]): AppliedFilters {
     watched: watched === "yes" || watched === "no" ? watched : "any",
     tag: filters.find((item) => item.kind === "tag")?.value ?? "",
     rarity: filters.find((item) => item.kind === "rarity")?.value ?? "",
+    rating: filters.find((item) => item.kind === "rating")?.value ?? "",
   };
 }
 
 export function filtersConstrain(filters: ActiveFilter[]): boolean {
   const applied = appliedFilters(filters);
-  return applied.watched !== "any" || applied.tag !== "" || applied.rarity !== "";
+  return applied.watched !== "any" || applied.tag !== "" || applied.rarity !== "" || applied.rating !== "";
 }
 
 export function toMovieFilters(applied: AppliedFilters, title: string): MovieFilters {
@@ -52,10 +57,30 @@ export function toMovieFilters(applied: AppliedFilters, title: string): MovieFil
     watched: applied.watched === "yes" ? true : applied.watched === "no" ? false : undefined,
     tag: applied.tag || undefined,
     rarity: rarities.find((item) => item.id === applied.rarity)?.id,
+    rated: ratingFilter(applied.rating),
     title: title || undefined,
   };
 }
 
 export function sameApplied(left: AppliedFilters, right: AppliedFilters): boolean {
-  return left.watched === right.watched && left.tag === right.tag && left.rarity === right.rarity;
+  return (
+    left.watched === right.watched &&
+    left.tag === right.tag &&
+    left.rarity === right.rarity &&
+    left.rating === right.rating
+  );
+}
+
+function ratingFilter(value: string): boolean | number | undefined {
+  if (value === "" || value === "any") {
+    return undefined;
+  }
+  if (value === "none") {
+    return false;
+  }
+  const score = Number(value);
+  if (scores.some((item) => item === score)) {
+    return score;
+  }
+  return undefined;
 }

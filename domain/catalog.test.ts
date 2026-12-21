@@ -432,7 +432,10 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
     watched: boolean | null,
     tag: string | null,
     rarity: RarityFilter | null,
-  ) => unwrap(await new ListMovies(repo).execute({ sort, watched, tag, rarity, title: null }));
+  ) =>
+    unwrap(
+      await new ListMovies(repo).execute({ sort, watched, tag, rarity, rated: null, title: null }),
+    );
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
   const byTitle: Sort = { key: "title", ascending: true };
   const byRarity: Sort = { key: "rarity", ascending: true };
@@ -495,7 +498,9 @@ it("ranks a stored rarity and keeps an unscored card plain", async () => {
     film("Секрет", 2004, false, ["10/10"], "secret_rare"),
   ]);
   const open = async (sort: Sort, rarity: Rarity | "plain" | null) =>
-    unwrap(await new ListMovies(repo).execute({ sort, watched: null, tag: null, rarity, title: null }));
+    unwrap(
+      await new ListMovies(repo).execute({ sort, watched: null, tag: null, rarity, rated: null, title: null }),
+    );
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
 
   expect(titles(await open({ key: "rarity", ascending: true }, null))).toEqual([
@@ -554,6 +559,7 @@ it("matches a score by its shown tag", async () => {
       watched: true,
       tag: "8/10",
       rarity: null,
+      rated: null,
       title: null,
     }),
   );
@@ -573,6 +579,7 @@ it("matches a score by its shown tag", async () => {
       watched: null,
       tag: "8/10",
       rarity: null,
+      rated: null,
       title: null,
     }),
   );
@@ -584,6 +591,31 @@ it("matches a score by its shown tag", async () => {
   expect(matched.title).toBe("Комедия с оценкой");
   expect(shown.total).toBe(2);
   expect(cardFace(matched.title, matched.year)).toEqual(cardFace("Комедия с оценкой", 2001));
+});
+
+it("filters the catalog by the stored score", async () => {
+  const repo = new MemoryRepo([
+    film("Восьмёрка", 2001, false, ["комедия", "8 / 10"]),
+    film("Двойка", 2002, false, ["2/10", "быт"]),
+    film("Без оценки", 2000, false, ["0/10", "мой тег"]),
+  ]);
+  const titles = async (rated: boolean | number | null) =>
+    unwrap(
+      await new ListMovies(repo).execute({
+        sort: { key: "title", ascending: true },
+        watched: null,
+        tag: null,
+        rarity: null,
+        rated,
+        title: null,
+      }),
+    ).movies.map((movie) => movie.title);
+
+  expect(await titles(null)).toEqual(["Без оценки", "Восьмёрка", "Двойка"]);
+  expect(await titles(false)).toEqual(["Без оценки"]);
+  expect(await titles(8)).toEqual(["Восьмёрка"]);
+  expect(await titles(2)).toEqual(["Двойка"]);
+  expect(await titles(true)).toEqual(["Восьмёрка", "Двойка"]);
 });
 
 it("keeps movies whose title contains the query", async () => {
@@ -598,6 +630,7 @@ it("keeps movies whose title contains the query", async () => {
       watched: null,
       tag: null,
       rarity: null,
+      rated: null,
       title: "интер",
     }),
   );
@@ -612,6 +645,7 @@ it("keeps movies whose title contains the query", async () => {
       watched: null,
       tag: null,
       rarity: null,
+      rated: null,
       title: "   ",
     }),
   );
@@ -624,6 +658,7 @@ it("keeps movies whose title contains the query", async () => {
       watched: false,
       tag: null,
       rarity: null,
+      rated: null,
       title: "интер",
     }),
   );
@@ -685,6 +720,7 @@ it("ranks a release year from that year outward, behind a title hit", async () =
       watched: false,
       tag: null,
       rarity: null,
+      rated: null,
       title: " 1984 ",
     }),
   );
@@ -795,7 +831,7 @@ async function catalogOf(repo: MovieRepository, sort: Sort): Promise<MovieCatalo
 }
 
 function query(sort: Sort, title: string | null = null): CatalogQuery {
-  return { sort, watched: null, tag: null, rarity: null, title };
+  return { sort, watched: null, tag: null, rarity: null, rated: null, title };
 }
 
 function draft(title: string, year: number, watched: boolean, tags: string[]): NewMovie {

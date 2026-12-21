@@ -1,6 +1,15 @@
 import { ok, type Result } from "./error";
 import { otherLayout } from "./keyboard";
-import { canonicalizeTag, hasRating, isRating, MAX_YEAR, MIN_YEAR, ratingFirst, type Movie } from "./movie";
+import {
+  canonicalizeTag,
+  hasRating,
+  isRating,
+  MAX_YEAR,
+  MIN_YEAR,
+  ratingFirst,
+  scoreOf,
+  type Movie,
+} from "./movie";
 import { hasTypo, letters } from "./typo";
 import { shownFace, shownRank, type RarityFilter } from "./rarity";
 import type { MovieRepository } from "./repository";
@@ -26,6 +35,11 @@ export type CatalogQuery = {
   watched: boolean | null;
   tag: string | null;
   rarity: RarityFilter | null;
+  /**
+   * `null` keeps every film, `false` keeps films with no score,
+   * and a number keeps that score.
+   */
+  rated: boolean | number | null;
   title: string | null;
 };
 
@@ -49,7 +63,9 @@ export class ListMovies {
     const tag = requestedTag(query.tag);
     const title = requestedTitle(query.title);
     const search = title === null ? null : searchOf(title);
-    const kept = shown.filter((movie) => keeps(movie, query.watched, tag, query.rarity, search));
+    const kept = shown.filter((movie) =>
+      keeps(movie, query.watched, tag, query.rarity, query.rated, search),
+    );
     // The column order was applied above. A query replaces it with search rank
     // and keeps that column only as a tie-break.
     if (search !== null) {
@@ -181,6 +197,7 @@ function keeps(
   watched: boolean | null,
   tag: string | null,
   rarity: RarityFilter | null,
+  rated: boolean | number | null,
   search: Search | null,
 ): boolean {
   if (watched !== null && movie.watched !== watched) {
@@ -192,10 +209,27 @@ function keeps(
   if (rarity !== null && faceCode(movie) !== rarity) {
     return false;
   }
+  if (!matchesRating(movie, rated)) {
+    return false;
+  }
   if (search !== null && !matchesSearch(movie, search)) {
     return false;
   }
   return true;
+}
+
+function matchesRating(movie: Movie, rated: boolean | number | null): boolean {
+  const score = scoreOf(movie.tags);
+  if (rated === null) {
+    return true;
+  }
+  if (rated === true) {
+    return score !== null;
+  }
+  if (rated === false) {
+    return score === null;
+  }
+  return score === rated;
 }
 
 function matchesSearch(movie: Movie, search: Search): boolean {
