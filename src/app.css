@@ -2303,6 +2303,8 @@ input[type="checkbox"]:focus-visible {
   font-weight: var(--text-caption-weight);
   line-height: 1.4;
   text-align: left;
+  /* The row is nowrap. An unwrapped sentence here widens the page and it scrolls sideways. */
+  white-space: normal;
   box-shadow: var(--shadow);
   opacity: 0;
   pointer-events: none;
