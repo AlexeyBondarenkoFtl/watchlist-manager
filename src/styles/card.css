@@ -149,6 +149,8 @@
   border-radius: 18px;
   background: var(--face);
   color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .card-open:focus-visible .card {
