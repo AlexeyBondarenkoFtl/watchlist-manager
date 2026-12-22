@@ -436,6 +436,7 @@
   .rate-turn,
   .rate-face,
   .rate-tip,
+  .import-tip,
   .inspect-flight,
   .inspect-panel::before,
   .inspect-copy,
@@ -907,6 +908,58 @@
 
 .library-block .settings-actions {
   width: min(100%, 320px);
+}
+
+.import-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-help {
+  position: relative;
+  flex: none;
+}
+
+.import-help-button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.import-tip {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: calc(100% + 8px);
+  width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.import-help.is-open .import-tip,
+.import-help:hover .import-tip,
+.import-help:focus-within .import-tip {
+  opacity: 1;
 }
 
 .wipe-open {

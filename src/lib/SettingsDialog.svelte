@@ -20,6 +20,7 @@
     type PosterProgress,
   } from "$lib/api";
   import ImportWizard from "$lib/ImportWizard.svelte";
+  import { importPrompt } from "$lib/importPrompt";
   import { messageFor } from "$lib/messages";
   import { saveArchive, saveText, saveXlsx, saveZip, textBytes } from "$lib/transfer";
   import { xlsxFromRows } from "$lib/xlsx";
@@ -66,9 +67,11 @@
   let backButton = $state<HTMLButtonElement | null>(null);
   let wipeDialog = $state<HTMLDialogElement | null>(null);
   let wipeInput = $state<HTMLInputElement | null>(null);
+  let promptHelp = $state<HTMLSpanElement | null>(null);
   let section = $state<SectionId>("library");
   let wizardOpen = $state(false);
   let libraryNotice = $state<string | null>(null);
+  let promptTipOpen = $state(false);
   let exporting = $state(false);
   let wiping = $state(false);
   let wipeWord = $state("");
@@ -354,6 +357,31 @@
     onclose();
   }
 
+  $effect(() => {
+    if (!promptTipOpen) {
+      return;
+    }
+    const root = promptHelp;
+    const close = (event: PointerEvent) => {
+      if (root && event.target instanceof Node && root.contains(event.target)) {
+        return;
+      }
+      promptTipOpen = false;
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  });
+
+  async function copyImportPrompt() {
+    libraryNotice = null;
+    try {
+      await navigator.clipboard.writeText(importPrompt);
+      libraryNotice = "Промт скопирован.";
+    } catch {
+      libraryNotice = "Не удалось скопировать промт.";
+    }
+  }
+
   async function exportKind(kind: ExportKind, mode: "file" | "archive" | "clipboard") {
     if (exporting || importing || filling) {
       return;
@@ -609,6 +637,24 @@
             <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => (wizardOpen = true)}>
               Импортировать
             </button>
+            <div class="import-prompt-row">
+              <button class="ghost" type="button" onclick={() => void copyImportPrompt()}>
+                <Copy class="icon" aria-hidden="true" />
+                Скопировать промт
+              </button>
+              <span class="import-help" class:is-open={promptTipOpen} bind:this={promptHelp}>
+                <button
+                  class="import-help-button"
+                  type="button"
+                  aria-expanded={promptTipOpen}
+                  aria-label="Что копирует эта кнопка"
+                  onclick={() => (promptTipOpen = !promptTipOpen)}
+                >?</button>
+                <span class="import-tip" role="tooltip">
+                  Копирует промт который поможет преобразовать ваши данные в подходящий формат
+                </span>
+              </span>
+            </div>
           </section>
           <section class="library-block">
             <h3>Экспорт</h3>

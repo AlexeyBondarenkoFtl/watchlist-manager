@@ -44,8 +44,23 @@
 
   .settings-actions button,
   .export-row button,
-  .library-block > .ghost {
+  .library-block > .ghost,
+  .import-prompt-row .ghost {
     min-height: 44px;
+  }
+
+  .import-help-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .import-tip {
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: auto;
+    right: 0;
+    width: min(240px, calc(100vw - 48px));
+    transform: none;
   }
 
   .export-row {
