@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Calendar from "@lucide/svelte/icons/calendar";
   import Dices from "@lucide/svelte/icons/dices";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
@@ -56,9 +55,6 @@
 
   let watched = $state(false);
   let rated = $state(false);
-  let yearFrom = $state("");
-  let yearExact = $state("");
-  let yearTo = $state("");
   let tag = $state("");
 
   let selected = $state<Movie | null>(null);
@@ -322,30 +318,6 @@
     showMovie(movie);
   }
 
-  type YearBound = { accepted: true; year: number | null } | { accepted: false };
-
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
-  }
-
-  function yearBound(text: string): YearBound {
-    const trimmed = text.trim();
-    if (trimmed === "") {
-      return { accepted: true, year: null };
-    }
-    const parsed = Number(trimmed);
-    if (!Number.isInteger(parsed)) {
-      return { accepted: false };
-    }
-    return { accepted: true, year: parsed };
-  }
-
   function reduceMotion(): boolean {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -370,9 +342,6 @@
       !gearOpen &&
       !watched &&
       !rated &&
-      yearFrom === "" &&
-      yearExact === "" &&
-      yearTo === "" &&
       tag === "" &&
       selected === null &&
       faceA === null &&
@@ -434,9 +403,6 @@
     gearOpen = false;
     watched = false;
     rated = false;
-    yearFrom = "";
-    yearExact = "";
-    yearTo = "";
     tag = "";
     error = null;
     openedId = null;
@@ -655,13 +621,6 @@
     if (busy) {
       return;
     }
-    const from = yearBound(yearFrom);
-    const exact = yearBound(yearExact);
-    const to = yearBound(yearTo);
-    if (!from.accepted || !exact.accepted || !to.accepted) {
-      error = "Введите год.";
-      return;
-    }
     cancelClear();
     const stamp = epoch;
     busy = true;
@@ -669,9 +628,9 @@
       const picked = await api.randomMovie({
         watched,
         count: 1,
-        yearFrom: from.year,
-        yearExact: exact.year,
-        yearTo: to.year,
+        yearFrom: null,
+        yearExact: null,
+        yearTo: null,
         tag: tag === "" ? null : tag,
         rated,
       });
@@ -898,44 +857,6 @@
               <button type="button" aria-pressed={watched} onclick={() => (watched = true)}>
                 Просмотренный
               </button>
-            </div>
-          </div>
-          <div class="random-field">
-            <span class="with-icon" id="rate-year">
-              <Calendar class="icon" aria-hidden="true" />
-              Год
-            </span>
-            <div class="year-set" role="group" aria-labelledby="rate-year">
-              <label>
-                От
-                <input
-                  value={yearFrom}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearFrom = yearText(event))}
-                />
-              </label>
-              <label>
-                Точный
-                <input
-                  value={yearExact}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearExact = yearText(event))}
-                />
-              </label>
-              <label>
-                До
-                <input
-                  value={yearTo}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearTo = yearText(event))}
-                />
-              </label>
             </div>
           </div>
           <div class="random-field">

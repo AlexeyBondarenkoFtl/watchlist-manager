@@ -252,11 +252,6 @@
   box-shadow: var(--shadow);
 }
 
-.rate-pop .year-set label {
-  width: auto;
-  flex: 1;
-}
-
 .rate-pop .random-field select {
   min-width: 0;
 }

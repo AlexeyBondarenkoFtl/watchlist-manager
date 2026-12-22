@@ -368,11 +368,6 @@
     max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow: auto;
   }
-
-  .rate-pop .year-set label {
-    flex: none;
-    width: 100%;
-  }
 }
 
 @media (max-width: 720px) and (hover: none) {
