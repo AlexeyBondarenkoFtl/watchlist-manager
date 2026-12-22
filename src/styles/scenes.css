@@ -7,7 +7,8 @@
   --reel-gap: 36px;
   --row-gap: 48px;
   --frame: 72px;
-  --reel-w: min(210px, calc((100cqi - 2 * var(--scene-x) - 2 * var(--reel-gap)) / 3));
+  --hover-pad: 18px;
+  --reel-w: min(210px, calc((100cqi - 2 * var(--scene-x) - 2 * var(--hover-pad) - 2 * var(--reel-gap)) / 3));
   --cell: calc(var(--reel-w) * 3 / 2);
   --stride: calc(var(--cell) + var(--row-gap));
   display: grid;
@@ -729,8 +730,12 @@
   align-self: stretch;
   justify-content: center;
   gap: var(--reel-gap);
+  /* The fade mask clips to this box. Padding leaves room for the hover tilt on the outer cards. */
+  width: 100%;
   height: 100%;
   min-height: 0;
+  padding-inline: var(--hover-pad);
+  box-sizing: border-box;
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,

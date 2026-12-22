@@ -191,6 +191,15 @@
   height: 100%;
 }
 
+/* The flight layer ignores pointers so the slot, scroller, and turn button stay reachable.
+   The flipped back sets pointer-events: auto on its face, so tilt already works there.
+   The front face does not, and a mouse never reaches the card. Fine pointers can tilt it. */
+@media (hover: hover) and (pointer: fine) {
+  .card-dialog[open] .inspect-flight:not(.is-moving) .card {
+    pointer-events: auto;
+  }
+}
+
 .inspect-copy {
   display: flex;
   flex-direction: column;
@@ -415,7 +424,8 @@
 
 @media (min-width: 720px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    /* 184px keeps five columns on a laptop and lets a wider column add cards before each poster grows. */
+    grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
   }
 }
 
@@ -537,24 +547,6 @@
 .add-dialog form {
   min-height: 0;
   overflow: auto;
-}
-
-.add-confirm-title {
-  margin: 0;
-  font-size: var(--text-movie-size);
-  font-weight: var(--text-movie-weight);
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.add-confirm-year {
-  margin: 0;
-  color: var(--muted);
-}
-
-.add-details {
-  align-self: flex-start;
-  min-height: 44px;
 }
 
 .add-dialog form {

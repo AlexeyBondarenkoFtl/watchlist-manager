@@ -412,9 +412,8 @@
             </span>
           </div>
           <p class="source-path">
-            Кинопоиск получает текст поиска, а при загрузке обложек — названия и годы фильмов.
-            Ключ хранится в этом браузере, не входит в экспорт и при подключённом Dropbox пишется в settings.json.
-            Бесплатный лимит — 500 запросов в сутки.
+            Интеграция Kinopoisk Api Unofficial добавляется фильмам обложки и помогает при поиске.
+            Бесплатный тариф — 500 запросов в сутки.
           </p>
           <form class="kinopoisk-key" onsubmit={(event) => {
             event.preventDefault();
@@ -462,10 +461,6 @@
             <span>Dropbox</span>
             <span role="status">{dropbox.link === "on" ? "Подключено" : "Не подключено"}</span>
           </div>
-          <p class="source-path">
-            Фильмы хранятся в папке приложения Watchlist1337. Ключ Кинопоиска лежит отдельно в settings.json.
-            Токен Dropbox остаётся в этом браузере.
-          </p>
           {#if dropbox.link === "off"}
             <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
               Подключить Dropbox

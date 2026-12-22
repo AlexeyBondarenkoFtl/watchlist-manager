@@ -17,6 +17,9 @@
 
 :root {
   color-scheme: light;
+  /* 1120 keeps a laptop column. Extra width grows with the window and stops before a 32" screen fills edge to edge. */
+  --content-max: min(1520px, max(1120px, calc(100vw - 360px)));
+  --shell-max: calc(var(--content-max) + 308px);
   --bg: #f3efe6;
   --sidebar: #e6e0d4;
   --ink: #1f1a16;

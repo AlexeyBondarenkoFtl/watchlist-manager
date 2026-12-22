@@ -9,7 +9,7 @@
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import { flushSync, tick } from "svelte";
+  import { tick } from "svelte";
   import { api, ApiError, type Movie, type MovieSuggestion, type SortKey } from "$lib/api";
   import AddMovieDialog from "$lib/AddMovieDialog.svelte";
   import CardDialog from "$lib/CardDialog.svelte";
@@ -63,7 +63,6 @@
   let remote = $state<MovieSuggestion[]>([]);
   let searchError = $state<string | null>(null);
   let dialogOpen = $state(false);
-  let dialogSuggested = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
@@ -80,8 +79,6 @@
   let request = 0;
   let seenListPick = 0;
   let seenGeneration = -1;
-  // The screen scroller is shared by both modes. Each mode keeps the place it had when it was left.
-  const scrollPlace: Record<"list" | "collection", number> = { list: 0, collection: 0 };
 
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
@@ -215,26 +212,8 @@
     if (next === view) {
       return;
     }
-    const scroller = screenOf();
-    if (scroller) {
-      scrollPlace[view] = scroller.scrollTop;
-    }
     view = next;
-    flushSync();
-    const nextScroller = screenOf();
-    if (nextScroller) {
-      nextScroller.scrollTop = scrollPlace[next];
-    }
   }
-
-  $effect(() => {
-    const mode = view;
-    const scroller = screenOf();
-    if (scroller === null) {
-      return;
-    }
-    scroller.scrollTop = scrollPlace[mode];
-  });
 
   // A modal card stays in the top layer. Close it when its screen is hidden,
   // so it does not sit over the next one. The rest of the draft stays.
@@ -489,7 +468,6 @@
     if (field instanceof HTMLInputElement) {
       field.blur();
     }
-    dialogSuggested = suggestion !== undefined;
     dialogTitle = suggestion?.title ?? finder.title;
     dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
     dialogPoster = suggestion?.posterUrl;
@@ -527,7 +505,6 @@
       query = "";
       menuOpen = false;
       dialogOpen = false;
-      dialogSuggested = false;
       dialogPoster = undefined;
       formError = null;
       saved = true;
@@ -547,7 +524,6 @@
       return;
     }
     dialogOpen = false;
-    dialogSuggested = false;
     dialogPoster = undefined;
   }
 </script>
@@ -769,7 +745,6 @@
     bind:watched={dialogWatched}
     bind:tags={dialogTags}
     open={dialogOpen}
-    suggested={dialogSuggested}
     error={formError}
     busy={adding}
     onsubmit={(draft) => void confirmAdd(draft)}
