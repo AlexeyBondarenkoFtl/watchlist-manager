@@ -488,22 +488,28 @@
             <div class="sync-conflict">
               <p class="source-path">Конфликт: {conflictTitle(conflict.name)}</p>
               <div class="sync-versions">
-                <pre>{conflict.localText ?? "Удалено в этом браузере"}</pre>
-                <pre>{conflict.remoteText ?? "Удалено в Dropbox"}</pre>
+                <div class="sync-version">
+                  <p class="sync-version-label">Этот браузер</p>
+                  <pre>{conflict.localText ?? "Удалено в этом браузере"}</pre>
+                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "local")}>
+                    Оставить эту версию
+                  </button>
+                </div>
+                <div class="sync-version">
+                  <p class="sync-version-label">Dropbox</p>
+                  <pre>{conflict.remoteText ?? "Удалено в Dropbox"}</pre>
+                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "remote")}>
+                    Взять из Dropbox
+                  </button>
+                </div>
               </div>
-              <div class="settings-actions">
-                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "local")}>
-                  Оставить эту версию
-                </button>
-                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "remote")}>
-                  Взять из Dropbox
-                </button>
-                {#if conflict.name !== "settings.json"}
+              {#if conflict.name !== "settings.json"}
+                <div class="settings-actions">
                   <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "both")}>
                     Сохранить обе
                   </button>
-                {/if}
-              </div>
+                </div>
+              {/if}
             </div>
           {/each}
           {#if dropboxError}
