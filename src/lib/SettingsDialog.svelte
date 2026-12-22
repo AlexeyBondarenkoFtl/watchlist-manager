@@ -486,10 +486,11 @@
         {/each}
       </nav>
       <div class="settings-pane" id="settings-pane">
-        <h3>{current.label}</h3>
         {#if section === "integrations"}
           <div class="kinopoisk-heading">
-            <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Кинопоиск</a>
+            <h3>
+              <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Kinopoisk Api Unofficial</a>
+            </h3>
             <span role="status">
               {checking ? "Проверка…" : kinopoisk === "connected" ? "Подключено" : kinopoisk === "invalid" ? "Ключ недействителен" : "Не подключено"}
             </span>
@@ -541,7 +542,7 @@
           </div>
         {:else if section === "sync"}
           <div class="kinopoisk-heading">
-            <span>Dropbox</span>
+            <h3>Dropbox</h3>
             <span role="status">{dropbox.link === "on" ? "Подключено" : "Не подключено"}</span>
           </div>
           {#if dropbox.link === "off"}
@@ -603,34 +604,33 @@
             <p class="banner">{libraryNotice}</p>
           {/if}
           <section class="library-block">
-            <h4>Импорт</h4>
-            <p class="source-path">Импорт заменяет библиотеку. Сначала можно проверить, что удалось разобрать.</p>
+            <h3>Импорт</h3>
+            <p class="source-path">Импорт заменяет библиотеку.</p>
             <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => (wizardOpen = true)}>
               Импортировать
             </button>
           </section>
           <section class="library-block">
-            <h4>Экспорт</h4>
-            <p class="source-path">Выгрузка в том же виде, в каком фильмы можно импортировать.</p>
+            <h3>Экспорт</h3>
             <div class="export-group">
-              <p class="export-label">Список в одном md файле</p>
-              <div class="settings-actions">
+              <p class="export-label">Список в одном <code>.md</code> файле</p>
+              <div class="export-row">
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "file")}>
                   <FileDown class="icon" aria-hidden="true" />
-                  Скачать md
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
-                  <Copy class="icon" aria-hidden="true" />
-                  Скопировать
+                  Скачать <code>.md</code>
                 </button>
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "archive")}>
                   Скачать архив
                 </button>
               </div>
+              <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
+                <Copy class="icon" aria-hidden="true" />
+                Скопировать
+              </button>
             </div>
             <div class="export-group">
-              <p class="export-label">Папка с md файлами</p>
-              <div class="settings-actions">
+              <p class="export-label">Папка с <code>.md</code> файлами</p>
+              <div class="export-row">
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("folder", "archive")}>
                   <FileDown class="icon" aria-hidden="true" />
                   Скачать архив
@@ -638,26 +638,26 @@
               </div>
             </div>
             <div class="export-group">
-              <p class="export-label">Таблица xlsx или csv</p>
-              <div class="settings-actions">
+              <p class="export-label">Таблица <code>.xlsx</code> или <code>.csv</code></p>
+              <div class="export-row">
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "file")}>
-                  Скачать csv
+                  Скачать <code>.csv</code>
                 </button>
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx()}>
-                  Скачать xlsx
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "clipboard")}>
-                  <Copy class="icon" aria-hidden="true" />
-                  Скопировать csv
+                  Скачать <code>.xlsx</code>
                 </button>
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "archive")}>
                   Скачать архив
                 </button>
               </div>
+              <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "clipboard")}>
+                <Copy class="icon" aria-hidden="true" />
+                Скопировать csv
+              </button>
             </div>
           </section>
           <section class="library-block">
-            <h4>Удаление данных</h4>
+            <h3>Удаление данных</h3>
             <button class="ghost wipe-open" type="button" disabled={importing || filling || wiping} onclick={openWipe}>
               <Trash2 class="icon" aria-hidden="true" />
               Стереть все данные

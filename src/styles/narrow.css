@@ -38,15 +38,13 @@
     display: inline-flex;
   }
 
-  .settings-pane h3 {
-    display: none;
-  }
-
   .settings-actions {
     width: 100%;
   }
 
-  .settings-actions button {
+  .settings-actions button,
+  .export-row button,
+  .library-block > .ghost {
     min-height: 44px;
   }
 
@@ -58,6 +56,10 @@
   .wipe-dialog {
     width: calc(100% - 24px);
     max-height: calc(100dvh - 24px);
+  }
+
+  .import-wizard {
+    height: calc(100dvh - 24px);
   }
 
   .sync-versions {
