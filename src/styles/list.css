@@ -12,8 +12,8 @@
   min-height: 0;
   overflow: auto;
   padding: 28px 32px 40px;
-  /* 1120 is the column inside the centered shell. Extra width stays as padding, so the scrollbar reaches the screen. */
-  padding-right: max(32px, calc(100% - 1120px - 32px));
+  /* The column follows --content-max. Extra width stays as padding, so the scrollbar reaches the screen. */
+  padding-right: max(32px, calc(100% - var(--content-max) - 32px));
 }
 
 @media (max-width: 720px) {
