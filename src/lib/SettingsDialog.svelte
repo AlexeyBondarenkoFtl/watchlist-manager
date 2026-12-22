@@ -22,10 +22,11 @@
   import ImportWizard from "$lib/ImportWizard.svelte";
   import { importPrompt } from "$lib/importPrompt";
   import { messageFor } from "$lib/messages";
+  import type { Overlay, SettingsSection } from "$lib/place";
   import { saveArchive, saveText, saveXlsx, saveZip, textBytes } from "$lib/transfer";
   import { xlsxFromRows } from "$lib/xlsx";
 
-  type SectionId = "library" | "sync" | "integrations";
+  type SectionId = SettingsSection;
 
   const sections: { id: SectionId; label: string; icon: LucideIcon }[] = [
     { id: "library", label: "Библиотека", icon: Library },
@@ -37,6 +38,7 @@
     open,
     startSection = "library",
     preferPane = false,
+    overlay = null,
     kinopoisk = $bindable(),
     kinopoiskError = $bindable(),
     importing = $bindable(false),
@@ -44,12 +46,17 @@
     progress,
     posterNotice,
     onposters,
-    onclose,
     onlibrary,
+    onplace,
+    onswap,
+    onleave,
+    onclosetab,
+    onclosesettings,
   }: {
     open: boolean;
     startSection?: SectionId;
     preferPane?: boolean;
+    overlay?: Overlay | null;
     kinopoisk: KinopoiskStatus;
     kinopoiskError: string | null;
     importing?: boolean;
@@ -57,8 +64,12 @@
     progress: PosterProgress | null;
     posterNotice: string;
     onposters: () => void;
-    onclose: () => void;
     onlibrary: () => void;
+    onplace: (overlay: Overlay) => void;
+    onswap: (overlay: Overlay) => void;
+    onleave: () => void;
+    onclosetab: () => void;
+    onclosesettings: () => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -69,7 +80,9 @@
   let wipeInput = $state<HTMLInputElement | null>(null);
   let promptHelp = $state<HTMLSpanElement | null>(null);
   let section = $state<SectionId>("library");
-  let wizardOpen = $state(false);
+  const wizardOpen = $derived(overlay?.kind === "import");
+  const wizardStep = $derived(overlay?.kind === "import" ? overlay.step : 1);
+  const wipeOpen = $derived(overlay?.kind === "wipe");
   let libraryNotice = $state<string | null>(null);
   let promptTipOpen = $state(false);
   let exporting = $state(false);
@@ -222,10 +235,8 @@
     if (showing) {
       const token = ++motion;
       closing = false;
-      section = startSection;
       void loadDropbox();
       if (!node.open) {
-        showPane = narrow && preferPane;
         const reduced = reducedMotion();
         shown = reduced;
         node.showModal();
@@ -239,10 +250,31 @@
     }
     if (node.open && !closing) {
       apiKey = "";
-      wizardOpen = false;
       closeWipe();
       void hide(node);
     }
+  });
+
+  $effect(() => {
+    if (!open) {
+      return;
+    }
+    section = startSection;
+    showPane = narrow && preferPane;
+  });
+
+  $effect(() => {
+    if (wipeOpen) {
+      wipeWord = "";
+      void tick().then(() => {
+        if (wipeDialog && !wipeDialog.open) {
+          wipeDialog.showModal();
+        }
+        wipeInput?.focus();
+      });
+      return;
+    }
+    closeWipe();
   });
 
   function reducedMotion(): boolean {
@@ -324,17 +356,16 @@
   }
 
   function chooseSection(id: SectionId) {
-    section = id;
     if (!narrow) {
+      onswap({ kind: "settings", section: id, pane: false });
       return;
     }
-    showPane = true;
+    onplace({ kind: "settings", section: id, pane: true });
     void tick().then(() => backButton?.focus());
   }
 
   function back() {
-    showPane = false;
-    void tick().then(() => focusCurrent());
+    onleave();
   }
 
   function cancel(event: Event) {
@@ -343,7 +374,7 @@
       back();
       return;
     }
-    onclose();
+    onclosetab();
   }
 
   function outside(event: MouseEvent) {
@@ -354,7 +385,7 @@
     if (event.target === surface || surface.contains(event.target)) {
       return;
     }
-    onclose();
+    onclosetab();
   }
 
   $effect(() => {
@@ -434,17 +465,19 @@
   }
 
   function openWipe() {
-    wipeWord = "";
-    void tick().then(() => {
-      wipeDialog?.showModal();
-      wipeInput?.focus();
-    });
+    onplace({ kind: "wipe" });
   }
 
   function closeWipe() {
     wipeWord = "";
     if (wipeDialog?.open) {
       wipeDialog.close();
+    }
+  }
+
+  function dismissWipe() {
+    if (!wiping) {
+      onleave();
     }
   }
 
@@ -456,7 +489,7 @@
     libraryNotice = null;
     try {
       await api.clearLibrary();
-      closeWipe();
+      onleave();
       libraryNotice = "Все фильмы стёрты.";
       onlibrary();
     } catch (caught) {
@@ -492,7 +525,7 @@
         class="ghost icon-button settings-close"
         type="button"
         aria-label="Закрыть"
-        onclick={onclose}
+        onclick={onclosetab}
       >
         <X class="icon" aria-hidden="true" />
       </button>
@@ -634,7 +667,7 @@
           <section class="library-block">
             <h3>Импорт</h3>
             <p class="source-path">Импорт заменяет библиотеку.</p>
-            <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => (wizardOpen = true)}>
+            <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => onplace({ kind: "import", step: 1 })}>
               Импортировать
             </button>
             <div class="import-prompt-row">
@@ -721,8 +754,11 @@
 </dialog>
 <ImportWizard
   open={wizardOpen}
+  step={wizardStep}
   bind:busy={importing}
-  onclose={() => (wizardOpen = false)}
+  onstep={(step) => onplace({ kind: "import", step })}
+  onclose={onclosesettings}
+  onback={onleave}
   onimported={() => {
     libraryNotice = "Библиотека обновлена.";
     onlibrary();
@@ -735,7 +771,7 @@
   oncancel={(event) => {
     event.preventDefault();
     if (!wiping) {
-      closeWipe();
+      dismissWipe();
     }
   }}
 >
@@ -756,7 +792,7 @@
       aria-label="Подтверждение удаления"
     />
     <div class="picker-actions">
-      <button class="ghost" type="button" disabled={wiping} onclick={closeWipe}>Нет</button>
+      <button class="ghost" type="button" disabled={wiping} onclick={dismissWipe}>Нет</button>
       <button class="primary" type="submit" disabled={wiping || wipeWord.trim() !== "уверен"}>Да</button>
     </div>
   </form>

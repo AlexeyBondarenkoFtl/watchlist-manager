@@ -16,6 +16,7 @@
   } from "$lib/filters";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
+  import type { Overlay } from "$lib/place";
 
   let {
     generation,
@@ -25,9 +26,12 @@
     tags,
     pickedId,
     pickStamp,
+    overlay = null,
     onmovies,
     onchange,
     onrate,
+    onplace,
+    onleave,
     active = true,
   }: {
     generation: number;
@@ -37,9 +41,12 @@
     tags: string[];
     pickedId: string | null;
     pickStamp: number;
+    overlay?: Overlay | null;
     onmovies: (movies: Movie[]) => void;
     onchange: (filters: ActiveFilter[]) => void;
     onrate: (movie: Movie) => void;
+    onplace: (overlay: Overlay) => void;
+    onleave: () => void;
     active?: boolean;
   } = $props();
 
@@ -108,7 +115,14 @@
   }
 
   $effect(() => {
-    if (active) {
+    if (!active) {
+      selected = null;
+      origin = null;
+      return;
+    }
+    if (overlay?.kind === "card" && overlay.source === "collection") {
+      const movie = movies.find((item) => item.id === overlay.movieId) ?? null;
+      selected = movie;
       return;
     }
     selected = null;
@@ -147,6 +161,7 @@
     button.scrollIntoView({ block: "nearest" });
     origin = button;
     selected = movie;
+    onplace({ kind: "card", source: "collection", movieId: movie.id });
   });
 
   function chooseSort(key: SortKey) {
@@ -165,11 +180,13 @@
     }
     origin = button;
     selected = movie;
+    onplace({ kind: "card", source: "collection", movieId: movie.id });
   }
 
   function close() {
     selected = null;
     origin = null;
+    onleave();
   }
 
   function replace(id: string, watched: boolean) {
@@ -183,6 +200,7 @@
     movies = movies.filter((item) => item.id !== movie.id);
     if (selected?.id === movie.id) {
       selected = null;
+      onleave();
     }
     reload();
   }

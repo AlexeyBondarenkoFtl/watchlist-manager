@@ -70,13 +70,19 @@ tags:
 
   let {
     open,
+    step = 1,
     busy = $bindable(false),
     onclose,
+    onback,
+    onstep,
     onimported,
   }: {
     open: boolean;
+    step?: 1 | 2 | 3;
     busy?: boolean;
     onclose: () => void;
+    onback: () => void;
+    onstep: (step: 1 | 2 | 3) => void;
     onimported: () => void;
   } = $props();
 
@@ -84,7 +90,6 @@ tags:
   let fileInput = $state<HTMLInputElement | null>(null);
   let folderInput = $state<HTMLInputElement | null>(null);
   let pasteField = $state<HTMLTextAreaElement | null>(null);
-  let step = $state<1 | 2 | 3>(1);
   let format = $state<FormatId | null>(null);
   let files = $state<TransferFile[]>([]);
   let pasted = $state("");
@@ -124,7 +129,6 @@ tags:
   });
 
   function reset() {
-    step = 1;
     format = null;
     files = [];
     pasted = "";
@@ -153,16 +157,15 @@ tags:
       return;
     }
     error = null;
-    if (step === 3) {
-      step = 2;
+    onback();
+  }
+
+  $effect(() => {
+    if (step < 3) {
       preview = null;
       progress = null;
-      return;
     }
-    if (step === 2) {
-      step = 1;
-    }
-  }
+  });
 
   function choose(id: FormatId) {
     if (format !== id) {
@@ -175,7 +178,7 @@ tags:
 
   async function next() {
     if (step === 1 && kind !== null) {
-      step = 2;
+      onstep(2);
       error = null;
       await tick();
       if (kind === "list") {
@@ -224,7 +227,7 @@ tags:
     error = null;
     preview = null;
     progress = { done: 0, total: 0 };
-    step = 3;
+    onstep(3);
     try {
       const incoming = filesForImport(kind, files);
       preview = await api.prepareImport(kind, incoming, kind === "list" ? pasted : "", (report) => {

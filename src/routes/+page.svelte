@@ -16,12 +16,22 @@
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
   import { pickQuote } from "$lib/quotes";
+  import {
+    hrefForTab,
+    readStamp,
+    samePlace,
+    tabFromHash,
+    tabPlace,
+    writeState,
+    type Overlay,
+    type Place,
+    type Stamp,
+    type Tab,
+  } from "$lib/place";
   import RateTab from "$lib/RateTab.svelte";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
   import StatsTab from "$lib/StatsTab.svelte";
   import SyncStatus from "$lib/SyncStatus.svelte";
-
-  type Tab = "list" | "random" | "rate" | "stats";
 
   const diceFaces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6];
 
@@ -38,10 +48,12 @@
     { id: "stats", label: "Статистика", icon: ChartBar },
   ]);
 
-  let tab = $state<Tab>("list");
-  let randomSeen = $state(false);
-  let rateSeen = $state(false);
-  let statsSeen = $state(false);
+  const startTab = tabFromHash(window.location.hash);
+  let tab = $state<Tab>(startTab);
+  let place = $state<Place>(tabPlace(startTab));
+  let randomSeen = $state(startTab === "random");
+  let rateSeen = $state(startTab === "rate");
+  let statsSeen = $state(startTab === "stats");
   let ratePick = $state<Movie | null>(null);
   let rateStamp = $state(0);
   let generation = $state(0);
@@ -73,7 +85,14 @@
     }
   });
 
+  let stamp: Stamp = { seq: 0, depth: 0, place: tabPlace("list") };
+  let trail: Stamp[] = [stamp];
+
   onMount(() => {
+    window.history.scrollRestoration = "manual";
+    bootPlace();
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onHash);
     const stop = api.watchDropbox((report) => {
       if (report.libraryChanged) {
         generation += 1;
@@ -98,6 +117,8 @@
     return () => {
       stop();
       stopStatus();
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onHash);
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("online", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
@@ -109,8 +130,8 @@
     try {
       if (params.has("code") || params.has("error")) {
         dropbox = await api.finishDropboxConnect(window.location.search);
-        const clean = `${window.location.pathname}${window.location.hash}`;
-        window.history.replaceState(null, "", clean);
+        const clean = hrefForTab(place.tab, window.location.pathname, "");
+        window.history.replaceState(writeState(stamp, window.history.state), "", clean);
         generation += 1;
         openSettings("sync", true);
       } else {
@@ -151,9 +172,7 @@
   }
 
   function openSettings(section: "library" | "sync" | "integrations" = "library", pane = false) {
-    settingsSection = section;
-    settingsPane = pane;
-    settingsOpen = true;
+    go({ tab: place.tab, overlay: { kind: "settings", section, pane } });
   }
 
   async function refreshKinopoisk() {
@@ -191,17 +210,144 @@
     return statsScreen;
   }
 
-  function openTab(id: Tab) {
-    if (id === "random") {
-      randomFace = rollFace();
+  function bootPlace() {
+    const held = readStamp(window.history.state);
+    const next = tabPlace(held?.place.tab ?? tabFromHash(window.location.hash));
+    stamp = { seq: 0, depth: 0, place: next };
+    trail = [stamp];
+    window.history.replaceState(
+      writeState(stamp, window.history.state),
+      "",
+      hrefForTab(next.tab, window.location.pathname, window.location.search),
+    );
+    applyPlace(next);
+  }
+
+  function currentUrl(id: Tab): string {
+    return hrefForTab(id, window.location.pathname, window.location.search);
+  }
+
+  function remember(next: Stamp) {
+    stamp = next;
+    trail = trail.filter((item) => item.seq < next.seq);
+    trail.push(next);
+  }
+
+  function commit(mode: "push" | "replace", next: Place) {
+    const held: Stamp = {
+      seq: mode === "replace" ? stamp.seq : stamp.seq + 1,
+      depth: next.overlay === null ? 0 : mode === "replace" ? stamp.depth : stamp.depth + 1,
+      place: next,
+    };
+    const state = writeState(held, window.history.state);
+    if (mode === "push") {
+      window.history.pushState(state, "", currentUrl(next.tab));
+    } else {
+      window.history.replaceState(state, "", currentUrl(next.tab));
     }
-    if (id === tab) {
+    remember(held);
+    applyPlace(next);
+  }
+
+  function go(next: Place) {
+    if (samePlace(place, next)) {
       return;
     }
-    const current = screenNode();
-    if (current) {
-      scrollPlace[tab] = current.scrollTop;
+    commit("push", next);
+  }
+
+  function swap(next: Place) {
+    if (samePlace(place, next)) {
+      return;
     }
+    commit("replace", next);
+  }
+
+  function leave() {
+    if (stamp.depth > 0) {
+      window.history.back();
+    }
+  }
+
+  function leaveToTab() {
+    if (stamp.depth > 0) {
+      window.history.go(-stamp.depth);
+    }
+  }
+
+  function leaveToSettings() {
+    const target = [...trail].reverse().find((item) => item.place.overlay?.kind === "settings");
+    if (target === undefined) {
+      leave();
+      return;
+    }
+    const delta = target.seq - stamp.seq;
+    if (delta !== 0) {
+      window.history.go(delta);
+    }
+  }
+
+  function applyPlace(next: Place) {
+    if (next.tab === "random" && tab !== "random") {
+      randomFace = rollFace();
+    }
+    if (next.tab !== tab) {
+      showTab(next.tab);
+    } else {
+      markSeen(next.tab);
+    }
+    place = next;
+    applySettings(next.overlay);
+  }
+
+  function applySettings(overlay: Overlay | null) {
+    if (overlay?.kind === "settings") {
+      settingsSection = overlay.section;
+      settingsPane = overlay.pane;
+      settingsOpen = true;
+      return;
+    }
+    if (overlay?.kind === "import" || overlay?.kind === "wipe") {
+      settingsOpen = true;
+      return;
+    }
+    settingsOpen = false;
+    settingsSection = "library";
+    settingsPane = false;
+  }
+
+  function onPop() {
+    const held = readStamp(window.history.state);
+    if (held !== null) {
+      stamp = held;
+      trail = trail.filter((item) => item.seq <= held.seq);
+      if (!trail.some((item) => item.seq === held.seq)) {
+        trail.push(held);
+      }
+      applyPlace(held.place);
+      return;
+    }
+    const next = tabPlace(tabFromHash(window.location.hash));
+    stamp = { seq: stamp.seq, depth: 0, place: next };
+    trail = trail.filter((item) => item.seq < stamp.seq);
+    trail.push(stamp);
+    window.history.replaceState(writeState(stamp, window.history.state), "", currentUrl(next.tab));
+    applyPlace(next);
+  }
+
+  function onHash() {
+    const id = tabFromHash(window.location.hash);
+    if (id === place.tab) {
+      return;
+    }
+    const next = tabPlace(id);
+    stamp = { seq: stamp.seq + 1, depth: 0, place: next };
+    remember(stamp);
+    window.history.replaceState(writeState(stamp, window.history.state), "", currentUrl(id));
+    applyPlace(next);
+  }
+
+  function markSeen(id: Tab) {
     if (id === "random") {
       randomSeen = true;
     } else if (id === "rate") {
@@ -209,6 +355,14 @@
     } else if (id === "stats") {
       statsSeen = true;
     }
+  }
+
+  function showTab(id: Tab) {
+    const current = screenNode();
+    if (current) {
+      scrollPlace[tab] = current.scrollTop;
+    }
+    markSeen(id);
     tab = id;
     // Show the screen and put its scroll back before the browser paints the switch.
     flushSync();
@@ -218,10 +372,25 @@
     }
   }
 
+  function openTabLink(id: Tab, event: MouseEvent) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    if (id === "random") {
+      randomFace = rollFace();
+    }
+    go(tabPlace(id));
+  }
+
+  function placeOverlay(overlay: Overlay) {
+    go({ tab: place.tab, overlay });
+  }
+
   function rateMovie(movie: Movie) {
     ratePick = movie;
     rateStamp += 1;
-    openTab("rate");
+    go(tabPlace("rate"));
   }
 
   async function loadPosters() {
@@ -286,18 +455,18 @@
     <nav class="tabs" aria-label="Разделы">
       {#each tabs as item}
         {@const Icon = item.icon}
-        <button
+        <a
           class="tab"
-          type="button"
+          href={hrefForTab(item.id, "", "")}
           aria-current={tab === item.id ? "page" : undefined}
-          onclick={() => openTab(item.id)}
+          onclick={(event) => openTabLink(item.id, event)}
         >
           <Icon class="icon icon-nav" aria-hidden="true" />
           <span class="tab-copy">{item.label}</span>
           {#if item.narrow}
             <span class="tab-narrow">{item.narrow}</span>
           {/if}
-        </button>
+        </a>
       {/each}
       <div class="sidebar-foot">
         <SyncStatus {dropbox} onclick={() => openSettings("sync", true)} />
@@ -322,9 +491,12 @@
         {generation}
         {posterRevision}
         shown={tab === "list"}
+        overlay={place.overlay}
         kinopoiskEnabled={kinopoisk === "connected" && !settingsOpen}
         oninvalidkey={() => (kinopoisk = "invalid")}
         onrate={rateMovie}
+        onplace={placeOverlay}
+        onleave={leave}
       />
     </div>
     {#if randomSeen}
@@ -334,7 +506,15 @@
         inert={tab !== "random" ? true : undefined}
         bind:this={randomScreen}
       >
-        <RandomTab {generation} {posterRevision} shown={tab === "random"} onrate={rateMovie} />
+        <RandomTab
+          {generation}
+          {posterRevision}
+          shown={tab === "random"}
+          overlay={place.overlay}
+          onrate={rateMovie}
+          onplace={placeOverlay}
+          onleave={leave}
+        />
       </div>
     {/if}
     {#if rateSeen}
@@ -344,7 +524,15 @@
         inert={tab !== "rate" ? true : undefined}
         bind:this={rateScreen}
       >
-        <RateTab generation={generation + posterRevision} shown={tab === "rate"} {ratePick} {rateStamp} />
+        <RateTab
+          generation={generation + posterRevision}
+          shown={tab === "rate"}
+          overlay={place.overlay}
+          {ratePick}
+          {rateStamp}
+          onplace={placeOverlay}
+          onleave={leave}
+        />
       </div>
     {/if}
     {#if statsSeen}
@@ -373,10 +561,11 @@
   {progress}
   {posterNotice}
   onposters={() => void loadPosters()}
-  onclose={() => {
-    settingsOpen = false;
-    settingsSection = "library";
-    settingsPane = false;
-  }}
+  overlay={place.overlay}
+  onplace={placeOverlay}
+  onswap={(overlay) => swap({ tab: place.tab, overlay })}
+  onleave={leave}
+  onclosetab={leaveToTab}
+  onclosesettings={leaveToSettings}
   onlibrary={libraryChanged}
 />
