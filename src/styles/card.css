@@ -111,9 +111,12 @@
 }
 
 /* WebKit can leave the away face painted over the near one. Hide it after the card is edge-on.
-   Grid cards have no back face, and a delayed reveal would blank the card when the dialog returns it. */
+   The turn uses ease, which reaches the edge before half the duration. A half-duration delay
+   leaves both faces hidden for a moment: the outgoing face is already past the edge, and the
+   incoming face is still waiting. Grid cards have no back face, and a delayed reveal would
+   blank the card when the dialog returns it. */
 .card-flip:has(.card-face-back) > .card-face {
-  transition: visibility 0s linear 0.3s;
+  transition: visibility 0s linear 0.18s;
 }
 
 .card-flip:not(.is-flipped) > .card-face-back,

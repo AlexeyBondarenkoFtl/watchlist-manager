@@ -814,7 +814,8 @@
 }
 
 .reel.is-live .reel-cell.is-result .card-flip > .card-face {
-  transition: visibility 0s linear 0.35s;
+  /* The result turn is 0.7s ease, so the edge is at about 0.21s. */
+  transition: visibility 0s linear 0.21s;
 }
 
 .reel.is-live .reel-cell.is-outgoing .card-flip {
@@ -822,7 +823,8 @@
 }
 
 .reel.is-live .reel-cell.is-outgoing .card-flip > .card-face {
-  transition: visibility 0s linear 0.16s;
+  /* The outgoing turn is 0.32s on its own curve, so the edge is at about 0.11s. */
+  transition: visibility 0s linear 0.12s;
 }
 
 .reel:hover,
