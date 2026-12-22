@@ -35,6 +35,13 @@
     return `${angles[pattern] ?? 18}deg`;
   }
 
+  // A cached poster is already complete on mount. Waiting for load leaves one frame of the empty face.
+  function revealPoster(node: HTMLImageElement): void {
+    if (node.complete && node.naturalWidth > 0) {
+      node.classList.add("is-loaded");
+    }
+  }
+
   // The angle is written on the stage so the tilt and the foil share it without rerendering the card.
   // The rect is the stage, not the card: the card's box moves as it turns.
   function tilt(event: PointerEvent) {
@@ -210,6 +217,7 @@
                         loading="lazy"
                         referrerpolicy="no-referrer"
                         draggable="false"
+                        use:revealPoster
                         onload={(event) => event.currentTarget.classList.add("is-loaded")}
                         onerror={(event) => event.currentTarget.classList.remove("is-loaded")}
                       />
