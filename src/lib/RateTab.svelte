@@ -74,7 +74,6 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   let saving = $state(false);
-  let saved = $state(false);
   let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
 
@@ -85,7 +84,6 @@
   let turnTimer = 0;
   let epoch = 0;
   let saveToken = 0;
-  let savedTimer = 0;
   let clearing = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
@@ -120,7 +118,6 @@
   $effect(() => {
     return () => {
       window.clearTimeout(clearTimer);
-      window.clearTimeout(savedTimer);
     };
   });
 
@@ -395,8 +392,6 @@
       return;
     }
     epoch += 1;
-    saved = false;
-    window.clearTimeout(savedTimer);
     query = "";
     menuOpen = false;
     active = 0;
@@ -606,17 +601,6 @@
     void persist();
   }
 
-  function showSaved() {
-    saved = false;
-    window.clearTimeout(savedTimer);
-    requestAnimationFrame(() => {
-      saved = true;
-      savedTimer = window.setTimeout(() => {
-        saved = false;
-      }, 1600);
-    });
-  }
-
   async function roll() {
     if (busy) {
       return;
@@ -678,7 +662,6 @@
         paint(updated);
       }
       error = null;
-      showSaved();
     } catch (caught) {
       if (token !== saveToken || stamp !== epoch) {
         return;
@@ -963,7 +946,6 @@
       {/each}
     </div>
     <p class="rarity-current">{rarityName}</p>
-    <p class="rate-saved" class:is-on={saved} aria-live="polite">{saved ? "Сохранено" : ""}</p>
   </div>
   {#if error}
     <p class="banner">{error}</p>
