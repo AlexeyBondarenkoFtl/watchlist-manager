@@ -154,8 +154,59 @@ option {
   gap: 4px;
 }
 
-.tab-settings {
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin-top: auto;
+}
+
+.sync-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  text-align: left;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sync-status.is-warn {
+  color: var(--warn);
+}
+
+.sync-status.is-problem {
+  color: var(--accent);
+}
+
+.sync-status .icon {
+  margin-top: 1px;
+  color: currentColor;
+}
+
+.sync-status-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sync-status-title,
+.sync-status-detail {
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+}
+
+.sync-status-detail {
+  color: var(--muted);
+}
+
+.sync-status-dot {
+  display: none;
 }
 
 .tab {
@@ -301,6 +352,37 @@ option {
     white-space: nowrap;
   }
 
+  .sidebar-foot {
+    flex: none;
+    flex-direction: row;
+    margin-top: 0;
+  }
+
+  .sync-status {
+    position: relative;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .sync-status-copy {
+    display: none;
+  }
+
+  .sync-status-dot {
+    display: block;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
   .tab-settings {
     justify-content: center;
     width: 44px;
@@ -324,7 +406,7 @@ option {
     height: 16px;
   }
 
-  .tab-settings {
+  .sidebar-foot {
     margin-top: 0;
   }
 

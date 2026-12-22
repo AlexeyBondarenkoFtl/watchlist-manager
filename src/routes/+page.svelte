@@ -10,13 +10,14 @@
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
   import { flushSync, onMount } from "svelte";
-  import { api, ApiError, type ImportReport, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
+  import { api, ApiError, type DropboxLink, type ImportReport, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
   import { pickQuote } from "$lib/quotes";
   import RateTab from "$lib/RateTab.svelte";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
+  import SyncStatus from "$lib/SyncStatus.svelte";
   import { readTransfer, saveZip } from "$lib/transfer";
 
   type Tab = "list" | "random" | "rate";
@@ -44,6 +45,7 @@
   let posterRevision = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
+  let settingsSection = $state<"appearance" | "sync">("appearance");
   let kinopoisk = $state<KinopoiskStatus>("off");
   let kinopoiskError = $state<string | null>(null);
   let importing = $state(false);
@@ -51,6 +53,15 @@
   let progress = $state<PosterProgress | null>(null);
   let posterNotice = $state("");
   let showPosterNotice = $state(false);
+  let dropbox = $state<DropboxLink>({
+    link: "off",
+    choicePending: false,
+    conflicts: [],
+    activity: "idle",
+    pending: 0,
+    lastSyncedAt: null,
+    problem: null,
+  });
 
   $effect(() => {
     if (showPosterNotice) {
@@ -60,12 +71,100 @@
   });
 
   onMount(() => {
-    void api.kinopoiskStatus().then((status) => {
-      kinopoisk = status;
-    }).catch((caught) => {
-      kinopoiskError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    const stop = api.watchDropbox((report) => {
+      if (report.libraryChanged) {
+        generation += 1;
+      }
+      if (report.settingsChanged) {
+        void refreshKinopoisk();
+      }
+      void refreshDropbox();
     });
+    const stopStatus = api.watchDropboxStatus(() => {
+      void refreshDropbox();
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void pullDropbox();
+      }
+    };
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    void startDropbox();
+    return () => {
+      stop();
+      stopStatus();
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
+
+  async function startDropbox() {
+    const params = new URLSearchParams(window.location.search);
+    try {
+      if (params.has("code") || params.has("error")) {
+        dropbox = await api.finishDropboxConnect(window.location.search);
+        const clean = `${window.location.pathname}${window.location.hash}`;
+        window.history.replaceState(null, "", clean);
+        generation += 1;
+        openSettings("sync");
+      } else {
+        await pullDropbox();
+      }
+      await refreshKinopoisk();
+      await refreshDropbox();
+      if (dropbox.choicePending || dropbox.conflicts.length > 0) {
+        openSettings("sync");
+      }
+    } catch {
+      await refreshDropbox();
+      await refreshKinopoisk();
+    }
+  }
+
+  async function pullDropbox() {
+    try {
+      const report = await api.syncDropbox();
+      if (report.libraryChanged) {
+        generation += 1;
+      }
+      if (report.settingsChanged) {
+        await refreshKinopoisk();
+      }
+      await refreshDropbox();
+    } catch {
+      await refreshDropbox();
+    }
+  }
+
+  async function refreshDropbox() {
+    try {
+      dropbox = await api.dropboxStatus();
+    } catch {
+      // The widget keeps the last known Dropbox status if this read fails.
+    }
+  }
+
+  function openSettings(section: "appearance" | "sync" = "appearance") {
+    settingsSection = section;
+    settingsOpen = true;
+  }
+
+  async function refreshKinopoisk() {
+    try {
+      kinopoisk = await api.kinopoiskStatus();
+    } catch (caught) {
+      kinopoiskError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
+  function libraryChanged() {
+    generation += 1;
+    void refreshDropbox();
+    void refreshKinopoisk();
+  }
 
   const quote = pickQuote();
   let listScreen = $state<HTMLDivElement | null>(null);
@@ -229,18 +328,21 @@
           {/if}
         </button>
       {/each}
-      <button
-        class="tab tab-settings"
-        type="button"
-        aria-label="Настройки"
-        aria-haspopup="dialog"
-        aria-expanded={settingsOpen}
-        aria-controls="settings-dialog"
-        onclick={() => (settingsOpen = true)}
-      >
-        <Cog class="icon icon-nav" aria-hidden="true" />
-        <span class="tab-copy">Настройки</span>
-      </button>
+      <div class="sidebar-foot">
+        <SyncStatus {dropbox} onclick={() => openSettings("sync")} />
+        <button
+          class="tab tab-settings"
+          type="button"
+          aria-label="Настройки"
+          aria-haspopup="dialog"
+          aria-expanded={settingsOpen}
+          aria-controls="settings-dialog"
+          onclick={() => openSettings()}
+        >
+          <Cog class="icon icon-nav" aria-hidden="true" />
+          <span class="tab-copy">Настройки</span>
+        </button>
+      </div>
     </nav>
   </aside>
   <main class="content">
@@ -281,6 +383,7 @@
 {/if}
 <SettingsDialog
   open={settingsOpen}
+  startSection={settingsSection}
   {notice}
   bind:kinopoisk
   bind:kinopoiskError
@@ -289,7 +392,11 @@
   {progress}
   {posterNotice}
   onposters={() => void loadPosters()}
-  onclose={() => (settingsOpen = false)}
+  onclose={() => {
+    settingsOpen = false;
+    settingsSection = "appearance";
+  }}
   onfiles={(input) => void takeFiles(input)}
   onexport={() => void exportLibrary()}
+  onlibrary={libraryChanged}
 />
