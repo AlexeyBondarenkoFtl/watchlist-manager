@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChartBar from "@lucide/svelte/icons/chart-bar";
   import Cog from "@lucide/svelte/icons/cog";
   import Dice1 from "@lucide/svelte/icons/dice-1";
   import Dice2 from "@lucide/svelte/icons/dice-2";
@@ -17,9 +18,10 @@
   import { pickQuote } from "$lib/quotes";
   import RateTab from "$lib/RateTab.svelte";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
+  import StatsTab from "$lib/StatsTab.svelte";
   import SyncStatus from "$lib/SyncStatus.svelte";
 
-  type Tab = "list" | "random" | "rate";
+  type Tab = "list" | "random" | "rate" | "stats";
 
   const diceFaces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6];
 
@@ -33,11 +35,13 @@
     { id: "list", label: "Фильмы", icon: Videotape },
     { id: "random", label: "Случайный фильм", narrow: "Случайный", icon: randomFace },
     { id: "rate", label: "Оценка", icon: SquareStar },
+    { id: "stats", label: "Статистика", icon: ChartBar },
   ]);
 
   let tab = $state<Tab>("list");
   let randomSeen = $state(false);
   let rateSeen = $state(false);
+  let statsSeen = $state(false);
   let ratePick = $state<Movie | null>(null);
   let rateStamp = $state(0);
   let generation = $state(0);
@@ -170,8 +174,9 @@
   let listScreen = $state<HTMLDivElement | null>(null);
   let randomScreen = $state<HTMLDivElement | null>(null);
   let rateScreen = $state<HTMLDivElement | null>(null);
+  let statsScreen = $state<HTMLDivElement | null>(null);
   // `hidden` drops scrollTop, so each screen keeps the place it had when it was left.
-  const scrollPlace: Record<Tab, number> = { list: 0, random: 0, rate: 0 };
+  const scrollPlace: Record<Tab, number> = { list: 0, random: 0, rate: 0, stats: 0 };
 
   function screenNode(): HTMLDivElement | null {
     if (tab === "list") {
@@ -180,7 +185,10 @@
     if (tab === "random") {
       return randomScreen;
     }
-    return rateScreen;
+    if (tab === "rate") {
+      return rateScreen;
+    }
+    return statsScreen;
   }
 
   function openTab(id: Tab) {
@@ -198,6 +206,8 @@
       randomSeen = true;
     } else if (id === "rate") {
       rateSeen = true;
+    } else if (id === "stats") {
+      statsSeen = true;
     }
     tab = id;
     // Show the screen and put its scroll back before the browser paints the switch.
@@ -335,6 +345,16 @@
         bind:this={rateScreen}
       >
         <RateTab generation={generation + posterRevision} shown={tab === "rate"} {ratePick} {rateStamp} />
+      </div>
+    {/if}
+    {#if statsSeen}
+      <div
+        class="screen"
+        hidden={tab !== "stats"}
+        inert={tab !== "stats" ? true : undefined}
+        bind:this={statsScreen}
+      >
+        <StatsTab {generation} shown={tab === "stats"} />
       </div>
     {/if}
   </main>

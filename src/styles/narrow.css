@@ -298,6 +298,28 @@
     height: 44px;
   }
 
+  .stats-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-metric,
+  .stats-card {
+    padding: 16px 14px 14px;
+  }
+
+  .stats-metric-value {
+    font-size: 28px;
+  }
+
+  .stats-score {
+    grid-template-columns: 48px minmax(0, 1fr) 1.8em 2.8em;
+    gap: 8px;
+  }
+
+  .stats-rarity {
+    grid-template-columns: 96px minmax(0, 1fr) 1.8em 2.8em;
+  }
+
   .rate-scene {
     overflow: clip;
   }

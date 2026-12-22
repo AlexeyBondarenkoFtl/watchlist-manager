@@ -818,6 +818,253 @@
   z-index: 2;
 }
 
+.stats-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stats-metric,
+.stats-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.stats-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px 16px;
+}
+
+.stats-metric-label,
+.stats-card-note,
+.stats-score-share {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+}
+
+.stats-metric-value,
+.stats-progress-value {
+  margin: 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 600;
+  font-synthesis: none;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.stats-metric-value {
+  font-size: 32px;
+}
+
+.stats-metric-value.is-watched {
+  color: var(--score-10);
+}
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 18px 16px;
+}
+
+.stats-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stats-card h3 {
+  margin: 0;
+  font-size: var(--text-movie-size);
+  font-weight: var(--text-movie-weight);
+  line-height: 1.25;
+}
+
+.stats-progress-value {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.stats-progress,
+.stats-score-track {
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+}
+
+.stats-progress {
+  height: 12px;
+}
+
+.stats-progress-fill,
+.stats-score-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.38s ease-out;
+}
+
+.stats-progress-fill {
+  background: var(--accent);
+}
+
+.stats-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-score {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 2.2em 3.2em;
+  align-items: center;
+  gap: 10px;
+}
+
+.stats-score .tag {
+  justify-content: center;
+}
+
+.stats-score-track {
+  height: 10px;
+}
+
+.stats-score-fill.rating-1 {
+  background: var(--score-1);
+}
+
+.stats-score-fill.rating-2 {
+  background: var(--score-2);
+}
+
+.stats-score-fill.rating-3 {
+  background: var(--score-3);
+}
+
+.stats-score-fill.rating-4 {
+  background: var(--score-4);
+}
+
+.stats-score-fill.rating-5 {
+  background: var(--score-5);
+}
+
+.stats-score-fill.rating-6 {
+  background: var(--score-6);
+}
+
+.stats-score-fill.rating-7 {
+  background: var(--score-7);
+}
+
+.stats-score-fill.rating-8 {
+  background: var(--score-8);
+}
+
+.stats-score-fill.rating-9 {
+  background: var(--score-9);
+}
+
+.stats-score-fill.rating-10 {
+  background: var(--score-10);
+}
+
+.stats-rarity {
+  grid-template-columns: 108px minmax(0, 1fr) 2.2em 3.2em;
+}
+
+.stats-rarity-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-badge-size);
+  font-weight: var(--text-badge-weight);
+  line-height: 1.2;
+}
+
+.stats-rarity-name .rarity-mark {
+  width: 14px;
+  height: 14px;
+}
+
+.stats-rarity-name.rarity-common {
+  color: var(--muted);
+}
+
+.stats-score-fill.rarity-common {
+  background: var(--muted);
+}
+
+.stats-rarity-name.rarity-uncommon {
+  color: var(--clay);
+}
+
+.stats-score-fill.rarity-uncommon {
+  background: var(--clay);
+}
+
+.stats-rarity-name.rarity-rare {
+  color: var(--metal-copper);
+}
+
+.stats-score-fill.rarity-rare {
+  background: var(--metal-copper);
+}
+
+.stats-rarity-name.rarity-holo_rare {
+  color: var(--foil-4);
+}
+
+.stats-score-fill.rarity-holo_rare {
+  background: linear-gradient(90deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5));
+}
+
+.stats-rarity-name.rarity-ultra_rare {
+  color: var(--ultra-hi);
+}
+
+.stats-score-fill.rarity-ultra_rare {
+  background: var(--ultra-hi);
+}
+
+.stats-rarity-name.rarity-secret_rare {
+  color: var(--secret-gold);
+}
+
+.stats-score-fill.rarity-secret_rare {
+  background: var(--secret-gold);
+}
+
+.stats-score-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--text-body-weight-medium);
+  text-align: right;
+}
+
+.stats-score-share {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-progress-fill,
+  .stats-score-fill {
+    transition: none;
+  }
+}
+
 @media (max-width: 720px) {
   .random-scene {
     --scene-x: 16px;
