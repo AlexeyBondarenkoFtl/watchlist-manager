@@ -49,6 +49,10 @@
   .settings-actions button {
     min-height: 44px;
   }
+
+  .sync-versions {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {

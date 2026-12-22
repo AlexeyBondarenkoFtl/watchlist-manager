@@ -10,7 +10,15 @@
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { api, ApiError, type KinopoiskStatus, type PosterProgress } from "$lib/api";
+  import {
+    api,
+    ApiError,
+    type ConflictChoice,
+    type DropboxLink,
+    type KinopoiskStatus,
+    type LibraryChoice,
+    type PosterProgress,
+  } from "$lib/api";
   import { messageFor } from "$lib/messages";
 
   type SectionId = "appearance" | "exchange" | "sync" | "integrations";
@@ -24,6 +32,7 @@
 
   let {
     open,
+    startSection = "appearance",
     notice,
     kinopoisk = $bindable(),
     kinopoiskError = $bindable(),
@@ -35,8 +44,10 @@
     onclose,
     onfiles,
     onexport,
+    onlibrary,
   }: {
     open: boolean;
+    startSection?: SectionId;
     notice: string | null;
     kinopoisk: KinopoiskStatus;
     kinopoiskError: string | null;
@@ -48,6 +59,7 @@
     onclose: () => void;
     onfiles: (input: HTMLInputElement) => void;
     onexport: () => void;
+    onlibrary: () => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -59,6 +71,17 @@
   let section = $state<SectionId>("appearance");
   let apiKey = $state("");
   let checking = $state(false);
+  let dropbox = $state<DropboxLink>({
+    link: "off",
+    choicePending: false,
+    conflicts: [],
+    activity: "idle",
+    pending: 0,
+    lastSyncedAt: null,
+    problem: null,
+  });
+  let dropboxError = $state<string | null>(null);
+  let dropboxBusy = $state(false);
   let narrow = $state(false);
   let shown = $state(false);
   // A narrow window cannot hold the section list beside the section.
@@ -68,6 +91,94 @@
   let motion = 0;
 
   const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
+
+  async function loadDropbox() {
+    try {
+      dropbox = await api.dropboxStatus();
+      dropboxError = null;
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
+  async function connectDropbox() {
+    if (dropboxBusy) {
+      return;
+    }
+    dropboxBusy = true;
+    dropboxError = null;
+    try {
+      window.location.assign(await api.beginDropboxConnect(window.location.origin));
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+      dropboxBusy = false;
+    }
+  }
+
+  async function disconnectDropbox() {
+    if (dropboxBusy) {
+      return;
+    }
+    dropboxBusy = true;
+    dropboxError = null;
+    try {
+      await api.disconnectDropbox();
+      await loadDropbox();
+      onlibrary();
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      dropboxBusy = false;
+    }
+  }
+
+  async function chooseLibrary(choice: LibraryChoice) {
+    if (dropboxBusy) {
+      return;
+    }
+    dropboxBusy = true;
+    dropboxError = null;
+    try {
+      const report = await api.chooseDropboxLibrary(choice);
+      await loadDropbox();
+      if (report.libraryChanged || report.settingsChanged) {
+        onlibrary();
+      }
+      if (report.settingsChanged) {
+        kinopoisk = await api.kinopoiskStatus();
+      }
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      dropboxBusy = false;
+    }
+  }
+
+  async function resolveConflict(name: string, choice: ConflictChoice) {
+    if (dropboxBusy) {
+      return;
+    }
+    dropboxBusy = true;
+    dropboxError = null;
+    try {
+      const report = await api.resolveDropboxConflict(name, choice);
+      await loadDropbox();
+      if (report.libraryChanged || report.settingsChanged) {
+        onlibrary();
+      }
+      if (report.settingsChanged) {
+        kinopoisk = await api.kinopoiskStatus();
+      }
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      dropboxBusy = false;
+    }
+  }
+
+  function conflictTitle(name: string): string {
+    return name === "settings.json" ? "Ключ Кинопоиска" : name;
+  }
 
   async function saveKey(key: string | null) {
     if (checking || filling || key === "") {
@@ -105,8 +216,10 @@
     if (showing) {
       const token = ++motion;
       closing = false;
+      section = startSection;
+      void loadDropbox();
       if (!node.open) {
-        showPane = false;
+        showPane = narrow && startSection !== "appearance";
         const reduced = reducedMotion();
         shown = reduced;
         node.showModal();
@@ -192,6 +305,10 @@
   }
 
   function focusCurrent() {
+    if (narrow && showPane) {
+      backButton?.focus();
+      return;
+    }
     const button = nav?.querySelector("[aria-current='true']");
     if (button instanceof HTMLButtonElement) {
       button.focus();
@@ -296,7 +413,7 @@
           </div>
           <p class="source-path">
             Кинопоиск получает текст поиска, а при загрузке обложек — названия и годы фильмов.
-            Ключ хранится в этом браузере и не входит в экспорт.
+            Ключ хранится в этом браузере, не входит в экспорт и при подключённом Dropbox пишется в settings.json.
             Бесплатный лимит — 500 запросов в сутки.
           </p>
           <form class="kinopoisk-key" onsubmit={(event) => {
@@ -340,6 +457,63 @@
               {posterNotice || "Только для фильмов без обложки во всей библиотеке."}
             {/if}
           </div>
+        {:else if section === "sync"}
+          <div class="kinopoisk-heading">
+            <span>Dropbox</span>
+            <span role="status">{dropbox.link === "on" ? "Подключено" : "Не подключено"}</span>
+          </div>
+          <p class="source-path">
+            Фильмы хранятся в папке приложения Watchlist1337. Ключ Кинопоиска лежит отдельно в settings.json.
+            Токен Dropbox остаётся в этом браузере.
+          </p>
+          {#if dropbox.link === "off"}
+            <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
+              Подключить Dropbox
+            </button>
+          {:else}
+            <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void disconnectDropbox()}>
+              Отключить Dropbox
+            </button>
+          {/if}
+          {#if dropbox.choicePending}
+            <p class="source-path">В этом браузере и в Dropbox уже есть фильмы. Выберите, как объединить библиотеки.</p>
+            <div class="settings-actions">
+              <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("merge")}>
+                Объединить
+              </button>
+              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("local")}>
+                Оставить библиотеку этого браузера
+              </button>
+              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("remote")}>
+                Взять библиотеку из Dropbox
+              </button>
+            </div>
+          {/if}
+          {#each dropbox.conflicts as conflict (conflict.name)}
+            <div class="sync-conflict">
+              <p class="source-path">Конфликт: {conflictTitle(conflict.name)}</p>
+              <div class="sync-versions">
+                <pre>{conflict.localText ?? "Удалено в этом браузере"}</pre>
+                <pre>{conflict.remoteText ?? "Удалено в Dropbox"}</pre>
+              </div>
+              <div class="settings-actions">
+                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "local")}>
+                  Оставить эту версию
+                </button>
+                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "remote")}>
+                  Взять из Dropbox
+                </button>
+                {#if conflict.name !== "settings.json"}
+                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "both")}>
+                    Сохранить обе
+                  </button>
+                {/if}
+              </div>
+            </div>
+          {/each}
+          {#if dropboxError}
+            <p class="banner" role="alert">{dropboxError}</p>
+          {/if}
         {:else if section === "exchange"}
           <p class="source-path">Импорт заменяет библиотеку.</p>
           {#if notice}

@@ -54,6 +54,8 @@ export function errorCode(error: DomainError): string {
     case "kinopoisk_quota":
     case "kinopoisk_limit":
     case "kinopoisk_unavailable":
+    case "dropbox_auth":
+    case "dropbox_unavailable":
       return error.kind;
     case "io":
       return "io";

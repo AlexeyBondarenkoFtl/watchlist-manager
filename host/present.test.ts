@@ -12,6 +12,8 @@ it("maps each domain refusal to its code", () => {
   expect(errorCode({ kind: "kinopoisk_quota" })).toBe("kinopoisk_quota");
   expect(errorCode({ kind: "kinopoisk_limit" })).toBe("kinopoisk_limit");
   expect(errorCode({ kind: "kinopoisk_unavailable" })).toBe("kinopoisk_unavailable");
+  expect(errorCode({ kind: "dropbox_auth" })).toBe("dropbox_auth");
+  expect(errorCode({ kind: "dropbox_unavailable" })).toBe("dropbox_unavailable");
   expect(errorCode({ kind: "io" })).toBe("io");
 });
 
