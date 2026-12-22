@@ -246,8 +246,8 @@
       markSettled();
       return;
     }
-    // The shadow fades in after the column stops, and the face turns once that fade is done.
-    shadowTimer = window.setTimeout(() => reveal(), 480);
+    // The column stops, then the face turns. The shadow waits until that turn is done.
+    shadowTimer = window.setTimeout(() => reveal(), 220);
   }
 
   function reveal() {
@@ -464,7 +464,7 @@
 </script>
 
 {#snippet back()}
-  <div class="card-stage" style:--finish-angle="18deg">
+  <div class="card-stage" data-rarity="common" style:--finish-angle="18deg">
     <div class="card-fit">
       <div class="card-view">
         <div class="card-shadow" aria-hidden="true"></div>

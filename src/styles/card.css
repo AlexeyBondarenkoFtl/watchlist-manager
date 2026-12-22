@@ -4,6 +4,8 @@
   --tilt-x: 0;
   --tilt-y: 0;
   --lift: 0;
+  --tilt-deg: 6deg;
+  --lift-z: 10px;
   position: relative;
   width: min(var(--card-w), 100%);
   aspect-ratio: 2 / 3;
@@ -11,7 +13,33 @@
   transition:
     --tilt-x 0.45s ease,
     --tilt-y 0.45s ease,
-    --lift 0.45s ease;
+    --lift 0.45s ease,
+    --flip-turn 0.6s ease;
+}
+
+.card-stage[data-rarity="uncommon"] {
+  --tilt-deg: 7deg;
+  --lift-z: 11px;
+}
+
+.card-stage[data-rarity="rare"] {
+  --tilt-deg: 8deg;
+  --lift-z: 12px;
+}
+
+.card-stage[data-rarity="holo_rare"] {
+  --tilt-deg: 8.5deg;
+  --lift-z: 13px;
+}
+
+.card-stage[data-rarity="ultra_rare"] {
+  --tilt-deg: 9deg;
+  --lift-z: 14px;
+}
+
+.card-stage[data-rarity="secret_rare"] {
+  --tilt-deg: 10deg;
+  --lift-z: 16px;
 }
 
 /* One layout. A narrower slot only scales it, so the frame does not reflow. */
@@ -37,7 +65,8 @@
   transition:
     --tilt-x 0.06s linear,
     --tilt-y 0.06s linear,
-    --lift 0.2s ease;
+    --lift 0.2s ease,
+    --flip-turn 0.6s ease;
 }
 
 .card-tilt,
@@ -51,8 +80,13 @@
 }
 
 .card-tilt {
-  transform: rotateX(calc(var(--tilt-y) * 8deg)) rotateY(calc(var(--tilt-x) * -8deg))
-    translateZ(calc(var(--lift) * 12px));
+  transform: rotateX(calc(var(--tilt-y) * var(--tilt-deg))) rotateY(calc(var(--tilt-x) * var(--tilt-deg) * -1))
+    translateZ(calc(var(--lift) * var(--lift-z)));
+}
+
+.card-stage.is-lifted .card-tilt,
+.card-stage.is-pressed .card-tilt {
+  will-change: transform;
 }
 
 /* The turn is a number. A transform transition would swing back on the way home. */
@@ -78,9 +112,13 @@
   pointer-events: none;
 }
 
-/* WebKit can leave the away face painted over the near one. Hide it after the card is edge-on. */
-.card-flip > .card-face {
-  transition: visibility 0s linear 0.3s;
+/* WebKit can leave the away face painted over the near one. Hide it after the card is edge-on.
+   The turn uses ease, which reaches the edge before half the duration. A half-duration delay
+   leaves both faces hidden for a moment: the outgoing face is already past the edge, and the
+   incoming face is still waiting. Grid cards have no back face, and a delayed reveal would
+   blank the card when the dialog returns it. */
+.card-flip:has(.card-face-back) > .card-face {
+  transition: visibility 0s linear 0.18s;
 }
 
 .card-flip:not(.is-flipped) > .card-face-back,
@@ -104,13 +142,25 @@
   background: rgb(0 0 0 / 62%);
   pointer-events: none;
   filter: blur(calc(14px + var(--lift) * 8px));
-  opacity: calc((0.32 + var(--lift) * 0.28) * var(--shadow));
+  /* Edge-on the card has no face toward us, so the shadow goes with the turn. */
+  opacity: calc((0.32 + var(--lift) * 0.28) * var(--shadow) * abs(cos(var(--flip-turn) * 180deg)));
   transform: translate(calc(var(--tilt-x) * -14px), calc(10px + var(--lift) * 8px + var(--tilt-y) * -12px))
     scale(calc(0.9 + var(--lift) * 0.05));
 }
 
 .card {
   --metal: var(--metal-copper);
+  --face: #22201c;
+  --well: #1a1815;
+  --edge: #3a3730;
+  --frame-edge: #3a3730;
+  --year: var(--muted);
+  --badge-edge: var(--line);
+  --badge-ink: var(--muted);
+  --glare-color: rgb(255 255 255 / 20%);
+  --glare-lift: 0.16;
+  --foil-idle: 0;
+  --foil-lift: 0.18;
   position: relative;
   z-index: 1;
   display: flex;
@@ -120,9 +170,9 @@
   margin: 0;
   padding: 7px;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 18px;
-  background: var(--card);
+  background: var(--face);
   color: var(--ink);
 }
 
@@ -146,13 +196,29 @@
 
 .card-foil {
   z-index: 1;
-  opacity: 0;
+  opacity: var(--foil-idle);
   transition: opacity 0.2s ease;
 }
 
 .card-glare {
   z-index: 2;
+  background: radial-gradient(
+    68% 50% at calc(50% + var(--tilt-x) * 34%) calc(26% + var(--tilt-y) * 32%),
+    var(--glare-color),
+    transparent 64%
+  );
   opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.card-stage.is-lifted .card-foil,
+.card-stage.is-pressed .card-foil {
+  opacity: var(--foil-lift);
+}
+
+.card-stage.is-lifted .card-glare,
+.card-stage.is-pressed .card-glare {
+  opacity: var(--glare-lift);
 }
 
 .card-frame {
@@ -164,7 +230,7 @@
   gap: 12px;
   min-height: 0;
   padding: 14px 14px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--frame-edge);
   border-radius: 12px;
 }
 
@@ -185,8 +251,9 @@
   gap: 6px;
   margin: 0;
   padding: 2px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--badge-edge);
   border-radius: 999px;
+  color: var(--badge-ink);
   font-size: var(--text-badge-size-small);
   font-weight: var(--text-badge-weight);
   line-height: 1.2;
@@ -264,9 +331,10 @@
   min-height: 72px;
   margin: 0;
   padding: 16px;
-  border: 1px solid var(--line);
+  overflow: hidden;
+  border: 1px solid var(--frame-edge);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: var(--well);
   text-align: center;
 }
 
@@ -287,7 +355,7 @@
 }
 
 /* Keep the heading accessible without a second title over the artwork. */
-.card-poster.is-loaded + h3 {
+.card-poster.is-loaded ~ h3 {
   opacity: 0;
 }
 
@@ -297,33 +365,41 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%), inset 0 1px 6px rgb(0 0 0 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 18%), inset 0 1px 8px rgb(0 0 0 / 22%);
 }
 
 .card[data-rarity="uncommon"] .card-art:has(.card-poster.is-loaded)::after {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--clay) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--clay) 55%, transparent),
+    inset 0 1px 8px rgb(0 0 0 / 24%);
 }
 
-.card[data-rarity="rare"] .card-art:has(.card-poster.is-loaded)::after,
-.card[data-rarity="ultra_rare"] .card-art:has(.card-poster.is-loaded)::after {
-  box-shadow: inset 0 0 0 2px var(--metal), inset 0 0 14px 3px rgb(0 0 0 / 38%);
+.card[data-rarity="rare"] .card-art:has(.card-poster.is-loaded)::after {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--metal) 70%, transparent),
+    inset 0 0 16px rgb(0 0 0 / 28%);
 }
 
 .card[data-rarity="holo_rare"] .card-art:has(.card-poster.is-loaded)::after {
   background: linear-gradient(
     calc(var(--finish-angle) + var(--tilt-x) * 28deg),
-    var(--foil-1), transparent 35% 60%, var(--foil-4)
+    color-mix(in srgb, var(--foil-1) 55%, transparent),
+    transparent 38% 62%,
+    color-mix(in srgb, var(--foil-4) 45%, transparent)
   );
-  opacity: 0.24;
+  opacity: 0.18;
+}
+
+.card[data-rarity="ultra_rare"] .card-art:has(.card-poster.is-loaded)::after {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ultra-hi) 48%, transparent),
+    inset 0 1px 10px rgb(0 0 0 / 32%);
 }
 
 .card[data-rarity="secret_rare"] .card-art:has(.card-poster.is-loaded)::after {
-  background: radial-gradient(
-    ellipse closest-side,
-    transparent 78%, rgb(255 255 255 / 30%) 79%, transparent 80% 90%,
-    rgb(246 231 178 / 70%) 91%, transparent 92%, rgb(15 15 32 / 75%) 136%
-  );
-  box-shadow: inset 0 0 0 1px var(--secret-star);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--secret-gold) 42%, transparent),
+    inset 0 0 18px rgb(16 15 21 / 35%);
 }
 
 .card-art h3 {
@@ -334,7 +410,7 @@
   overflow-wrap: anywhere;
   padding: 4px 8px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--card) 88%, transparent);
+  background: color-mix(in srgb, var(--face) 88%, transparent);
   color: inherit;
   font-size: var(--text-movie-size);
   font-weight: var(--text-movie-weight);
@@ -347,7 +423,7 @@
 
 .card-year {
   margin: 0;
-  color: var(--muted);
+  color: var(--year);
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: 1.3;
@@ -356,8 +432,39 @@
   font-variant-numeric: tabular-nums;
 }
 
-.card[data-rarity="common"] .rarity-mark {
-  color: var(--muted);
+/* A missing poster is a finished face: rules and the title. */
+.card-art:not(:has(.card-poster.is-loaded)) {
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 16px 20px;
+}
+
+.card-art:not(:has(.card-poster.is-loaded))::before,
+.card-art:not(:has(.card-poster.is-loaded))::after {
+  content: "";
+  width: 42%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--metal), transparent);
+  opacity: 0.5;
+}
+
+.card-art:not(:has(.card-poster.is-loaded)) h3 {
+  max-width: 92%;
+  padding: 0;
+  background: transparent;
+  letter-spacing: 0.03em;
+}
+
+@container (max-width: 150px) {
+  .card-art:not(:has(.card-poster.is-loaded)) {
+    gap: 8px;
+    padding: 10px 8px 8px;
+  }
+
+  .card-art:not(:has(.card-poster.is-loaded))::before,
+  .card-art:not(:has(.card-poster.is-loaded))::after {
+    width: 36%;
+  }
 }
 
 .card[data-rarity="plain"] .card-foil,
@@ -365,28 +472,52 @@
   display: none;
 }
 
-.card[data-rarity="common"] .card-texture,
-.card[data-rarity="plain"] .card-texture {
-  background-image:
-    repeating-linear-gradient(
-      var(--finish-angle),
-      transparent 0 2px,
-      rgb(80 60 40 / 6%) 2px 3px
-    ),
-    repeating-linear-gradient(
-      calc(var(--finish-angle) + 90deg),
-      transparent 0 4px,
-      rgb(80 60 40 / 4%) 4px 5px
-    );
+.card[data-rarity="common"],
+.card[data-rarity="plain"] {
+  --face: #22201c;
+  --well: #1a1815;
+  --edge: #35322c;
+  --frame-edge: #3a3730;
+  --metal: #8d877c;
+  --year: var(--muted);
+  --badge-edge: #3f3c35;
+  --badge-ink: var(--muted);
+  --glare-color: rgb(255 255 255 / 16%);
+  --glare-lift: 0.14;
+  --foil-idle: 0;
+  --foil-lift: 0.12;
 }
 
-.card[data-rarity="common"] .card-art,
-.card[data-rarity="plain"] .card-art {
-  background-color: color-mix(in srgb, var(--ink) 4%, var(--card));
+.card[data-rarity="common"] .card-texture,
+.card[data-rarity="plain"] .card-texture {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0 3px,
+    rgb(255 255 255 / 2.4%) 3px 4px
+  );
+}
+
+.card[data-rarity="common"] .rarity-mark {
+  color: var(--muted);
+}
+
+.card[data-rarity="uncommon"] {
+  --face: #261f1a;
+  --well: #1d1714;
+  --edge: #6a4e3c;
+  --frame-edge: #7a5844;
+  --metal: #c4a48a;
+  --year: #cbb6a4;
+  --badge-edge: color-mix(in srgb, var(--clay) 62%, transparent);
+  --badge-ink: var(--clay);
+  --glare-color: rgb(232 196 160 / 28%);
+  --glare-lift: 0.28;
+  --foil-idle: 0.08;
+  --foil-lift: 0.34;
 }
 
 .card[data-rarity="uncommon"] .card-texture {
-  background-image: radial-gradient(rgb(90 60 40 / 12%) 0.8px, transparent 0.95px);
+  background-image: radial-gradient(rgb(196 164 138 / 14%) 0.7px, transparent 0.9px);
   background-size: 6px 6px;
 }
 
@@ -404,30 +535,21 @@
   background-position: 1px 3px;
 }
 
-.card[data-rarity="uncommon"] .card-frame {
-  border-color: var(--clay);
+.card[data-rarity="uncommon"] .card-foil {
+  background: linear-gradient(
+    calc(118deg + var(--tilt-x) * 22deg),
+    transparent 38%,
+    rgb(232 196 160 / 42%) 50%,
+    transparent 62%
+  );
 }
 
-.card[data-rarity="uncommon"] .card-rarity {
-  border-color: color-mix(in srgb, var(--clay) 65%, transparent);
+.card[data-rarity="uncommon"] .card-frame {
+  box-shadow: inset 0 1px 0 rgb(196 164 138 / 16%);
 }
 
 .card[data-rarity="uncommon"] .rarity-mark {
   color: var(--clay);
-}
-
-.card[data-rarity="uncommon"] .card-art {
-  background: color-mix(in srgb, var(--clay) 8%, var(--card));
-}
-
-.card-stage.is-lifted .card[data-rarity="uncommon"] .card-glare,
-.card-stage.is-pressed .card[data-rarity="uncommon"] .card-glare {
-  background: radial-gradient(
-    70% 50% at calc(50% + var(--tilt-x) * 30%) calc(20% + var(--tilt-y) * 30%),
-    rgb(255 255 255 / 35%),
-    transparent 62%
-  );
-  opacity: 0.2;
 }
 
 .card[data-rarity="rare"][data-pattern="0"] {
@@ -446,80 +568,64 @@
   --metal: var(--metal-dark-brass);
 }
 
+.card[data-rarity="rare"] {
+  --face: #241e18;
+  --well: #1b1612;
+  --edge: color-mix(in srgb, var(--metal) 72%, #2a241c);
+  --frame-edge: var(--metal);
+  --year: color-mix(in srgb, var(--metal) 42%, var(--muted));
+  --badge-edge: color-mix(in srgb, var(--metal) 68%, transparent);
+  --badge-ink: var(--metal);
+  --glare-color: color-mix(in srgb, var(--metal) 55%, white);
+  --glare-lift: 0.34;
+  --foil-idle: 0.16;
+  --foil-lift: 0.72;
+}
+
 .card[data-rarity="rare"] .card-texture {
   background-image: repeating-linear-gradient(
     var(--finish-angle),
     transparent 0 3px,
-    color-mix(in srgb, var(--metal) 28%, transparent) 3px 4px
+    color-mix(in srgb, var(--metal) 22%, transparent) 3px 4px
   );
 }
 
 .card[data-rarity="rare"] .card-frame {
-  border-color: var(--metal);
   box-shadow:
     inset 1px 1px 0 var(--emboss-light),
     inset -1px -1px 0 var(--emboss-dark);
-}
-
-.card[data-rarity="rare"] .card-art {
-  background: color-mix(in srgb, var(--metal) 12%, var(--card));
-  box-shadow: inset 0 2px 8px rgb(40 28 18 / 24%);
-}
-
-.card[data-rarity="rare"] .card-rarity {
-  border-color: color-mix(in srgb, var(--metal) 70%, transparent);
-}
-
-.card[data-rarity="rare"] .rarity-mark,
-.card[data-rarity="ultra_rare"] .rarity-mark {
-  color: var(--metal);
-}
-
-.card[data-rarity="holo_rare"] .card-rarity {
-  border-color: color-mix(in srgb, var(--foil-2) 35%, var(--line));
-}
-
-.card[data-rarity="holo_rare"] .rarity-mark {
-  color: var(--foil-4);
-}
-
-.card[data-rarity="ultra_rare"] .card-rarity {
-  border-color: color-mix(in srgb, var(--metal) 75%, transparent);
-}
-
-.card[data-rarity="secret_rare"] .card-rarity {
-  border-color: color-mix(in srgb, var(--secret-star) 45%, transparent);
-}
-
-.card[data-rarity="secret_rare"] .rarity-mark {
-  color: var(--secret-star);
 }
 
 .card[data-rarity="rare"] .card-foil {
   background: linear-gradient(
     calc(var(--finish-angle) + var(--tilt-x) * 28deg),
     transparent 34%,
-    color-mix(in srgb, var(--metal) 75%, white) 48%,
+    color-mix(in srgb, var(--metal) 70%, white) 48%,
     transparent 62%
   );
-  opacity: 0.22;
 }
 
-.card-stage.is-lifted .card[data-rarity="rare"] .card-foil,
-.card-stage.is-pressed .card[data-rarity="rare"] .card-foil {
-  opacity: 0.9;
+.card[data-rarity="rare"] .rarity-mark {
+  color: var(--metal);
 }
 
 .card[data-rarity="holo_rare"] {
+  --face: #221e1c;
+  --well: #191614;
+  --edge: transparent;
+  --frame-edge: color-mix(in srgb, var(--foil-4) 38%, var(--line));
+  --metal: var(--foil-4);
+  --year: #cfc4b6;
+  --badge-edge: color-mix(in srgb, var(--foil-2) 35%, var(--line));
+  --badge-ink: var(--foil-4);
+  --glare-lift: 0.55;
+  --foil-idle: 0.28;
+  --foil-lift: 0.7;
   border: 1px solid transparent;
   background:
-    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(var(--face), var(--face)) padding-box,
     linear-gradient(var(--finish-angle), var(--foil-1), var(--foil-3), var(--foil-5), var(--foil-2))
       border-box;
-}
-
-.card[data-rarity="holo_rare"] .card-art h3 {
-  background: color-mix(in srgb, var(--card) 92%, transparent);
 }
 
 .card[data-rarity="holo_rare"] .card-foil {
@@ -534,12 +640,6 @@
   );
   background-size: 180% 180%;
   background-position: calc(50% + var(--tilt-x) * 40%) calc(40% + var(--tilt-y) * 40%);
-  opacity: 0.38;
-}
-
-.card-stage.is-lifted .card[data-rarity="holo_rare"] .card-foil,
-.card-stage.is-pressed .card[data-rarity="holo_rare"] .card-foil {
-  opacity: 0.82;
 }
 
 .card[data-rarity="holo_rare"] .card-glare {
@@ -555,27 +655,15 @@
       transparent 2.2px
     ),
     radial-gradient(
-      circle at calc(46% + var(--tilt-y) * 12%) calc(40% + var(--tilt-x) * 10%),
-      white 0 0.8px,
-      transparent 1.8px
+      62% 46% at calc(50% + var(--tilt-x) * 30%) calc(28% + var(--tilt-y) * 28%),
+      rgb(255 255 255 / 22%),
+      transparent 64%
     );
-  opacity: calc(hypot(var(--tilt-x), var(--tilt-y)) * 0.9);
+  opacity: calc(hypot(var(--tilt-x), var(--tilt-y)) * 0.7);
 }
 
-.card-stage.is-pressed .card[data-rarity="holo_rare"] .card-glare {
-  opacity: 0.75;
-}
-
-.card[data-rarity="ultra_rare"][data-pattern="0"],
-.card[data-rarity="ultra_rare"][data-pattern="1"] {
-  --metal: var(--metal-steel);
-  --plate: #2c333c;
-}
-
-.card[data-rarity="ultra_rare"][data-pattern="2"],
-.card[data-rarity="ultra_rare"][data-pattern="3"] {
-  --metal: var(--metal-brass);
-  --plate: #3a3124;
+.card[data-rarity="holo_rare"] .rarity-mark {
+  color: var(--foil-4);
 }
 
 .card[data-rarity="ultra_rare"][data-pattern="0"],
@@ -585,13 +673,25 @@
 
 .card[data-rarity="ultra_rare"][data-pattern="1"],
 .card[data-rarity="ultra_rare"][data-pattern="3"] {
-  --brush: 45deg;
+  --brush: 0deg;
 }
 
 .card[data-rarity="ultra_rare"] {
-  border-color: var(--metal);
-  background: var(--plate, #2c333c);
-  color: var(--secret-ink);
+  --face: var(--ultra-ground);
+  --well: var(--ultra-inner);
+  --edge: color-mix(in srgb, var(--ultra-hi) 58%, #2a3038);
+  --frame-edge: color-mix(in srgb, var(--ultra-hi) 46%, #2c333c);
+  --metal: var(--ultra-hi);
+  --year: color-mix(in srgb, var(--ultra-hi) 70%, #9aa3ae);
+  --badge-edge: color-mix(in srgb, var(--ultra-hi) 48%, transparent);
+  --badge-ink: var(--ultra-hi);
+  --glare-color: rgb(186 198 214 / 46%);
+  --glare-lift: 0.5;
+  --foil-idle: 0.14;
+  --foil-lift: 0.78;
+  box-shadow:
+    inset 0 1px 0 rgb(170 180 194 / 26%),
+    inset 0 -1px 0 rgb(0 0 0 / 42%);
 }
 
 .card[data-rarity="ultra_rare"] .card-texture {
@@ -599,67 +699,76 @@
     repeating-linear-gradient(
       var(--brush, 180deg),
       transparent 0 1px,
-      rgb(255 255 255 / 8%) 1px 2px
+      rgb(170 180 194 / 7%) 1px 2px
     ),
-    radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 16%), transparent 58%);
+    radial-gradient(120% 70% at 50% 0%, rgb(170 180 194 / 12%), transparent 58%);
 }
 
 .card[data-rarity="ultra_rare"] .card-frame {
-  border-color: var(--metal);
-  box-shadow: none;
-}
-
-.card[data-rarity="ultra_rare"] .card-art {
-  border-color: var(--metal);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(0 0 0 / 28%), transparent 72%);
-  box-shadow: inset 0 0 0 2px var(--metal);
-}
-
-.card[data-rarity="ultra_rare"] .card-art h3 {
-  background: color-mix(in srgb, var(--plate, #2c333c) 78%, transparent);
-}
-
-.card[data-rarity="ultra_rare"] .card-year,
-.card[data-rarity="secret_rare"] .card-year {
-  color: rgb(244 239 230 / 74%);
+  box-shadow:
+    inset 0 1px 0 rgb(170 180 194 / 20%),
+    inset 0 0 0 1px rgb(112 123 136 / 16%);
 }
 
 .card[data-rarity="ultra_rare"] .card-foil {
   background: linear-gradient(
-    calc(108deg + var(--tilt-x) * 26deg),
-    transparent 36%,
-    rgb(255 255 255 / 78%) 49%,
-    transparent 60%
+    calc(108deg + var(--tilt-x) * 30deg),
+    transparent 34%,
+    rgb(186 198 214 / 55%) 47%,
+    rgb(232 238 244 / 72%) 50%,
+    rgb(112 123 136 / 28%) 54%,
+    transparent 64%
   );
-  opacity: 0.18;
 }
 
-.card-stage.is-lifted .card[data-rarity="ultra_rare"] .card-foil,
-.card-stage.is-pressed .card[data-rarity="ultra_rare"] .card-foil {
-  opacity: 0.95;
+.card[data-rarity="ultra_rare"] .rarity-mark {
+  color: var(--ultra-hi);
+}
+
+.card-stage.is-lifted .card[data-rarity="ultra_rare"],
+.card-stage.is-pressed .card[data-rarity="ultra_rare"] {
+  --edge: color-mix(in srgb, var(--ultra-hi) 82%, white);
+  --frame-edge: color-mix(in srgb, var(--ultra-hi) 70%, #3a424c);
 }
 
 .card[data-rarity="secret_rare"] {
-  border: 2px solid transparent;
+  --face: var(--secret-ground);
+  --well: var(--secret-inner);
+  --edge: transparent;
+  --frame-edge: color-mix(in srgb, var(--secret-purple) 38%, #2a2433);
+  --metal: var(--secret-gold);
+  --year: color-mix(in srgb, var(--secret-gold) 48%, #d8cfc0);
+  --badge-edge: color-mix(in srgb, var(--secret-purple) 52%, transparent);
+  --badge-ink: var(--secret-gold);
+  --glare-lift: 0.62;
+  --foil-idle: 0.22;
+  --foil-lift: 0.78;
+  border: 1px solid transparent;
   color: var(--secret-ink);
   background:
     linear-gradient(var(--secret-ground), var(--secret-ground)) padding-box,
-    conic-gradient(
-      from var(--finish-angle),
-      var(--secret-ring),
-      var(--foil-3),
-      var(--foil-1),
-      var(--secret-ring)
+    linear-gradient(
+      calc(138deg + var(--tilt-x) * 28deg),
+      var(--secret-purple),
+      var(--secret-blue),
+      var(--secret-gold),
+      var(--secret-purple)
     ) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgb(165 139 203 / 16%),
+    inset 0 1px 0 rgb(196 166 107 / 14%);
 }
 
 .card[data-rarity="secret_rare"] .card-texture {
   background-image:
-    radial-gradient(circle at var(--star-x, 18%) var(--star-y, 22%), var(--secret-star) 0 1.4px, transparent 2px),
-    radial-gradient(circle at 72% 28%, rgb(255 255 255 / 55%) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 36% 74%, rgb(255 255 255 / 35%) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 80% 68%, rgb(255 255 255 / 28%) 0 1px, transparent 1.6px);
+    repeating-linear-gradient(
+      calc(var(--finish-angle) + 18deg),
+      transparent 0 7px,
+      rgb(165 139 203 / 7%) 7px 8px,
+      transparent 8px 14px,
+      rgb(114 142 199 / 6%) 14px 15px
+    ),
+    radial-gradient(circle at var(--star-x, 18%) var(--star-y, 22%), rgb(196 166 107 / 55%) 0 1px, transparent 1.8px);
 }
 
 .card[data-rarity="secret_rare"][data-pattern="0"] {
@@ -682,55 +791,64 @@
   --star-y: 74%;
 }
 
-.card[data-rarity="secret_rare"] .card-art {
-  border-color: rgb(255 255 255 / 16%);
+.card[data-rarity="secret_rare"] .card-frame {
+  box-shadow:
+    inset 0 0 0 1px rgb(114 142 199 / 12%),
+    inset 0 1px 0 rgb(196 166 107 / 12%);
+}
+
+.card[data-rarity="secret_rare"] .card-foil {
   background:
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 0 26%,
-      rgb(246 231 178 / 82%) 27% 29%,
-      transparent 30% 44%,
-      rgb(255 255 255 / 22%) 45% 46%,
-      transparent 47%
+    linear-gradient(
+      calc(118deg + var(--tilt-x) * 36deg),
+      transparent 18%,
+      rgb(165 139 203 / 28%) 36%,
+      rgb(114 142 199 / 24%) 48%,
+      rgb(196 166 107 / 22%) 60%,
+      transparent 78%
     ),
-    radial-gradient(circle at 50% 50%, #1b1e2a 0 34%, transparent 35%);
-}
-
-.card[data-rarity="secret_rare"] .card-art h3,
-.card[data-rarity="ultra_rare"] .card-rarity,
-.card[data-rarity="secret_rare"] .card-rarity {
-  color: var(--secret-ink);
-}
-
-.card[data-rarity="secret_rare"] .card-art h3 {
-  background: color-mix(in srgb, var(--secret-ground) 76%, transparent);
+    linear-gradient(
+      calc(28deg + var(--tilt-y) * 24deg),
+      transparent 40%,
+      rgb(255 255 255 / 10%) 50%,
+      transparent 60%
+    );
+  background-size: 160% 160%, 140% 140%;
+  background-position:
+    calc(50% + var(--tilt-x) * 28%) calc(42% + var(--tilt-y) * 26%),
+    calc(40% + var(--tilt-y) * 18%) calc(50% + var(--tilt-x) * 16%);
 }
 
 .card[data-rarity="secret_rare"] .card-glare {
-  background: linear-gradient(
-    105deg,
-    transparent 32%,
-    rgb(255 255 255 / 72%) 50%,
-    transparent 68%
-  );
-  opacity: 0;
-  transform: translateX(-130%);
+  background:
+    radial-gradient(
+      54% 40% at calc(50% + var(--tilt-x) * 36%) calc(24% + var(--tilt-y) * 30%),
+      rgb(196 166 107 / 28%),
+      transparent 62%
+    ),
+    radial-gradient(
+      42% 32% at calc(46% + var(--tilt-x) * 22%) calc(58% + var(--tilt-y) * 20%),
+      rgb(114 142 199 / 22%),
+      transparent 64%
+    ),
+    radial-gradient(circle at 8% 8%, rgb(165 139 203 / 42%) 0 1.5px, transparent 8px),
+    radial-gradient(circle at 92% 8%, rgb(196 166 107 / 38%) 0 1.5px, transparent 8px),
+    radial-gradient(circle at 8% 92%, rgb(114 142 199 / 34%) 0 1.5px, transparent 8px),
+    radial-gradient(circle at 92% 92%, rgb(165 139 203 / 36%) 0 1.5px, transparent 8px);
+  opacity: 0.26;
 }
 
 .card-stage.is-lifted .card[data-rarity="secret_rare"] .card-glare,
 .card-stage.is-pressed .card[data-rarity="secret_rare"] .card-glare {
-  opacity: 0.9;
-  animation: card-sweep 0.8s ease;
+  opacity: 0.78;
 }
 
-@keyframes card-sweep {
-  from {
-    transform: translateX(-130%);
-  }
+.card[data-rarity="secret_rare"] .rarity-mark {
+  color: var(--secret-gold);
+}
 
-  to {
-    transform: translateX(130%);
-  }
+.card[data-rarity="secret_rare"] .card-art h3 {
+  color: var(--secret-ink);
 }
 
 .collection-body {
@@ -810,7 +928,19 @@
   color: var(--foil-2);
 }
 
-.card-open.is-source {
-  visibility: hidden;
+.card-back[data-rarity="ultra_rare"] .rarity-mark {
+  color: var(--ultra-hi);
+}
+
+.card-back[data-rarity="secret_rare"] .rarity-mark {
+  color: var(--secret-gold);
+}
+
+/* Opacity hides the source without changing face visibility. A delayed reveal
+   on a flipping face would otherwise blank the card when the dialog returns it. */
+.card-open.is-source,
+.card-open.is-source:disabled {
+  opacity: 0;
+  pointer-events: none;
 }
 

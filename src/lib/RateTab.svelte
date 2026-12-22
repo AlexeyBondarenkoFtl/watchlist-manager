@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Calendar from "@lucide/svelte/icons/calendar";
   import Dices from "@lucide/svelte/icons/dices";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
@@ -56,9 +55,6 @@
 
   let watched = $state(false);
   let rated = $state(false);
-  let yearFrom = $state("");
-  let yearExact = $state("");
-  let yearTo = $state("");
   let tag = $state("");
 
   let selected = $state<Movie | null>(null);
@@ -78,7 +74,6 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   let saving = $state(false);
-  let saved = $state(false);
   let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
 
@@ -89,7 +84,6 @@
   let turnTimer = 0;
   let epoch = 0;
   let saveToken = 0;
-  let savedTimer = 0;
   let clearing = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
@@ -124,7 +118,6 @@
   $effect(() => {
     return () => {
       window.clearTimeout(clearTimer);
-      window.clearTimeout(savedTimer);
     };
   });
 
@@ -322,30 +315,6 @@
     showMovie(movie);
   }
 
-  type YearBound = { accepted: true; year: number | null } | { accepted: false };
-
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
-  }
-
-  function yearBound(text: string): YearBound {
-    const trimmed = text.trim();
-    if (trimmed === "") {
-      return { accepted: true, year: null };
-    }
-    const parsed = Number(trimmed);
-    if (!Number.isInteger(parsed)) {
-      return { accepted: false };
-    }
-    return { accepted: true, year: parsed };
-  }
-
   function reduceMotion(): boolean {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -370,9 +339,6 @@
       !gearOpen &&
       !watched &&
       !rated &&
-      yearFrom === "" &&
-      yearExact === "" &&
-      yearTo === "" &&
       tag === "" &&
       selected === null &&
       faceA === null &&
@@ -426,17 +392,12 @@
       return;
     }
     epoch += 1;
-    saved = false;
-    window.clearTimeout(savedTimer);
     query = "";
     menuOpen = false;
     active = 0;
     gearOpen = false;
     watched = false;
     rated = false;
-    yearFrom = "";
-    yearExact = "";
-    yearTo = "";
     tag = "";
     error = null;
     openedId = null;
@@ -640,26 +601,8 @@
     void persist();
   }
 
-  function showSaved() {
-    saved = false;
-    window.clearTimeout(savedTimer);
-    requestAnimationFrame(() => {
-      saved = true;
-      savedTimer = window.setTimeout(() => {
-        saved = false;
-      }, 1600);
-    });
-  }
-
   async function roll() {
     if (busy) {
-      return;
-    }
-    const from = yearBound(yearFrom);
-    const exact = yearBound(yearExact);
-    const to = yearBound(yearTo);
-    if (!from.accepted || !exact.accepted || !to.accepted) {
-      error = "Введите год.";
       return;
     }
     cancelClear();
@@ -669,9 +612,9 @@
       const picked = await api.randomMovie({
         watched,
         count: 1,
-        yearFrom: from.year,
-        yearExact: exact.year,
-        yearTo: to.year,
+        yearFrom: null,
+        yearExact: null,
+        yearTo: null,
         tag: tag === "" ? null : tag,
         rated,
       });
@@ -719,7 +662,6 @@
         paint(updated);
       }
       error = null;
-      showSaved();
     } catch (caught) {
       if (token !== saveToken || stamp !== epoch) {
         return;
@@ -901,44 +843,6 @@
             </div>
           </div>
           <div class="random-field">
-            <span class="with-icon" id="rate-year">
-              <Calendar class="icon" aria-hidden="true" />
-              Год
-            </span>
-            <div class="year-set" role="group" aria-labelledby="rate-year">
-              <label>
-                От
-                <input
-                  value={yearFrom}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearFrom = yearText(event))}
-                />
-              </label>
-              <label>
-                Точный
-                <input
-                  value={yearExact}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearExact = yearText(event))}
-                />
-              </label>
-              <label>
-                До
-                <input
-                  value={yearTo}
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="4"
-                  oninput={(event) => (yearTo = yearText(event))}
-                />
-              </label>
-            </div>
-          </div>
-          <div class="random-field">
             <label>
               <span class="with-icon">
                 <TagsIcon class="icon" aria-hidden="true" />
@@ -1042,7 +946,6 @@
       {/each}
     </div>
     <p class="rarity-current">{rarityName}</p>
-    <p class="rate-saved" class:is-on={saved} aria-live="polite">{saved ? "Сохранено" : ""}</p>
   </div>
   {#if error}
     <p class="banner">{error}</p>
