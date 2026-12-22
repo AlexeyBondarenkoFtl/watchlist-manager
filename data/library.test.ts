@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetWatched, type Result } from "../domain/index";
+import { AddMovie, ClearLibrary, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
@@ -563,6 +563,9 @@ it("upgrades v1 documents and keeps Kinopoisk access out of library replacements
   unwrap(await repo.saveAccess(access));
   unwrap(await repo.replace([catalog[1]]));
   expect(unwrap(await repo.readAll())).toEqual([catalog[1]]);
+  expect(unwrap(await repo.readAccess())).toEqual(access);
+  unwrap(await new ClearLibrary(repo).execute());
+  expect(unwrap(await repo.readAll())).toEqual([]);
   expect(unwrap(await repo.readAccess())).toEqual(access);
   unwrap(await repo.saveAccess(null));
   unwrap(await repo.saveAccess({ ...access, valid: false }));
