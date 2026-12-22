@@ -191,6 +191,15 @@
   height: 100%;
 }
 
+/* The flight layer ignores pointers so the slot, scroller, and turn button stay reachable.
+   The flipped back sets pointer-events: auto on its face, so tilt already works there.
+   The front face does not, and a mouse never reaches the card. Fine pointers can tilt it. */
+@media (hover: hover) and (pointer: fine) {
+  .card-dialog[open] .inspect-flight:not(.is-moving) .card {
+    pointer-events: auto;
+  }
+}
+
 .inspect-copy {
   display: flex;
   flex-direction: column;
