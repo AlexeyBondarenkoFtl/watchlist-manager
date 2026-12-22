@@ -1,23 +1,30 @@
 import { IndexedDbMovieRepository } from "../data/indexedDb";
+import { Kinopoisk } from "../data/kinopoisk";
 import {
   AddMovie,
   DeleteMovie,
+  FillMissingPosters,
   ImportLibrary,
   ListMovies,
   PickRandomMovie,
   RateMovie,
   ReviseMovie,
   SetWatched,
+  err,
   ok,
   type ImportReport,
   type IndexPicker,
   type LibraryDocument,
   type MovieRevision,
+  type MovieSearch,
+  type MovieSuggestion,
   type NewMovie,
+  type PosterProgress,
   type RarityFilter,
   type Result,
   type SortKey,
   type StoredRarity,
+  type KinopoiskSettings,
 } from "../domain/index";
 import {
   errorCode,
@@ -48,6 +55,75 @@ class RandPicker implements IndexPicker {
 
 const repository = new IndexedDbMovieRepository();
 const random = new RandPicker();
+const settings: KinopoiskSettings = repository;
+
+export type KinopoiskStatus = "off" | "connected" | "invalid";
+export type { MovieSuggestion, PosterProgress };
+
+export async function kinopoiskStatus(): Promise<Answer<KinopoiskStatus>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return coded(access);
+  }
+  return { ok: true, value: access.value === null ? "off" : access.value.valid ? "connected" : "invalid" };
+}
+
+export async function saveKinopoiskKey(key: string | null): Promise<Answer<void>> {
+  if (key === null) {
+    return coded(await settings.saveAccess(null));
+  }
+  const checked = await new Kinopoisk(key).validate();
+  if (!checked.ok) {
+    return coded(checked);
+  }
+  return coded(await settings.saveAccess({ key, valid: true }));
+}
+
+async function kinopoiskSearch(signal?: AbortSignal): Promise<Result<MovieSearch>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const key = access.value.key;
+  const kinopoisk = new Kinopoisk(key, signal);
+  return ok<MovieSearch>({
+    async search(title, year) {
+      const found = await kinopoisk.search(title, year);
+      if (!found.ok && found.error.kind === "kinopoisk_key") {
+        const saved = await settings.saveAccess({ key, valid: false });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
+export async function searchKinopoisk(
+  title: string,
+  year: number | null,
+  signal: AbortSignal,
+): Promise<Answer<MovieSuggestion[]>> {
+  const search = await kinopoiskSearch(signal);
+  if (!search.ok) {
+    return coded(search);
+  }
+  return coded(await search.value.search(title, year));
+}
+
+export async function fillMissingPosters(
+  progress: (report: PosterProgress) => void,
+): Promise<Answer<PosterProgress>> {
+  const search = await kinopoiskSearch();
+  if (!search.ok) {
+    return coded(search);
+  }
+  return coded(await new FillMissingPosters(repository, search.value).execute(progress));
+}
 
 export type MovieFilters = {
   watched?: boolean;

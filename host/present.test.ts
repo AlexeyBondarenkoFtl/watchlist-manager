@@ -8,6 +8,10 @@ it("maps each domain refusal to its code", () => {
   expect(errorCode({ kind: "year_out_of_range" })).toBe("year_out_of_range");
   expect(errorCode({ kind: "score_out_of_range" })).toBe("score_out_of_range");
   expect(errorCode({ kind: "movie_not_found" })).toBe("movie_not_found");
+  expect(errorCode({ kind: "kinopoisk_key" })).toBe("kinopoisk_key");
+  expect(errorCode({ kind: "kinopoisk_quota" })).toBe("kinopoisk_quota");
+  expect(errorCode({ kind: "kinopoisk_limit" })).toBe("kinopoisk_limit");
+  expect(errorCode({ kind: "kinopoisk_unavailable" })).toBe("kinopoisk_unavailable");
   expect(errorCode({ kind: "io" })).toBe("io");
 });
 
@@ -56,7 +60,9 @@ it("keeps a chosen rarity and ignores the hash band", () => {
     watched: false,
     tags: ["3/10"],
     rarity: "secret_rare",
+    posterUrl: "https://example.org/cover.jpg",
   });
+  expect(movie.posterUrl).toBe("https://example.org/cover.jpg");
   expect(movie.rarity).toBe("secret_rare");
   expect(movie.source).toBe("chosen");
   expect(movie.pattern).toBe(cardFace("Белый", 2000).pattern);
