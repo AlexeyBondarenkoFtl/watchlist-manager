@@ -572,14 +572,14 @@
 }
 
 .rarity-key[data-rarity="ultra_rare"] {
-  border-color: var(--metal-steel);
-  color: var(--metal-steel);
+  border-color: var(--ultra-hi);
+  color: var(--ultra-hi);
 }
 
 .rarity-key[data-rarity="secret_rare"] {
-  border-color: var(--secret-ring);
+  border-color: var(--secret-purple);
   background: var(--secret-ground);
-  color: var(--secret-star);
+  color: var(--secret-gold);
 }
 
 .rarity-key[data-rarity="common"][aria-pressed="true"] {
@@ -606,14 +606,14 @@
 }
 
 .rarity-key[data-rarity="ultra_rare"][aria-pressed="true"] {
-  border-color: var(--metal-steel);
-  background: var(--metal-steel);
-  color: var(--card);
+  border-color: var(--ultra-hi);
+  background: var(--ultra-hi);
+  color: var(--ultra-inner);
 }
 
 .rarity-key[data-rarity="secret_rare"][aria-pressed="true"] {
-  border-color: var(--secret-star);
-  background: var(--secret-star);
+  border-color: var(--secret-gold);
+  background: var(--secret-gold);
   color: var(--secret-ground);
 }
 

@@ -464,7 +464,7 @@
 </script>
 
 {#snippet back()}
-  <div class="card-stage" style:--finish-angle="18deg">
+  <div class="card-stage" data-rarity="common" style:--finish-angle="18deg">
     <div class="card-fit">
       <div class="card-view">
         <div class="card-shadow" aria-hidden="true"></div>

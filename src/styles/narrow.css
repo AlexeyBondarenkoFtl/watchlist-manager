@@ -211,6 +211,11 @@
     font-size: 14px;
   }
 
+  .reel .card-art:not(:has(.card-poster.is-loaded)) {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
   .random-action {
     flex-direction: row;
     align-items: stretch;

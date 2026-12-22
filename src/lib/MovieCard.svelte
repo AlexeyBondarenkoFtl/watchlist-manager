@@ -16,6 +16,8 @@
 
   let stage = $state<HTMLDivElement | null>(null);
   let shownId = "";
+  let tiltFrame = 0;
+  let pendingTilt: { node: HTMLElement; x: number; y: number } | null = null;
   const poster = $derived(movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null);
 
   const labels: Record<Rarity, string> = {
@@ -36,37 +38,67 @@
   // The angle is written on the stage so the tilt and the foil share it without rerendering the card.
   // The rect is the stage, not the card: the card's box moves as it turns.
   function tilt(event: PointerEvent) {
-    const stage = stageOf(event);
-    if (stage === null || !canTilt()) {
+    const node = stageOf(event);
+    if (node === null || !canTilt(event)) {
       return;
     }
-    const rect = stage.getBoundingClientRect();
+    // Touch tilt starts on press, so a scroll across the grid does not turn every card.
+    if (event.pointerType !== "mouse" && !node.classList.contains("is-pressed")) {
+      return;
+    }
+    const rect = node.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) {
       return;
     }
     const x = Math.min(1, Math.max(-1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
     const y = Math.min(1, Math.max(-1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
-    stage.classList.add("is-lifted");
-    stage.style.setProperty("--tilt-x", x.toFixed(3));
-    stage.style.setProperty("--tilt-y", y.toFixed(3));
+    pendingTilt = { node, x, y };
+    if (tiltFrame !== 0) {
+      return;
+    }
+    tiltFrame = requestAnimationFrame(flushTilt);
+  }
+
+  function flushTilt() {
+    tiltFrame = 0;
+    const next = pendingTilt;
+    pendingTilt = null;
+    if (next === null) {
+      return;
+    }
+    next.node.classList.add("is-lifted");
+    next.node.style.setProperty("--tilt-x", next.x.toFixed(3));
+    next.node.style.setProperty("--tilt-y", next.y.toFixed(3));
   }
 
   function rest(event: PointerEvent) {
-    const stage = stageOf(event);
-    if (stage === null) {
+    const node = stageOf(event);
+    if (node === null) {
       return;
     }
-    stage.classList.remove("is-lifted", "is-pressed");
-    stage.style.setProperty("--tilt-x", "0");
-    stage.style.setProperty("--tilt-y", "0");
+    cancelTilt();
+    node.classList.remove("is-lifted", "is-pressed");
+    node.style.setProperty("--tilt-x", "0");
+    node.style.setProperty("--tilt-y", "0");
   }
 
   function press(event: PointerEvent) {
-    stageOf(event)?.classList.add("is-pressed");
+    const node = stageOf(event);
+    if (node === null) {
+      return;
+    }
+    node.classList.add("is-pressed");
+    if (event.pointerType !== "mouse") {
+      tilt(event);
+    }
   }
 
   function release(event: PointerEvent) {
-    stageOf(event)?.classList.remove("is-pressed");
+    const node = stageOf(event);
+    node?.classList.remove("is-pressed");
+    if (event.pointerType !== "mouse") {
+      rest(event);
+    }
   }
 
   function stageOf(event: PointerEvent): HTMLElement | null {
@@ -78,15 +110,27 @@
     return parent instanceof HTMLElement ? parent : null;
   }
 
-  function canTilt(): boolean {
-    return (
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
+  function canTilt(event: PointerEvent): boolean {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return false;
+    }
+    if (event.pointerType === "touch" || event.pointerType === "pen") {
+      return true;
+    }
+    return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  }
+
+  function cancelTilt(): void {
+    if (tiltFrame !== 0) {
+      cancelAnimationFrame(tiltFrame);
+      tiltFrame = 0;
+    }
+    pendingTilt = null;
   }
 
   function level(): void {
     const node = stage;
+    cancelTilt();
     if (!node) {
       return;
     }
@@ -115,9 +159,18 @@
     flipped;
     level();
   });
+
+  $effect(() => {
+    return () => cancelTilt();
+  });
 </script>
 
-<div class="card-stage" bind:this={stage} style:--finish-angle={finishAngle(movie.pattern)}>
+<div
+  class="card-stage"
+  bind:this={stage}
+  data-rarity={movie.rarity ?? "plain"}
+  style:--finish-angle={finishAngle(movie.pattern)}
+>
   <div class="card-fit">
     <div class="card-view">
       <div class="card-shadow" aria-hidden="true"></div>

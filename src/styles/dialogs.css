@@ -478,6 +478,11 @@
     opacity: 0.42;
   }
 
+  .card[data-rarity="ultra_rare"] .card-foil,
+  .card[data-rarity="secret_rare"] .card-foil {
+    opacity: 0.28;
+  }
+
   .reel.is-spinning .reel-strip,
   .reel.is-live .card-flip,
   .reel.is-live .reel-cell.is-result .card-flip,
