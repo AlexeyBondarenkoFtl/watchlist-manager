@@ -12,18 +12,25 @@
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
+  import type { Overlay } from "$lib/place";
   import RarityMark from "$lib/RarityMark.svelte";
 
   let {
     generation,
     shown: screenShown = true,
+    overlay = null,
     ratePick = null,
     rateStamp = 0,
+    onplace,
+    onleave,
   }: {
     generation: number;
     shown?: boolean;
+    overlay?: Overlay | null;
     ratePick?: Movie | null;
     rateStamp?: number;
+    onplace: (overlay: Overlay) => void;
+    onleave: () => void;
   } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -123,7 +130,13 @@
 
   // A modal card stays in the top layer. Close it when this screen is hidden.
   $effect(() => {
-    if (screenShown) {
+    if (!screenShown) {
+      openedId = null;
+      origin = null;
+      return;
+    }
+    if (overlay?.kind === "card" && overlay.source === "rate") {
+      openedId = overlay.movieId;
       return;
     }
     openedId = null;
@@ -685,16 +698,23 @@
     }
     origin = button;
     openedId = movie.id;
+    onplace({ kind: "card", source: "rate", movieId: movie.id });
   }
 
   function close() {
     openedId = null;
     origin = null;
+    onleave();
   }
 
   function forget(movie: Movie) {
     if (selected?.id === movie.id) {
       clearMovie();
+    }
+    if (openedId === movie.id) {
+      openedId = null;
+      origin = null;
+      onleave();
     }
   }
 

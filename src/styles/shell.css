@@ -245,6 +245,13 @@ option {
   padding: 10px 12px;
   text-align: left;
   background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-button-size);
+  font-weight: var(--text-button-weight);
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .tab[aria-current="page"],

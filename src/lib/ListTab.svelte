@@ -24,22 +24,29 @@
     type AppliedFilters,
   } from "$lib/filters";
   import { messageFor } from "$lib/messages";
+  import type { Overlay } from "$lib/place";
   import Tags from "$lib/Tags.svelte";
 
   let {
     generation,
     posterRevision,
     shown = true,
+    overlay = null,
     kinopoiskEnabled,
     oninvalidkey,
     onrate,
+    onplace,
+    onleave,
   }: {
     generation: number;
     posterRevision: number;
     shown?: boolean;
+    overlay?: Overlay | null;
     kinopoiskEnabled: boolean;
     oninvalidkey: () => void;
     onrate: (movie: Movie) => void;
+    onplace: (overlay: Overlay) => void;
+    onleave: () => void;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -62,7 +69,6 @@
   let active = $state(0);
   let remote = $state<MovieSuggestion[]>([]);
   let searchError = $state<string | null>(null);
-  let dialogOpen = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
@@ -89,6 +95,7 @@
   const finder = $derived(readFinder(query));
   const local = $derived(view === "collection" ? collectionMovies : movies);
   const suggestions = $derived<(Movie | MovieSuggestion)[]>(remote.length ? [...local, ...remote] : local);
+  const dialogOpen = $derived((shown && overlay?.kind === "add") || adding);
 
   $effect(() => {
     const { search, year } = finder;
@@ -218,17 +225,27 @@
   // A modal card stays in the top layer. Close it when its screen is hidden,
   // so it does not sit over the next one. The rest of the draft stays.
   $effect(() => {
-    if (shown && view === "list") {
+    if (!shown || view !== "list") {
+      selected = null;
+      return;
+    }
+    if (overlay?.kind === "card" && overlay.source === "list") {
+      selected = movies.find((movie) => movie.id === overlay.movieId) ?? (ready ? null : selected);
       return;
     }
     selected = null;
   });
 
   $effect(() => {
-    if (shown || adding) {
-      return;
+    if (overlay?.kind === "card" && overlay.source === "collection" && view !== "collection") {
+      view = "collection";
     }
-    dialogOpen = false;
+  });
+
+  $effect(() => {
+    if (!dialogOpen) {
+      dialogPoster = undefined;
+    }
   });
 
   $effect(() => {
@@ -314,10 +331,12 @@
       return;
     }
     selected = movie;
+    onplace({ kind: "card", source: "list", movieId: movie.id });
   }
 
   function closeCard() {
     selected = null;
+    onleave();
   }
 
   function chooseSort(key: SortKey) {
@@ -347,6 +366,7 @@
     movies = movies.filter((item) => item.id !== movie.id);
     if (selected?.id === movie.id) {
       selected = null;
+      onleave();
     }
   }
 
@@ -475,7 +495,7 @@
     dialogTags = "";
     formError = null;
     saved = false;
-    dialogOpen = true;
+    onplace({ kind: "add" });
   }
 
   async function confirmAdd(draft: { title: string; year: string; watched: boolean; tags: string }) {
@@ -504,8 +524,8 @@
       });
       query = "";
       menuOpen = false;
-      dialogOpen = false;
       dialogPoster = undefined;
+      onleave();
       formError = null;
       saved = true;
       listPick = null;
@@ -523,8 +543,8 @@
     if (adding) {
       return;
     }
-    dialogOpen = false;
     dialogPoster = undefined;
+    onleave();
   }
 </script>
 
@@ -727,7 +747,10 @@
       onmovies={takeCollection}
       onchange={(next) => (filters = next)}
       active={shown && view === "collection"}
+      {overlay}
       {onrate}
+      {onplace}
+      {onleave}
     />
   </div>
   <CardDialog

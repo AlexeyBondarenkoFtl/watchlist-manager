@@ -4,6 +4,7 @@
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
+  import type { Overlay } from "$lib/place";
   import RandomParamBar from "$lib/RandomParamBar.svelte";
   import { randomParamValue, type RandomParam } from "$lib/randomParams";
   import RandomReel from "$lib/RandomReel.svelte";
@@ -12,8 +13,19 @@
     generation,
     posterRevision,
     shown = true,
+    overlay = null,
     onrate,
-  }: { generation: number; posterRevision: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
+    onplace,
+    onleave,
+  }: {
+    generation: number;
+    posterRevision: number;
+    shown?: boolean;
+    overlay?: Overlay | null;
+    onrate: (movie: Movie) => void;
+    onplace: (overlay: Overlay) => void;
+    onleave: () => void;
+  } = $props();
 
   let params = $state<RandomParam[]>([]);
   let catalog = $state<Movie[]>([]);
@@ -73,7 +85,13 @@
 
   // A modal card stays in the top layer. Close it when this screen is hidden.
   $effect(() => {
-    if (shown) {
+    if (!shown) {
+      openedId = null;
+      origin = null;
+      return;
+    }
+    if (overlay?.kind === "card" && overlay.source === "random") {
+      openedId = overlay.movieId;
       return;
     }
     openedId = null;
@@ -339,11 +357,13 @@
     }
     origin = button;
     openedId = movie.id;
+    onplace({ kind: "card", source: "random", movieId: movie.id });
   }
 
   function close() {
     openedId = null;
     origin = null;
+    onleave();
   }
 
   function adopt(updated: Movie) {
@@ -355,6 +375,7 @@
     catalog = catalog.filter((item) => item.id !== movie.id);
     if (openedId === movie.id) {
       openedId = null;
+      onleave();
     }
     void loadTags(generation);
   }

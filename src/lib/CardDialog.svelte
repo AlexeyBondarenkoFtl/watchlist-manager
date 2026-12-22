@@ -135,13 +135,14 @@
     }
     if (next === null) {
       if (node.open && !closing) {
-        void runClose();
+        void runClose(false);
       } else if (!node.open) {
         dismiss = false;
       }
       return;
     }
-    if (!node.open && !dismiss) {
+    if (!node.open) {
+      dismiss = false;
       void runOpen(next);
     }
   });
@@ -324,7 +325,7 @@
     settled = true;
   }
 
-  async function runClose() {
+  async function runClose(notify = true) {
     const node = dialog;
     if (!node || !node.open || closing) {
       return;
@@ -336,7 +337,7 @@
     const from = origin;
     const visual = flight ? faceBox(flight, flipped) : null;
     if (!visual || reducedMotion()) {
-      finish(node);
+      finish(node, notify);
       return;
     }
     settled = false;
@@ -365,11 +366,11 @@
       await flipEnd();
     }
     if (dialog) {
-      finish(dialog);
+      finish(dialog, notify);
     }
   }
 
-  function finish(node: HTMLDialogElement): void {
+  function finish(node: HTMLDialogElement, notify = true): void {
     // The grid card is hidden for the whole flight. Clear every source: the
     // prop can already point at a later card if the list rendered again.
     for (const source of document.querySelectorAll(".is-source")) {
@@ -389,7 +390,14 @@
     releaseHold();
     removing = false;
     closing = false;
-    onclose();
+    if (notify) {
+      onclose();
+    }
+    // A later card can already be selected while this close flight is still running.
+    if (movie && !node.open) {
+      dismiss = false;
+      void runOpen(movie);
+    }
   }
 
   function outside(event: MouseEvent) {
@@ -494,7 +502,7 @@
     if (!onrate) {
       return;
     }
-    finish(node);
+    finish(node, false);
     onrate(shown);
   }
 
