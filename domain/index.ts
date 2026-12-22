@@ -1,5 +1,6 @@
 export { ImportLibrary } from "./archive";
 export type { ImportReport, LibraryArchive, LibraryDocument } from "./archive";
+export { ClearLibrary } from "./clearLibrary";
 export { AddMovie } from "./addMovie";
 export { DeleteMovie } from "./deleteMovie";
 export { err, ok } from "./error";
