@@ -720,7 +720,7 @@
 
 .segment button[aria-pressed="true"] {
   background: var(--accent);
-  color: white;
+  color: #1a120f;
 }
 
 .segment button:focus-visible {
@@ -912,12 +912,6 @@
 
   .segment-wide {
     grid-auto-flow: row;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .segment button[aria-pressed="true"] {
-    color: #1a120f;
   }
 }
 

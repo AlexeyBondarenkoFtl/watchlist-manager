@@ -90,7 +90,7 @@
   border: 0;
   border-radius: 8px;
   padding: 8px 12px;
-  background: #c4453a;
+  background: #6d2c28;
   color: #fff;
 }
 
@@ -100,7 +100,7 @@
   inset: 0 auto 0 0;
   z-index: 0;
   width: 0;
-  background: #8d2b24;
+  background: #e15d52;
 }
 
 .inspect-delete.is-holding::before {
@@ -426,36 +426,6 @@
   .card-grid {
     /* 184px keeps five columns on a laptop and lets a wider column add cards before each poster grows. */
     grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .inspect-delete {
-    background: #6d2c28;
-  }
-
-  .inspect-delete::before {
-    background: #e15d52;
-  }
-
-  .card-shadow {
-    background: rgb(0 0 0 / 62%);
-  }
-
-  .card[data-rarity="secret_rare"] {
-    background:
-      linear-gradient(var(--secret-ground), var(--secret-ground)) padding-box,
-      conic-gradient(
-        from var(--finish-angle),
-        var(--secret-ring),
-        var(--foil-3),
-        var(--foil-1),
-        var(--secret-ring)
-      ) border-box;
-  }
-
-  .card[data-rarity="ultra_rare"] .card-frame {
-    box-shadow: none;
   }
 }
 

@@ -16,40 +16,41 @@
 }
 
 :root {
-  color-scheme: light;
+  /* The page stays dark. A light system scheme would otherwise repaint the shell. */
+  color-scheme: dark;
   /* 1120 keeps a laptop column. Extra width grows with the window and stops before a 32" screen fills edge to edge. */
   --content-max: min(1520px, max(1120px, calc(100vw - 360px)));
   --shell-max: calc(var(--content-max) + 308px);
-  --bg: #f3efe6;
-  --sidebar: #e6e0d4;
-  --ink: #1f1a16;
-  --muted: #6d655c;
-  --line: #d5ccbf;
-  --accent: #8c3a2f;
-  --accent-soft: #f3ddd6;
-  --card: #fffdf8;
-  --warn: #8a5a12;
-  --score-1: #8c3a2f;
-  --score-soft-1: #f3ddd6;
-  --score-2: #8c4228;
-  --score-soft-2: #f3e0d5;
-  --score-3: #8b4a21;
-  --score-soft-3: #f4e4d3;
-  --score-4: #8b5219;
-  --score-soft-4: #f4e7d2;
-  --score-5: #8a5a12;
-  --score-soft-5: #f4ead0;
-  --score-6: #7d5e1a;
-  --score-soft-6: #f1ebd1;
-  --score-7: #706221;
-  --score-soft-7: #eeebd2;
-  --score-8: #646629;
-  --score-soft-8: #eaecd4;
-  --score-9: #576a30;
-  --score-soft-9: #e7ecd5;
-  --score-10: #4a6e38;
-  --score-soft-10: #e4edd6;
-  --shadow: 0 1px 0 rgb(31 26 22 / 6%);
+  --bg: #141311;
+  --sidebar: #1d1c19;
+  --ink: #f4efe6;
+  --muted: #b1a89c;
+  --line: #34322c;
+  --accent: #e7a08f;
+  --accent-soft: #3a2a26;
+  --card: #24211d;
+  --warn: #e6c27a;
+  --score-1: #e7a08f;
+  --score-soft-1: #3a2a26;
+  --score-2: #e7a98a;
+  --score-soft-2: #3a2c25;
+  --score-3: #e7b185;
+  --score-soft-3: #3a2e23;
+  --score-4: #e6ba7f;
+  --score-soft-4: #3a3022;
+  --score-5: #e6c27a;
+  --score-soft-5: #3a3220;
+  --score-6: #ddc37d;
+  --score-soft-6: #373221;
+  --score-7: #d3c580;
+  --score-soft-7: #343222;
+  --score-8: #cac684;
+  --score-soft-8: #303322;
+  --score-9: #c0c887;
+  --score-soft-9: #2d3323;
+  --score-10: #b7c98a;
+  --score-soft-10: #2a3324;
+  --shadow: 0 1px 0 rgb(0 0 0 / 30%);
   --foil-1: #c46a45;
   --foil-2: #f4efe2;
   --foil-3: #3f8f8a;
@@ -61,13 +62,13 @@
   --metal-bronze: #a07848;
   --metal-olive: #8a7a3a;
   --metal-dark-brass: #6e542c;
-  --secret-ground: #12141c;
+  --secret-ground: #0c0d14;
   --secret-ink: #f4efe6;
   --secret-star: #f6e7b2;
   --secret-ring: #b9a4e6;
-  --emboss-light: rgb(255 255 255 / 70%);
-  --emboss-dark: rgb(40 28 18 / 28%);
-  --clay: #8d6248;
+  --emboss-light: rgb(255 255 255 / 24%);
+  --emboss-dark: rgb(0 0 0 / 48%);
+  --clay: #c4a48a;
   /* sans-serif covers only the blocked first paint and glyphs Manrope does not contain. */
   --font-sans: Manrope, sans-serif;
   --text-title-size: 24px;
@@ -92,47 +93,6 @@
   --text-caption-weight: 400;
   color: var(--ink);
   background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #141311;
-    --sidebar: #1d1c19;
-    --ink: #f4efe6;
-    --muted: #b1a89c;
-    --line: #34322c;
-    --accent: #e7a08f;
-    --accent-soft: #3a2a26;
-    --card: #24211d;
-    --warn: #e6c27a;
-    --score-1: #e7a08f;
-    --score-soft-1: #3a2a26;
-    --score-2: #e7a98a;
-    --score-soft-2: #3a2c25;
-    --score-3: #e7b185;
-    --score-soft-3: #3a2e23;
-    --score-4: #e6ba7f;
-    --score-soft-4: #3a3022;
-    --score-5: #e6c27a;
-    --score-soft-5: #3a3220;
-    --score-6: #ddc37d;
-    --score-soft-6: #373221;
-    --score-7: #d3c580;
-    --score-soft-7: #343222;
-    --score-8: #cac684;
-    --score-soft-8: #303322;
-    --score-9: #c0c887;
-    --score-soft-9: #2d3323;
-    --score-10: #b7c98a;
-    --score-soft-10: #2a3324;
-    --shadow: 0 1px 0 rgb(0 0 0 / 30%);
-    --secret-ground: #0c0d14;
-    --secret-ink: #f4efe6;
-    --emboss-light: rgb(255 255 255 / 24%);
-    --emboss-dark: rgb(0 0 0 / 48%);
-    --clay: #c4a48a;
-  }
 }
 
 * {

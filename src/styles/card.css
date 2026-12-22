@@ -101,7 +101,7 @@
   z-index: 0;
   inset: 14% 10% -4%;
   border-radius: 18px;
-  background: rgb(0 0 0 / 38%);
+  background: rgb(0 0 0 / 62%);
   pointer-events: none;
   filter: blur(calc(14px + var(--lift) * 8px));
   opacity: calc((0.32 + var(--lift) * 0.28) * var(--shadow));
@@ -647,11 +647,10 @@
     linear-gradient(var(--secret-ground), var(--secret-ground)) padding-box,
     conic-gradient(
       from var(--finish-angle),
-      var(--foil-1),
+      var(--secret-ring),
       var(--foil-3),
-      var(--foil-5),
-      var(--foil-4),
-      var(--foil-1)
+      var(--foil-1),
+      var(--secret-ring)
     ) border-box;
 }
 
