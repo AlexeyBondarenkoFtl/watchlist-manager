@@ -50,6 +50,16 @@
     min-height: 44px;
   }
 
+  .format-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .import-wizard,
+  .wipe-dialog {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
   .sync-versions {
     grid-template-columns: 1fr;
   }
