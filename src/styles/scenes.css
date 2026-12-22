@@ -16,6 +16,7 @@
   justify-items: center;
   height: calc(var(--cell) + var(--frame));
   padding: 0 var(--scene-x);
+  /* Hidden overflow flattens the hover tilt. Clip only while the reel is moving. */
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -78,6 +79,10 @@
 
 .random-scene.is-clearing .reel-strip {
   animation-play-state: paused;
+}
+
+.random-scene:not(.is-spinning):not(.is-clearing) {
+  overflow: visible;
 }
 
 .random-action {
@@ -255,10 +260,6 @@
   max-width: 100%;
 }
 
-.rate-scene .card-open {
-  perspective: 900px;
-}
-
 .rate-scene .card-open:disabled {
   cursor: default;
 }
@@ -315,13 +316,13 @@
   visibility: hidden;
 }
 
-/* The face is one flat plane. The card's own 3d context lets the far side show through. */
-.rate-face .card-view {
+/* The face is one flat plane while it turns. The card's own 3d context lets the far side show through. */
+.rate-turn.is-turning .rate-face .card-view {
   perspective: none;
 }
 
-.rate-face .card-tilt,
-.rate-face .card-flip {
+.rate-turn.is-turning .rate-face .card-tilt,
+.rate-turn.is-turning .rate-face .card-flip {
   transform-style: flat;
 }
 
@@ -674,6 +675,11 @@
   min-height: 0;
   padding-inline: var(--hover-pad);
   box-sizing: border-box;
+}
+
+/* A mask flattens the settled card tilt. Fade the reel only while it moves. */
+.random-scene.is-spinning .reels,
+.random-scene.is-clearing .reels {
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,

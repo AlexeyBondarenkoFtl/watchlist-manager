@@ -360,7 +360,7 @@
 
 <section class="panel random-panel">
   <h2>Случайный фильм</h2>
-  <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
+  <div class="random-scene" class:is-clearing={clearing} class:is-spinning={spinning} aria-busy={spinning}>
     {#if movies.length > 0}
       <div class="reels" ontransitionend={onResultFade}>
         <!-- The column keeps its node across draws, so the next spin leaves from the card on screen. -->
