@@ -677,7 +677,7 @@
   box-sizing: border-box;
 }
 
-/* A mask flattens the settled card tilt. Fade the reel only while it moves. */
+/* A mask flattens the settled card tilt. Keep the fade until the reel drops the extra cards. */
 .random-scene:has(.reel.is-holding) .reels,
 .random-scene.is-clearing .reels {
   -webkit-mask-image: linear-gradient(
