@@ -5,7 +5,6 @@
   import FileDown from "@lucide/svelte/icons/file-down";
   import FileUp from "@lucide/svelte/icons/file-up";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
-  import Palette from "@lucide/svelte/icons/palette";
   import Plug from "@lucide/svelte/icons/plug";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
@@ -21,18 +20,18 @@
   } from "$lib/api";
   import { messageFor } from "$lib/messages";
 
-  type SectionId = "appearance" | "exchange" | "sync" | "integrations";
+  type SectionId = "exchange" | "sync" | "integrations";
 
   const sections: { id: SectionId; label: string; icon: LucideIcon }[] = [
-    { id: "appearance", label: "Внешний вид", icon: Palette },
-    { id: "exchange", label: "Импорт/экспорт", icon: DatabaseZap },
     { id: "sync", label: "Синхронизация", icon: CloudSync },
     { id: "integrations", label: "Интеграции", icon: Plug },
+    { id: "exchange", label: "Импорт/экспорт", icon: DatabaseZap },
   ];
 
   let {
     open,
-    startSection = "appearance",
+    startSection = "sync",
+    preferPane = false,
     notice,
     kinopoisk = $bindable(),
     kinopoiskError = $bindable(),
@@ -48,6 +47,7 @@
   }: {
     open: boolean;
     startSection?: SectionId;
+    preferPane?: boolean;
     notice: string | null;
     kinopoisk: KinopoiskStatus;
     kinopoiskError: string | null;
@@ -68,7 +68,7 @@
   let backButton = $state<HTMLButtonElement | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
   let folderInput = $state<HTMLInputElement | null>(null);
-  let section = $state<SectionId>("appearance");
+  let section = $state<SectionId>("sync");
   let apiKey = $state("");
   let checking = $state(false);
   let dropbox = $state<DropboxLink>({
@@ -219,7 +219,7 @@
       section = startSection;
       void loadDropbox();
       if (!node.open) {
-        showPane = narrow && startSection !== "appearance";
+        showPane = narrow && preferPane;
         const reduced = reducedMotion();
         shown = reduced;
         node.showModal();
