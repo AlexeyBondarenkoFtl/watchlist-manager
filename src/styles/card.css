@@ -4,8 +4,8 @@
   --tilt-x: 0;
   --tilt-y: 0;
   --lift: 0;
-  --tilt-deg: 6deg;
-  --lift-z: 10px;
+  --tilt-deg: 8deg;
+  --lift-z: 12px;
   position: relative;
   width: min(var(--card-w), 100%);
   aspect-ratio: 2 / 3;
@@ -15,31 +15,6 @@
     --tilt-y 0.45s ease,
     --lift 0.45s ease,
     --flip-turn 0.6s ease;
-}
-
-.card-stage[data-rarity="uncommon"] {
-  --tilt-deg: 7deg;
-  --lift-z: 11px;
-}
-
-.card-stage[data-rarity="rare"] {
-  --tilt-deg: 8deg;
-  --lift-z: 12px;
-}
-
-.card-stage[data-rarity="holo_rare"] {
-  --tilt-deg: 8.5deg;
-  --lift-z: 13px;
-}
-
-.card-stage[data-rarity="ultra_rare"] {
-  --tilt-deg: 9deg;
-  --lift-z: 14px;
-}
-
-.card-stage[data-rarity="secret_rare"] {
-  --tilt-deg: 10deg;
-  --lift-z: 16px;
 }
 
 /* One layout. A narrower slot only scales it, so the frame does not reflow. */
