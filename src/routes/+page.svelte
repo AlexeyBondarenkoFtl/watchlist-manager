@@ -45,7 +45,8 @@
   let posterRevision = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
-  let settingsSection = $state<"appearance" | "sync">("appearance");
+  let settingsSection = $state<"sync" | "integrations" | "exchange">("sync");
+  let settingsPane = $state(false);
   let kinopoisk = $state<KinopoiskStatus>("off");
   let kinopoiskError = $state<string | null>(null);
   let importing = $state(false);
@@ -109,14 +110,14 @@
         const clean = `${window.location.pathname}${window.location.hash}`;
         window.history.replaceState(null, "", clean);
         generation += 1;
-        openSettings("sync");
+        openSettings("sync", true);
       } else {
         await pullDropbox();
       }
       await refreshKinopoisk();
       await refreshDropbox();
       if (dropbox.choicePending || dropbox.conflicts.length > 0) {
-        openSettings("sync");
+        openSettings("sync", true);
       }
     } catch {
       await refreshDropbox();
@@ -147,8 +148,9 @@
     }
   }
 
-  function openSettings(section: "appearance" | "sync" = "appearance") {
+  function openSettings(section: "sync" | "integrations" | "exchange" = "sync", pane = false) {
     settingsSection = section;
+    settingsPane = pane;
     settingsOpen = true;
   }
 
@@ -329,7 +331,7 @@
         </button>
       {/each}
       <div class="sidebar-foot">
-        <SyncStatus {dropbox} onclick={() => openSettings("sync")} />
+        <SyncStatus {dropbox} onclick={() => openSettings("sync", true)} />
         <button
           class="tab tab-settings"
           type="button"
@@ -384,6 +386,7 @@
 <SettingsDialog
   open={settingsOpen}
   startSection={settingsSection}
+  preferPane={settingsPane}
   {notice}
   bind:kinopoisk
   bind:kinopoiskError
@@ -394,7 +397,8 @@
   onposters={() => void loadPosters()}
   onclose={() => {
     settingsOpen = false;
-    settingsSection = "appearance";
+    settingsSection = "sync";
+    settingsPane = false;
   }}
   onfiles={(input) => void takeFiles(input)}
   onexport={() => void exportLibrary()}

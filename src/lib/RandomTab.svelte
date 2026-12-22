@@ -34,6 +34,8 @@
   let clearing = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
+  let boost = $state(0);
+  const boostCap = 4;
 
   const catalogYears = $derived(
     [...new Set(catalog.map((movie) => movie.year).filter((year): year is number => year !== null))].sort(
@@ -55,6 +57,7 @@
     error = null;
     spinning = false;
     animate = false;
+    boost = 0;
     openedId = null;
     origin = null;
   });
@@ -192,7 +195,9 @@
   }
 
   function spinDuration(index: number): string {
-    return `${(2.05 + index * 0.6).toFixed(2)}s`;
+    const base = 2.05 + index * 0.6;
+    const factor = Math.max(0.58, 1 / (1 + boost * 0.18));
+    return `${(base * factor).toFixed(2)}s`;
   }
 
   function resultIsClear(): boolean {
@@ -206,6 +211,7 @@
     animate = false;
     stops = 0;
     clearing = false;
+    boost = 0;
   }
 
   function finishClear(stamp: number) {
@@ -256,6 +262,12 @@
     window.clearTimeout(clearTimer);
     clearStamp += 1;
     clearing = false;
+    const keepSpinning = spinning;
+    if (keepSpinning) {
+      boost = Math.min(boostCap, boost + 1);
+    } else {
+      boost = 0;
+    }
     const stamp = epoch;
     const watched = watchedPick();
     const tag = randomParamValue(params, "tag");
@@ -276,6 +288,9 @@
       const motion = picked.length > 0 && !reduceMotion();
       spinDeck = catalog;
       stops = 0;
+      if (!motion) {
+        boost = 0;
+      }
       draw += 1;
       movies = picked;
       animate = motion;
@@ -299,6 +314,7 @@
       empty = null;
       spinning = false;
       animate = false;
+      boost = 0;
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
       busy = false;
@@ -312,6 +328,7 @@
     stops += 1;
     if (stops >= movies.length) {
       spinning = false;
+      boost = 0;
     }
   }
 
@@ -360,7 +377,7 @@
 
 <section class="panel random-panel">
   <h2>Случайный фильм</h2>
-  <div class="random-scene" class:is-clearing={clearing} aria-busy={spinning}>
+  <div class="random-scene" class:is-clearing={clearing} class:is-spinning={spinning} aria-busy={spinning}>
     {#if movies.length > 0}
       <div class="reels" ontransitionend={onResultFade}>
         <!-- The column keeps its node across draws, so the next spin leaves from the card on screen. -->
