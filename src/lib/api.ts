@@ -1,20 +1,32 @@
 import {
   addMovie,
+  beginDropboxConnect,
+  chooseDropboxLibrary,
   deleteMovie,
+  disconnectDropbox,
+  dropboxStatus,
   exportLibrary,
   fillMissingPosters,
+  finishDropboxConnect,
   importLibrary,
   kinopoiskStatus,
   listMovies,
   randomMovie,
   rateMovie as saveRating,
+  resolveDropboxConflict,
   reviseMovie,
   saveKinopoiskKey,
   searchKinopoisk,
   setWatched,
+  syncDropbox,
+  watchDropbox,
+  watchDropboxStatus,
   type Answer,
+  type ConflictChoice,
+  type DropboxLink,
   type ImportReport,
   type KinopoiskStatus,
+  type LibraryChoice,
   type LibraryDocument,
   type MovieFilters,
   type MovieSuggestion,
@@ -23,12 +35,14 @@ import {
   type RarityFilter,
   type SortKey,
   type StoredRarity,
+  type SyncReport,
 } from "../../host/library";
 import type { MovieBody, MovieListBody } from "../../host/present";
 
 export type Movie = MovieBody;
 export type MovieList = MovieListBody;
-export type { KinopoiskStatus, MovieSuggestion, PosterProgress };
+export type { DropboxLink, KinopoiskStatus, MovieSuggestion, PosterProgress, SyncReport };
+export type { ConflictChoice, LibraryChoice };
 export type { FaceSource, Rarity } from "../../host/present";
 export type { ImportReport, LibraryDocument, MovieFilters, RandomPick, RarityFilter, SortKey, StoredRarity };
 
@@ -70,4 +84,14 @@ export const api = {
   randomMovie: (pick: RandomPick) => unwrap(randomMovie(pick)),
   importLibrary: (files: LibraryDocument[]) => unwrap(importLibrary(files)),
   exportLibrary: () => unwrap(exportLibrary()),
+  dropboxStatus: () => unwrap(dropboxStatus()),
+  beginDropboxConnect: (origin: string) => unwrap(beginDropboxConnect(origin)),
+  finishDropboxConnect: (search: string) => unwrap(finishDropboxConnect(search)),
+  disconnectDropbox: () => unwrap(disconnectDropbox()),
+  syncDropbox: () => unwrap(syncDropbox()),
+  chooseDropboxLibrary: (choice: LibraryChoice) => unwrap(chooseDropboxLibrary(choice)),
+  resolveDropboxConflict: (name: string, choice: ConflictChoice) =>
+    unwrap(resolveDropboxConflict(name, choice)),
+  watchDropbox: (onChange: (report: SyncReport) => void) => watchDropbox(onChange),
+  watchDropboxStatus: (onStatus: () => void) => watchDropboxStatus(onStatus),
 };

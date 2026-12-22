@@ -1,5 +1,11 @@
-import { IndexedDbMovieRepository } from "../data/indexedDb";
 import { Kinopoisk } from "../data/kinopoisk";
+import {
+  SyncedMovieRepository,
+  type ConflictChoice,
+  type DropboxLink,
+  type LibraryChoice,
+  type SyncReport,
+} from "../data/syncedLibrary";
 import {
   AddMovie,
   DeleteMovie,
@@ -53,12 +59,51 @@ class RandPicker implements IndexPicker {
   }
 }
 
-const repository = new IndexedDbMovieRepository();
+const repository = new SyncedMovieRepository();
 const random = new RandPicker();
 const settings: KinopoiskSettings = repository;
 
 export type KinopoiskStatus = "off" | "connected" | "invalid";
-export type { MovieSuggestion, PosterProgress };
+export type { ConflictChoice, DropboxLink, LibraryChoice, MovieSuggestion, PosterProgress, SyncReport };
+
+export async function dropboxStatus(): Promise<Answer<DropboxLink>> {
+  return coded(await repository.status());
+}
+
+export async function beginDropboxConnect(origin: string): Promise<Answer<string>> {
+  return coded(await repository.beginConnect(origin));
+}
+
+export async function finishDropboxConnect(search: string): Promise<Answer<DropboxLink>> {
+  return coded(await repository.finishConnect(search));
+}
+
+export async function disconnectDropbox(): Promise<Answer<void>> {
+  return coded(await repository.disconnect());
+}
+
+export async function syncDropbox(): Promise<Answer<SyncReport>> {
+  return coded(await repository.sync());
+}
+
+export async function chooseDropboxLibrary(choice: LibraryChoice): Promise<Answer<SyncReport>> {
+  return coded(await repository.chooseLibrary(choice));
+}
+
+export async function resolveDropboxConflict(
+  name: string,
+  choice: ConflictChoice,
+): Promise<Answer<SyncReport>> {
+  return coded(await repository.resolveConflict(name, choice));
+}
+
+export function watchDropbox(onChange: (report: SyncReport) => void): () => void {
+  return repository.watch(onChange);
+}
+
+export function watchDropboxStatus(onStatus: () => void): () => void {
+  return repository.watchStatus(onStatus);
+}
 
 export async function kinopoiskStatus(): Promise<Answer<KinopoiskStatus>> {
   const access = await settings.readAccess();
@@ -233,6 +278,7 @@ export async function importLibrary(files: LibraryDocument[]): Promise<Answer<Im
 }
 
 export async function exportLibrary(): Promise<Answer<LibraryDocument[]>> {
+  await repository.sync();
   return coded(await repository.readAll());
 }
 

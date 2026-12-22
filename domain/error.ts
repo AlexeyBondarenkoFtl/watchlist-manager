@@ -7,6 +7,8 @@ export type DomainError =
   | { kind: "kinopoisk_quota" }
   | { kind: "kinopoisk_limit" }
   | { kind: "kinopoisk_unavailable" }
+  | { kind: "dropbox_auth" }
+  | { kind: "dropbox_unavailable" }
   | { kind: "io" };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: DomainError };
