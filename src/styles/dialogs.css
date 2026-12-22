@@ -424,8 +424,8 @@
 
 @media (min-width: 720px) {
   .card-grid {
-    /* 184px keeps five columns on a laptop and lets a wider column add cards before each poster grows. */
-    grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+    /* 198px keeps five columns on a laptop and six on a wide 2K column, so each poster grows. */
+    grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
   }
 }
 
