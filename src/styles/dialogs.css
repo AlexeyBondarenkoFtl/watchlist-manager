@@ -162,6 +162,8 @@
   width: var(--flight-width);
   height: var(--flight-height);
   transform-origin: top left;
+  /* The visible card sits above the slot. Touches have to reach the scroller and the turn button. */
+  pointer-events: none;
 }
 
 .inspect-flight.is-quiet {
@@ -316,30 +318,98 @@
 
 @media (max-width: 720px) {
   .card-dialog[open] {
+    align-items: stretch;
     padding:
-      max(12px, env(safe-area-inset-top))
-      max(12px, env(safe-area-inset-right))
-      max(12px, env(safe-area-inset-bottom))
-      max(12px, env(safe-area-inset-left));
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
   }
 
-  .inspect-panel,
-  .inspect-layout {
-    max-height: 100%;
+  .inspect-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(var(--dialog-view, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(var(--dialog-view, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+
+  .inspect-close {
+    position: static;
+    order: 0;
+    align-self: flex-end;
+    flex: none;
+    min-height: 44px;
+    margin: 4px 8px 0;
   }
 
   .inspect-layout {
+    order: 1;
     grid-template-columns: 1fr;
-    padding-top: 48px;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding: 4px 12px 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .inspect-slot {
+    width: min(148px, 42vw);
+  }
+
+  .inspect-turn {
+    width: min(220px, 100%);
+    min-height: 44px;
+    justify-content: center;
   }
 
   .inspect-copy {
+    gap: 12px;
     padding-top: 0;
   }
 
+  .inspect-box {
+    min-height: 44px;
+  }
+
+  .inspect-box input[type="text"] {
+    height: 36px;
+  }
+
+  .inspect-box-year {
+    width: 100%;
+  }
+
+  .inspect-clear {
+    width: 44px;
+    height: 44px;
+  }
+
+  .inspect-spin button {
+    width: 36px;
+    height: 22px;
+  }
+
   .inspect-actions {
-    right: max(16px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
+    position: static;
+    order: 2;
+    flex: none;
+    justify-content: stretch;
+    padding: 8px 12px 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .inspect-actions .inspect-rate,
+  .inspect-delete {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
   }
 }
 
