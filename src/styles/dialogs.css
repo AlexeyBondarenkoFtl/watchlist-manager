@@ -892,11 +892,17 @@
 }
 
 .export-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   gap: 8px;
   width: 100%;
+}
+
+.export-row button {
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
 }
 
 .library-block .settings-actions {
@@ -920,7 +926,8 @@
 }
 
 .import-wizard {
-  height: min(720px, calc(100dvh - 32px));
+  height: min(600px, calc(100dvh - 32px));
+  max-height: min(600px, calc(100dvh - 32px));
   overflow: hidden;
 }
 
@@ -955,6 +962,11 @@
 
 .import-wizard .picker-actions {
   margin-top: auto;
+}
+
+.import-wizard .picker-actions button {
+  justify-content: center;
+  width: 7.5rem;
 }
 
 .import-wizard-head {

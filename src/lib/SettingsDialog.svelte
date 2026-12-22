@@ -622,11 +622,11 @@
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "archive")}>
                   Скачать <code>.zip</code>
                 </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
+                  <Copy class="icon" aria-hidden="true" />
+                  Скопировать
+                </button>
               </div>
-              <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
-                <Copy class="icon" aria-hidden="true" />
-                Скопировать
-              </button>
             </div>
             <div class="export-group">
               <p class="export-label">Папка с <code>.md</code> файлами</p>

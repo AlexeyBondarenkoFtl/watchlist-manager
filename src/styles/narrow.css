@@ -48,6 +48,10 @@
     min-height: 44px;
   }
 
+  .export-row {
+    grid-template-columns: 1fr;
+  }
+
   .format-choices {
     grid-template-columns: 1fr;
   }
@@ -60,6 +64,12 @@
 
   .import-wizard {
     height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .import-wizard .picker-actions button {
+    width: 7.5rem;
+    min-height: 44px;
   }
 
   .sync-versions {
