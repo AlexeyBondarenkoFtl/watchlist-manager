@@ -930,7 +930,11 @@
   color: var(--secret-gold);
 }
 
-.card-open.is-source {
-  visibility: hidden;
+/* Opacity hides the source without changing face visibility. A delayed reveal
+   on a flipping face would otherwise blank the card when the dialog returns it. */
+.card-open.is-source,
+.card-open.is-source:disabled {
+  opacity: 0;
+  pointer-events: none;
 }
 
