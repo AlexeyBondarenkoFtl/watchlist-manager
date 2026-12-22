@@ -13,14 +13,18 @@
   import { messageFor } from "$lib/messages";
   import { filesForImport, readTransfer, type TransferFile } from "$lib/transfer";
 
+  type FormatId = "list" | "folder" | "csv" | "xlsx";
+
   const formats: {
-    id: ImportKind;
+    id: FormatId;
+    kind: ImportKind;
     label: string;
     hint: string;
     sample: string;
   }[] = [
     {
       id: "list",
+      kind: "list",
       label: "Список в одном md файле",
       hint: "Один Markdown-файл со списком. Можно вставить текст.",
       sample: `# Фильмы
@@ -33,6 +37,7 @@
     },
     {
       id: "folder",
+      kind: "folder",
       label: "Папка с md файлами",
       hint: "Каждый фильм — отдельный Markdown с шапкой YAML.",
       sample: `---
@@ -44,12 +49,22 @@ tags:
 ---`,
     },
     {
-      id: "table",
-      label: "Таблица xlsx или csv",
+      id: "csv",
+      kind: "table",
+      label: "Таблица .csv",
       hint: "Первая строка — заголовки. Дальше по фильму в строке.",
       sample: `title,year,watched,tags
 Дюна,2021,false,фантастика
 Прибытие,2016,true,драма`,
+    },
+    {
+      id: "xlsx",
+      kind: "table",
+      label: "Таблица .xlsx",
+      hint: "Первая строка — заголовки. Дальше по фильму в строке.",
+      sample: `title    year    watched    tags
+Дюна     2021    false      фантастика
+Прибытие 2016    true       драма`,
     },
   ];
 
@@ -70,7 +85,7 @@ tags:
   let folderInput = $state<HTMLInputElement | null>(null);
   let pasteField = $state<HTMLTextAreaElement | null>(null);
   let step = $state<1 | 2 | 3>(1);
-  let kind = $state<ImportKind | null>(null);
+  let format = $state<FormatId | null>(null);
   let files = $state<TransferFile[]>([]);
   let pasted = $state("");
   let preview = $state<ImportPreview | null>(null);
@@ -79,16 +94,17 @@ tags:
   let parsing = $state(false);
   let applying = $state(false);
 
-  const chosen = $derived(formats.find((item) => item.id === kind) ?? null);
+  const chosen = $derived(formats.find((item) => item.id === format) ?? null);
+  const kind = $derived(chosen?.kind ?? null);
   const canLeaveSource = $derived(
     kind === "list" ? pasted.trim() !== "" || files.length > 0 : files.length > 0,
   );
   const accept = $derived(
-    kind === "list"
+    format === "list" || format === "folder"
       ? ".md,.zip,text/markdown,application/zip"
-      : kind === "table"
-        ? ".csv,.xlsx,.zip,text/csv,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        : ".md,.zip,text/markdown,application/zip",
+      : format === "xlsx"
+        ? ".xlsx,.zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        : ".csv,.zip,text/csv,application/zip",
   );
 
   $effect(() => {
@@ -109,7 +125,7 @@ tags:
 
   function reset() {
     step = 1;
-    kind = null;
+    format = null;
     files = [];
     pasted = "";
     preview = null;
@@ -148,13 +164,13 @@ tags:
     }
   }
 
-  function choose(id: ImportKind) {
-    if (kind !== id) {
+  function choose(id: FormatId) {
+    if (format !== id) {
       files = [];
       pasted = "";
       preview = null;
     }
-    kind = id;
+    format = id;
   }
 
   async function next() {
@@ -278,7 +294,7 @@ tags:
           <button
             class="format-card"
             type="button"
-            aria-pressed={kind === item.id}
+            aria-pressed={format === item.id}
             onclick={() => choose(item.id)}
           >
             <span class="format-card-title">{item.label}</span>
@@ -354,7 +370,7 @@ tags:
     <div class="picker-actions">
       {#if step === 1}
         <button class="ghost" type="button" disabled={parsing || applying} onclick={onclose}>Отмена</button>
-        <button class="primary" type="button" disabled={kind === null} onclick={() => void next()}>Далее</button>
+        <button class="primary" type="button" disabled={format === null} onclick={() => void next()}>Далее</button>
       {:else if step === 2}
         <button class="ghost" type="button" onclick={back}>Назад</button>
         <button class="primary" type="button" disabled={!canLeaveSource} onclick={() => void next()}>Далее</button>

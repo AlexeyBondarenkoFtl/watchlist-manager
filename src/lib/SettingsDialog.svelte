@@ -374,13 +374,7 @@
           saveText(payload.text, "watchlist.md", "text/markdown");
         }
       } else if (mode === "archive") {
-        saveArchive([
-          { name: "watchlist.csv", bytes: textBytes(payload.text) },
-          { name: "watchlist.xlsx", bytes: xlsxFromRows(payload.rows) },
-        ]);
-      } else if (mode === "clipboard") {
-        await navigator.clipboard.writeText(payload.text);
-        libraryNotice = "Таблица скопирована.";
+        saveArchive([{ name: "watchlist.csv", bytes: textBytes(payload.text) }]);
       } else {
         saveText(payload.text, "watchlist.csv", "text/csv");
       }
@@ -391,7 +385,7 @@
     }
   }
 
-  async function exportTableXlsx() {
+  async function exportTableXlsx(mode: "file" | "archive") {
     if (exporting || importing || filling) {
       return;
     }
@@ -399,7 +393,11 @@
     libraryNotice = null;
     try {
       const payload = await api.exportLibrary("table");
-      saveXlsx(payload.rows);
+      if (mode === "archive") {
+        saveArchive([{ name: "watchlist.xlsx", bytes: xlsxFromRows(payload.rows) }]);
+      } else {
+        saveXlsx(payload.rows);
+      }
     } catch (caught) {
       libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
@@ -491,7 +489,7 @@
             <h3>
               <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Kinopoisk Api Unofficial</a>
             </h3>
-            <span role="status">
+            <span role="status" class:is-on={kinopoisk === "connected" && !checking}>
               {checking ? "Проверка…" : kinopoisk === "connected" ? "Подключено" : kinopoisk === "invalid" ? "Ключ недействителен" : "Не подключено"}
             </span>
           </div>
@@ -543,7 +541,9 @@
         {:else if section === "sync"}
           <div class="kinopoisk-heading">
             <h3>Dropbox</h3>
-            <span role="status">{dropbox.link === "on" ? "Подключено" : "Не подключено"}</span>
+            <span role="status" class:is-on={dropbox.link === "on"}>
+              {dropbox.link === "on" ? "Подключено" : "Не подключено"}
+            </span>
           </div>
           {#if dropbox.link === "off"}
             <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
@@ -620,7 +620,7 @@
                   Скачать <code>.md</code>
                 </button>
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "archive")}>
-                  Скачать архив
+                  Скачать <code>.zip</code>
                 </button>
               </div>
               <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
@@ -633,36 +633,40 @@
               <div class="export-row">
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("folder", "archive")}>
                   <FileDown class="icon" aria-hidden="true" />
-                  Скачать архив
+                  Скачать <code>.zip</code>
                 </button>
               </div>
             </div>
             <div class="export-group">
-              <p class="export-label">Таблица <code>.xlsx</code> или <code>.csv</code></p>
+              <p class="export-label">Таблица <code>.csv</code></p>
               <div class="export-row">
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "file")}>
                   Скачать <code>.csv</code>
                 </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx()}>
-                  Скачать <code>.xlsx</code>
-                </button>
                 <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "archive")}>
-                  Скачать архив
+                  Скачать <code>.zip</code>
                 </button>
               </div>
-              <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "clipboard")}>
-                <Copy class="icon" aria-hidden="true" />
-                Скопировать csv
-              </button>
+            </div>
+            <div class="export-group">
+              <p class="export-label">Таблица <code>.xlsx</code></p>
+              <div class="export-row">
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("file")}>
+                  Скачать <code>.xlsx</code>
+                </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("archive")}>
+                  Скачать <code>.zip</code>
+                </button>
+              </div>
             </div>
           </section>
           <section class="library-block">
             <h3>Удаление данных</h3>
+            <p class="source-path">Стирает все фильмы, и в браузере, и в облаке, назад пути не будет.</p>
             <button class="ghost wipe-open" type="button" disabled={importing || filling || wiping} onclick={openWipe}>
               <Trash2 class="icon" aria-hidden="true" />
               Стереть все данные
             </button>
-            <p class="source-path">Стирает все фильмы, и в браузере, и в облаке, назад пути не будет.</p>
           </section>
         {/if}
       </div>
