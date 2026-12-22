@@ -9,7 +9,7 @@
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { flushSync, tick } from "svelte";
   import { api, ApiError, type Movie, type MovieSuggestion, type SortKey } from "$lib/api";
   import AddMovieDialog from "$lib/AddMovieDialog.svelte";
   import CardDialog from "$lib/CardDialog.svelte";
@@ -220,6 +220,11 @@
       scrollPlace[view] = scroller.scrollTop;
     }
     view = next;
+    flushSync();
+    const nextScroller = screenOf();
+    if (nextScroller) {
+      nextScroller.scrollTop = scrollPlace[next];
+    }
   }
 
   $effect(() => {

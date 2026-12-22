@@ -9,7 +9,7 @@
   import SquareStar from "@lucide/svelte/icons/square-star";
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import { api, ApiError, type ImportReport, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
@@ -71,7 +71,6 @@
   let listScreen = $state<HTMLDivElement | null>(null);
   let randomScreen = $state<HTMLDivElement | null>(null);
   let rateScreen = $state<HTMLDivElement | null>(null);
-  let head = $state<HTMLDivElement | null>(null);
   // `hidden` drops scrollTop, so each screen keeps the place it had when it was left.
   const scrollPlace: Record<Tab, number> = { list: 0, random: 0, rate: 0 };
 
@@ -102,6 +101,12 @@
       rateSeen = true;
     }
     tab = id;
+    // Show the screen and put its scroll back before the browser paints the switch.
+    flushSync();
+    const next = screenNode();
+    if (next) {
+      next.scrollTop = scrollPlace[id];
+    }
   }
 
   function rateMovie(movie: Movie) {
@@ -177,7 +182,7 @@
     return null;
   }
 
-  // Restored before the logo measures, so a tab change does not paint the previous scroll.
+  // A later layout pass can still drop the place `hidden` cleared. Restore it again after that pass.
   $effect(() => {
     const id = tab;
     const node = screenNode();
@@ -185,49 +190,6 @@
       return;
     }
     node.scrollTop = scrollPlace[id];
-  });
-
-  // The top bar gives up the logo as the page scrolls, one pixel at a time.
-  $effect(() => {
-    const scroller = screenNode();
-    const block = head;
-    if (!scroller || !block) {
-      return;
-    }
-    const query = window.matchMedia("(max-width: 720px)");
-    let full = 0;
-    const sync = () => {
-      if (!query.matches) {
-        block.style.height = "";
-        block.style.marginBottom = "";
-        block.style.opacity = "";
-        return;
-      }
-      const shrink = Math.min(1, Math.max(0, scroller.scrollTop / (full + 10)));
-      block.style.height = `${full * (1 - shrink)}px`;
-      block.style.marginBottom = `${10 * (1 - shrink)}px`;
-      block.style.opacity = (1 - shrink).toFixed(3);
-    };
-    const measure = () => {
-      block.style.height = "auto";
-      block.style.marginBottom = "";
-      block.style.opacity = "";
-      full = block.offsetHeight;
-      sync();
-    };
-    measure();
-    scroller.addEventListener("scroll", sync, { passive: true });
-    query.addEventListener("change", measure);
-    window.addEventListener("resize", measure);
-    // The browser chrome shows and hides without a window resize, and the logo height would stick.
-    const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", measure);
-    return () => {
-      scroller.removeEventListener("scroll", sync);
-      query.removeEventListener("change", measure);
-      window.removeEventListener("resize", measure);
-      viewport?.removeEventListener("resize", measure);
-    };
   });
 
   async function exportLibrary() {
@@ -242,7 +204,7 @@
 
 <div class="shell">
   <aside class="sidebar">
-    <div class="sidebar-head" bind:this={head}>
+    <div class="sidebar-head">
       <p class="brand">
         <span class="brand-mark">
           <span class="brand-name">Watchlist</span>
