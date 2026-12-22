@@ -464,6 +464,7 @@
   .card-flip,
   .card-arrive,
   .rate-turn,
+  .rate-face,
   .rate-tip,
   .inspect-flight,
   .inspect-panel::before,
@@ -510,7 +511,10 @@
   .reel.is-spinning .reel-strip,
   .reel.is-live .card-flip,
   .reel.is-live .reel-cell.is-result .card-flip,
-  .reel.is-live .reel-cell.is-outgoing .card-flip {
+  .reel.is-live .reel-cell.is-outgoing .card-flip,
+  .card-flip > .card-face,
+  .reel.is-live .reel-cell.is-result .card-flip > .card-face,
+  .reel.is-live .reel-cell.is-outgoing .card-flip > .card-face {
     animation: none;
     transition: none;
   }
@@ -541,19 +545,17 @@
 .add-dialog[open] {
   display: flex;
   flex-direction: column;
+  height: max-content;
   overflow: hidden;
 }
 
 .add-dialog form {
-  min-height: 0;
-  overflow: auto;
-}
-
-.add-dialog form {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+  overflow: auto;
 }
 
 .add-dialog input[type="text"] {

@@ -143,7 +143,7 @@
                   {#if movie.rarity !== null}
                     <p class="card-rarity">
                       <RarityMark rarity={movie.rarity} />
-                      {labels[movie.rarity]}
+                      <span class="card-rarity-label">{labels[movie.rarity]}</span>
                     </p>
                   {/if}
                 </header>

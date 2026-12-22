@@ -47,6 +47,7 @@
   min-width: 0;
   min-height: 0;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
 }
 
 .card-tilt {
@@ -64,13 +65,27 @@
   grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
+  /* Safari keeps the front visible from behind unless the face itself is transformed. */
+  transform: rotateY(0deg);
+  -webkit-transform: rotateY(0deg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
 .card-face-back {
   transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
   pointer-events: none;
+}
+
+/* WebKit can leave the away face painted over the near one. Hide it after the card is edge-on. */
+.card-flip > .card-face {
+  transition: visibility 0s linear 0.3s;
+}
+
+.card-flip:not(.is-flipped) > .card-face-back,
+.card-flip.is-flipped > .card-face:not(.card-face-back) {
+  visibility: hidden;
 }
 
 .card-flip.is-flipped > .card-face:not(.card-face-back) {
@@ -98,6 +113,8 @@
   --metal: var(--metal-copper);
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   aspect-ratio: 2 / 3;
   margin: 0;
@@ -142,9 +159,10 @@
   position: relative;
   z-index: 3;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
+  min-height: 0;
   padding: 14px 14px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -161,6 +179,7 @@
 }
 
 .card-rarity {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -174,6 +193,57 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* Narrow slots keep the mark and drop the word, which no longer fits beside the year. */
+@container (max-width: 150px) {
+  .card-frame {
+    gap: 6px;
+    padding: 8px 8px 7px;
+  }
+
+  .card-head {
+    gap: 4px;
+    min-height: 14px;
+  }
+
+  .card-year {
+    font-size: 10px;
+  }
+
+  .card-rarity {
+    gap: 0;
+    padding: 3px;
+  }
+
+  .card-rarity-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .card-rarity .rarity-mark {
+    width: 12px;
+    height: 12px;
+  }
+
+  .card-art {
+    min-height: 0;
+    padding: 6px;
+  }
+
+  .card-art h3 {
+    padding: 2px 4px;
+    font-size: 13px;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
 }
 
 .rarity-mark {
