@@ -292,13 +292,7 @@ option {
 .primary {
   border: 0;
   background: var(--accent);
-  color: white;
-}
-
-@media (prefers-color-scheme: dark) {
-  .primary {
-    color: #1a120f;
-  }
+  color: #1a120f;
 }
 
 @media (max-width: 720px) {
