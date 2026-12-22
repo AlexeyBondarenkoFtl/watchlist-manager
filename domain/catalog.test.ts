@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   AddMovie,
   DeleteMovie,
+  FillMissingPosters,
   cardFace,
   rarityShare,
   ImportLibrary,
@@ -13,6 +14,7 @@ import {
   replaceScore,
   ReviseMovie,
   SetWatched,
+  err,
   ok,
   type CatalogQuery,
   type IndexPicker,
@@ -24,12 +26,59 @@ import {
   type MovieList,
   type MovieRepository,
   type NewMovie,
+  type PosterProgress,
   type RandomQuery,
   type Rarity,
   type RarityFilter,
   type Result,
   type Sort,
 } from "./index";
+
+it("fills only matching missing posters in result order, including notes without a year", async () => {
+  const repo = new MemoryRepo([
+    film("Такси", 1998, false, []),
+    film("Alien", null, true, []),
+    film("Пропуск", 2001, true, []),
+    film("Ошибка", 2020, false, []),
+    { ...film("Готово", 2022, false, []), posterUrl: "https://example.org/keep" },
+  ]);
+  const fill = new FillMissingPosters(repo, {
+    async search(title, year) {
+      if (title === "Ошибка") {
+        return err({ kind: "kinopoisk_unavailable" });
+      }
+      if (year === null) {
+        return ok([{ title: "Чужой", originalTitle: "Alien", year: 1979, posterUrl: "https://example.org/alien" }]);
+      }
+      return ok([
+        { title: "Такси", year: year + 1, posterUrl: "https://example.org/wrong" },
+        { title: "Такси 2", year, posterUrl: "https://example.org/sequel" },
+        { title: "Такси", year },
+        { title: "ТАКСИ", year, posterUrl: "https://example.org/first" },
+        { title: "Такси", year, posterUrl: "https://example.org/last" },
+      ]);
+    },
+  });
+  const steps: PosterProgress[] = [];
+  const report = unwrap(await fill.execute((step) => steps.push(step)));
+  expect(steps.map((step) => step.added + step.skipped + step.failed)).toEqual([0, 1, 2, 3, 4]);
+  expect(report).toEqual({ total: 4, added: 2, skipped: 1, failed: 1 });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.posterUrl)).toEqual([
+    "https://example.org/first", "https://example.org/alien", undefined, undefined, "https://example.org/keep",
+  ]);
+  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 0, skipped: 1, failed: 1 });
+});
+
+it("stops on rejected credentials without rolling back a completed poster", async () => {
+  const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
+  const fill = new FillMissingPosters(repo, {
+    async search(title, year) {
+      return title === "А" ? ok([{ title, year, posterUrl: "https://example.org/a" }]) : err({ kind: "kinopoisk_key" });
+    },
+  });
+  expect(await fill.execute(() => {})).toEqual(err({ kind: "kinopoisk_key" }));
+  expect(unwrap(await repo.list()).movies[0].posterUrl).toBe("https://example.org/a");
+});
 
 it("sorts the festival catalog by every column", async () => {
   const repo = catalogRepo();
@@ -913,6 +962,7 @@ class MemoryRepo implements MovieRepository {
 
   async add(movie: NewMovie): Promise<Result<Movie>> {
     const saved = film(movie.title, movie.year, movie.watched, [...movie.tags]);
+    saved.posterUrl = movie.posterUrl;
     this.movies.push(saved);
     return ok(cloneMovie(saved));
   }
@@ -946,6 +996,15 @@ class MemoryRepo implements MovieRepository {
     return ok(undefined);
   }
 
+  async fillPoster(expected: Movie, url: string): Promise<Result<boolean>> {
+    const movie = this.movies.find((item) => item.id.asStr() === expected.id.asStr());
+    if (!movie || movie.posterUrl || movie.title !== expected.title || movie.year !== expected.year) {
+      return ok(false);
+    }
+    movie.posterUrl = url;
+    return ok(true);
+  }
+
   async setRating(id: MovieId, score: number, rarity: Movie["rarity"]): Promise<Result<Movie>> {
     const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
     if (movie === undefined) {
@@ -959,12 +1018,8 @@ class MemoryRepo implements MovieRepository {
 
 function cloneMovie(movie: Movie): Movie {
   return {
-    id: movie.id,
-    title: movie.title,
-    year: movie.year,
-    watched: movie.watched,
+    ...movie,
     tags: [...movie.tags],
-    rarity: movie.rarity,
   };
 }
 
