@@ -275,9 +275,12 @@
     flex-basis: 100%;
   }
 
-  .rate-pick > .primary {
+  .rate-pick > .primary,
+  .rate-pick > .ghost {
     flex: 1;
     justify-content: center;
+    min-width: 0;
+    padding-inline: 12px;
   }
 
   .score-switch {

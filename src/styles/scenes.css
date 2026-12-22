@@ -181,8 +181,14 @@
 }
 
 .rate-pick > .primary,
+.rate-pick > .ghost,
 .rate-gear > .icon-button {
   height: 48px;
+}
+
+.rate-pick > .ghost {
+  flex: none;
+  padding-inline: 16px;
 }
 
 .rate-gear {
@@ -313,6 +319,48 @@
   gap: 12px;
   width: min(100%, 480px);
   margin-inline: auto;
+}
+
+.rate-saved {
+  margin: 0;
+  min-height: 1.35em;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+}
+
+.rate-saved.is-on {
+  animation: rate-saved 1.6s ease;
+}
+
+@keyframes rate-saved {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rate-saved.is-on {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 .score-switch,
