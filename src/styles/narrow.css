@@ -87,6 +87,12 @@
     border: 0;
   }
 
+  /* Desktop keeps the status column at 1% so the checkbox stays narrow. On a phone the header is a sort button, and that width lets it cover the next one. */
+  .table-wrap th.cell-status {
+    width: auto;
+    padding: 0;
+  }
+
   .table-wrap th button,
   .table-wrap th.cell-status button {
     width: auto;
