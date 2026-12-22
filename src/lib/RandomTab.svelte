@@ -42,8 +42,11 @@
   let tagRequest = 0;
   let epoch = 0;
   let clearing = $state(false);
+  let extrasOpen = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
+
+  const extrasSummary = $derived(filterSummary(yearFrom, yearTo, score, tag));
 
   const openedMovie = $derived(
     openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
@@ -154,6 +157,22 @@
     yearTo = to;
   }
 
+  function filterSummary(from: string, to: string, pick: ScorePick, chosen: string): string {
+    const parts: string[] = [];
+    if (from !== "" || to !== "") {
+      parts.push(from !== "" && to !== "" ? `${from}–${to}` : from !== "" ? `от ${from}` : `до ${to}`);
+    }
+    if (pick === "none") {
+      parts.push("без оценки");
+    } else if (pick !== "any") {
+      parts.push(`оценка ${pick}`);
+    }
+    if (chosen !== "") {
+      parts.push(chosen);
+    }
+    return parts.length === 0 ? "Год, оценка и тег не заданы" : parts.join(" · ");
+  }
+
   function yearBound(text: string): YearBound {
     const trimmed = text.trim();
     if (trimmed === "") {
@@ -227,6 +246,7 @@
     yearTo = "";
     score = "any";
     tag = "";
+    extrasOpen = false;
     error = null;
     openedId = null;
     origin = null;
@@ -379,16 +399,6 @@
       <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
   </div>
-  <div class="random-action">
-    <button class="primary" type="button" disabled={busy} onclick={choose}>
-      <Dices class="icon" aria-hidden="true" />
-      Выбрать
-    </button>
-    <button class="ghost" type="button" onclick={reset}>
-      <Eraser class="icon" aria-hidden="true" />
-      Сбросить
-    </button>
-  </div>
   {#if error}
     <p class="banner">{error}</p>
   {/if}
@@ -410,7 +420,7 @@
         </button>
       </div>
     </div>
-    <div class="random-field">
+    <div class="random-field random-count">
       <span class="with-icon" id="random-count">Количество</span>
       <div class="segment" role="group" aria-labelledby="random-count">
         <button type="button" aria-pressed={count === 1} onclick={() => (count = 1)}>1</button>
@@ -418,80 +428,102 @@
         <button type="button" aria-pressed={count === 3} onclick={() => (count = 3)}>3</button>
       </div>
     </div>
-    <div class="random-field">
-      <span class="with-icon" id="random-year">
-        <Calendar class="icon" aria-hidden="true" />
-        Год
-      </span>
-      <div class="year-controls">
-        <div class="year-set" role="group" aria-labelledby="random-year">
-          <label>
-            От
-            <input
-              value={yearFrom}
-              type="text"
-              inputmode="numeric"
-              maxlength="4"
-              oninput={(event) => (yearFrom = yearText(event))}
-            />
-          </label>
-          <label>
-            До
-            <input
-              value={yearTo}
-              type="text"
-              inputmode="numeric"
-              maxlength="4"
-              oninput={(event) => (yearTo = yearText(event))}
-            />
-          </label>
+    <button
+      class="ghost random-more"
+      type="button"
+      aria-expanded={extrasOpen}
+      aria-controls="random-extra"
+      onclick={() => (extrasOpen = !extrasOpen)}
+    >
+      <span>Ещё параметры</span>
+      <span class="random-more-summary">{extrasSummary}</span>
+    </button>
+    <div class="random-extra" id="random-extra" class:is-open={extrasOpen}>
+      <div class="random-field">
+        <span class="with-icon" id="random-year">
+          <Calendar class="icon" aria-hidden="true" />
+          Год
+        </span>
+        <div class="year-controls">
+          <div class="year-set" role="group" aria-labelledby="random-year">
+            <label>
+              От
+              <input
+                value={yearFrom}
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                oninput={(event) => (yearFrom = yearText(event))}
+              />
+            </label>
+            <label>
+              До
+              <input
+                value={yearTo}
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                oninput={(event) => (yearTo = yearText(event))}
+              />
+            </label>
+          </div>
+          <div class="segment year-presets" role="group" aria-label="Период">
+            {#each yearPresets() as preset (preset.label)}
+              <button
+                type="button"
+                aria-pressed={yearFrom === preset.from && yearTo === preset.to}
+                onclick={() => applyYearPreset(preset.from, preset.to)}
+              >
+                {preset.label}
+              </button>
+            {/each}
+          </div>
         </div>
-        <div class="segment year-presets" role="group" aria-label="Период">
-          {#each yearPresets() as preset (preset.label)}
-            <button
-              type="button"
-              aria-pressed={yearFrom === preset.from && yearTo === preset.to}
-              onclick={() => applyYearPreset(preset.from, preset.to)}
-            >
-              {preset.label}
+      </div>
+      <div class="random-field random-score">
+        <span class="with-icon" id="random-score">
+          <Star class="icon" aria-hidden="true" />
+          Оценка
+        </span>
+        <div class="score-picks" role="group" aria-labelledby="random-score">
+          <button type="button" aria-pressed={score === "any"} onclick={() => (score = "any")}>Любой</button>
+          <button type="button" aria-pressed={score === "none"} onclick={() => (score = "none")}>
+            Без оценки
+          </button>
+        </div>
+        <div class="segment segment-score" role="group" aria-label="Оценка числом">
+          {#each scores as value (value)}
+            <button type="button" aria-pressed={score === value} onclick={() => (score = value)}>
+              {value}
             </button>
           {/each}
         </div>
       </div>
-    </div>
-    <div class="random-field random-score">
-      <span class="with-icon" id="random-score">
-        <Star class="icon" aria-hidden="true" />
-        Оценка
-      </span>
-      <div class="segment segment-score" role="group" aria-labelledby="random-score">
-        <button type="button" aria-pressed={score === "any"} onclick={() => (score = "any")}>
-          Любой
-        </button>
-        <button type="button" aria-pressed={score === "none"} onclick={() => (score = "none")}>
-          Без оценки
-        </button>
-        {#each scores as value (value)}
-          <button type="button" aria-pressed={score === value} onclick={() => (score = value)}>
-            {value}
-          </button>
-        {/each}
+      <div class="random-field random-tag">
+        <label>
+          <span class="with-icon">
+            <TagsIcon class="icon" aria-hidden="true" />
+            Тег
+          </span>
+          <select bind:value={tag}>
+            <option value="">Не выбран</option>
+            {#each catalogTags as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </select>
+        </label>
       </div>
     </div>
-    <div class="random-field">
-      <label>
-        <span class="with-icon">
-          <TagsIcon class="icon" aria-hidden="true" />
-          Тег
-        </span>
-        <select bind:value={tag}>
-          <option value="">Не выбран</option>
-          {#each catalogTags as name (name)}
-            <option value={name}>{name}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
+  </div>
+  <div class="random-action">
+    <button class="primary" type="button" disabled={busy} onclick={choose}>
+      <Dices class="icon" aria-hidden="true" />
+      Выбрать
+    </button>
+    <button class="ghost" type="button" onclick={reset}>
+      <Eraser class="icon" aria-hidden="true" />
+      Сбросить
+    </button>
   </div>
   <CardDialog
     movie={openedMovie}
