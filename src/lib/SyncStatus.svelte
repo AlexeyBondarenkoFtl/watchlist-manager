@@ -96,10 +96,14 @@
   >
     <CloudSync class="icon icon-nav" aria-hidden="true" />
     <span class="sync-status-copy">
-      <span class="sync-status-title">{copy.title}</span>
-      {#if copy.detail}
-        <span class="sync-status-detail">{copy.detail}</span>
-      {/if}
+      {#key label}
+        <span class="sync-status-text">
+          <span class="sync-status-title">{copy.title}</span>
+          {#if copy.detail}
+            <span class="sync-status-detail">{copy.detail}</span>
+          {/if}
+        </span>
+      {/key}
     </span>
     <span class="sync-status-dot" aria-hidden="true"></span>
   </button>

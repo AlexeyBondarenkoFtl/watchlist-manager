@@ -194,7 +194,34 @@ option {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  min-height: calc(1.35em * 3);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.35;
+}
+
+.sync-status-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
   gap: 2px;
+  animation: sync-status-text 0.16s ease;
+}
+
+@keyframes sync-status-text {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-status-text {
+    animation: none;
+  }
 }
 
 .sync-status-title,
