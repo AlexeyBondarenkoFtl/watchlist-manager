@@ -81,7 +81,7 @@
   animation-play-state: paused;
 }
 
-.random-scene:not(.is-spinning):not(.is-clearing) {
+.random-scene:not(.is-clearing):not(:has(.reel.is-holding)) {
   overflow: visible;
 }
 
@@ -678,7 +678,7 @@
 }
 
 /* A mask flattens the settled card tilt. Fade the reel only while it moves. */
-.random-scene.is-spinning .reels,
+.random-scene:has(.reel.is-holding) .reels,
 .random-scene.is-clearing .reels {
   -webkit-mask-image: linear-gradient(
     to bottom,
