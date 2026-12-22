@@ -37,7 +37,7 @@ export function parseMovieList(text: string): ListRead {
       }
       const started = startMovie(item[1] ?? "");
       if (!started.ok) {
-        errors.push(`строка ${lineNumber}: ${started.reason}`);
+        errors.push(lineProblem(lineNumber, raw, started.reason));
         current = null;
         continue;
       }
@@ -48,11 +48,11 @@ export function parseMovieList(text: string): ListRead {
     if (detail !== null && current !== null) {
       const applied = applyDetail(current, detail[1] ?? "", detail[2] ?? "");
       if (!applied.ok) {
-        errors.push(`строка ${lineNumber}: ${applied.reason}`);
+        errors.push(lineProblem(lineNumber, raw, applied.reason));
       }
       continue;
     }
-    errors.push(`строка ${lineNumber}: непонятная строка`);
+    errors.push(lineProblem(lineNumber, raw, "непонятная строка"));
   }
   if (current !== null) {
     movies.push(current);
@@ -172,6 +172,14 @@ export function splitTags(value: string): string[] {
     .split(",")
     .map((tag) => tag.trim())
     .filter((tag) => tag.length > 0);
+}
+
+export function lineProblem(lineNumber: number, line: string, reason: string): string {
+  const shown = line.trim().replace(/\s+/gu, " ");
+  if (shown === "") {
+    return `строка ${lineNumber}: ${reason}`;
+  }
+  return `строка ${lineNumber}: ${shown} — ${reason}`;
 }
 
 function stripBom(text: string): string {

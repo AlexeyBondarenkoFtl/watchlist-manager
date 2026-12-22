@@ -34,7 +34,16 @@ it("reports a broken list line and still keeps the readable films", () => {
 - Прибытие (2016)
 `);
   expect(parsed.movies.map((movie) => movie.title)).toEqual(["Дюна", "Прибытие"]);
-  expect(parsed.errors).toEqual(["строка 2: непонятная строка"]);
+  expect(parsed.errors).toEqual(["строка 2: это не пункт — непонятная строка"]);
+});
+
+it("names the broken table row in the error", () => {
+  const parsed = parseMovieTable(`title,year,watched
+Дюна,2021,false
+Прибытие,abc,true
+`);
+  expect(parsed.movies.map((movie) => movie.title)).toEqual(["Дюна"]);
+  expect(parsed.errors).toEqual(["строка 3: Прибытие, abc, true — год не число"]);
 });
 
 it("reads a csv table with russian headers and a semicolon", () => {

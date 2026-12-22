@@ -1,5 +1,5 @@
 import { rarityFromCode } from "../domain/rarity";
-import { parseWatched, splitTags, type ListedMovie } from "./listFile";
+import { lineProblem, parseWatched, splitTags, type ListedMovie } from "./listFile";
 
 export type TableRead = {
   movies: ListedMovie[];
@@ -141,7 +141,7 @@ function readRow(
         continue;
       }
       if (!/^\d+$/u.test(value)) {
-        return { ok: false, reason: `строка ${line}: год не число` };
+        return { ok: false, reason: lineProblem(line, row.join(", "), "год не число") };
       }
       movie.year = Number(value);
       continue;
@@ -149,7 +149,7 @@ function readRow(
     if (column === "watched") {
       const watched = parseWatched(value);
       if (watched === null) {
-        return { ok: false, reason: `строка ${line}: просмотрен не распознан` };
+        return { ok: false, reason: lineProblem(line, row.join(", "), "просмотрен не распознан") };
       }
       movie.watched = watched;
       continue;
@@ -172,12 +172,12 @@ function readRow(
     }
     const rarity = rarityFromCode(value);
     if (rarity === null) {
-      return { ok: false, reason: `строка ${line}: редкость не распознана` };
+      return { ok: false, reason: lineProblem(line, row.join(", "), "редкость не распознана") };
     }
     movie.rarity = rarity;
   }
   if (movie.title === "") {
-    return { ok: false, reason: `строка ${line}: пустое название` };
+    return { ok: false, reason: lineProblem(line, row.join(", "), "пустое название") };
   }
   return { ok: true, movie };
 }
