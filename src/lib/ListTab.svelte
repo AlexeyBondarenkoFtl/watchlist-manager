@@ -63,6 +63,7 @@
   let remote = $state<MovieSuggestion[]>([]);
   let searchError = $state<string | null>(null);
   let dialogOpen = $state(false);
+  let dialogSuggested = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
@@ -251,6 +252,41 @@
     if (active > count - 1) {
       active = 0;
     }
+  });
+
+  $effect(() => {
+    const root = finderRoot;
+    const open = menuOpen && finder.typed !== "";
+    if (!root || !open) {
+      root?.style.removeProperty("--finder-space");
+      return;
+    }
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      root.scrollIntoView({ block: "start" });
+    }
+    const fit = () => {
+      const view = window.visualViewport;
+      const field = root.querySelector(".finder-field");
+      if (!view || !(field instanceof HTMLElement)) {
+        return;
+      }
+      const space = view.offsetTop + view.height - field.getBoundingClientRect().bottom - 12;
+      root.style.setProperty("--finder-space", `${Math.max(96, space)}px`);
+    };
+    fit();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    const scroller = screenOf();
+    scroller?.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      scroller?.removeEventListener("scroll", fit);
+      root.style.removeProperty("--finder-space");
+    };
   });
 
   $effect(() => {
@@ -444,6 +480,11 @@
 
   function openAdd(suggestion?: MovieSuggestion) {
     menuOpen = false;
+    const field = finderRoot?.querySelector("input");
+    if (field instanceof HTMLInputElement) {
+      field.blur();
+    }
+    dialogSuggested = suggestion !== undefined;
     dialogTitle = suggestion?.title ?? finder.title;
     dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
     dialogPoster = suggestion?.posterUrl;
@@ -481,6 +522,7 @@
       query = "";
       menuOpen = false;
       dialogOpen = false;
+      dialogSuggested = false;
       dialogPoster = undefined;
       formError = null;
       saved = true;
@@ -500,6 +542,7 @@
       return;
     }
     dialogOpen = false;
+    dialogSuggested = false;
     dialogPoster = undefined;
   }
 </script>
@@ -721,6 +764,7 @@
     bind:watched={dialogWatched}
     bind:tags={dialogTags}
     open={dialogOpen}
+    suggested={dialogSuggested}
     error={formError}
     busy={adding}
     onsubmit={(draft) => void confirmAdd(draft)}

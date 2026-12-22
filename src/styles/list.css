@@ -531,8 +531,11 @@ input[type="checkbox"]:focus-visible {
 .finder-list {
   display: flex;
   flex-direction: column;
-  max-height: min(280px, 40dvh);
+  max-height: min(280px, 40vh, var(--finder-space, 40vh));
+  max-height: min(280px, 40dvh, var(--finder-space, 40dvh));
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card);
@@ -574,6 +577,7 @@ input[type="checkbox"]:focus-visible {
 .finder-title {
   min-width: 0;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .finder-kinopoisk {
