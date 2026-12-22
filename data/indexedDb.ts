@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
+import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import { MovieId, type Movie, type MovieRevision, type NewMovie } from "../domain/movie";
 import type { StoredRarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
@@ -7,6 +8,7 @@ import {
   allocateFileName,
   parseMovie,
   renderMovie,
+  withPoster,
   withRating,
   withRevision,
   withWatched,
@@ -14,8 +16,9 @@ import {
 
 const DATABASE = "watchlist";
 const STORE = "documents";
+const SETTINGS = "settings";
 
-export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive {
+export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings {
   private opened: Promise<IDBDatabase> | null = null;
   private tail: Promise<void> = Promise.resolve();
 
@@ -45,12 +48,55 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     return this.enqueue(() => this.setRatingNow(id, score, rarity));
   }
 
+  fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(() => this.fillPosterNow(movie, url));
+  }
+
   replace(documents: LibraryDocument[]): Promise<Result<void>> {
     return this.enqueue(() => this.replaceNow(documents));
   }
 
   readAll(): Promise<Result<LibraryDocument[]>> {
     return this.enqueue(() => this.readAllNow());
+  }
+
+  async readAccess(): Promise<Result<KinopoiskAccess | null>> {
+    try {
+      const db = await this.database();
+      const tx = db.transaction(SETTINGS, "readwrite");
+      const store = tx.objectStore(SETTINGS);
+      // A TMDB key cannot call Kinopoisk. Drop it so the page asks for a new key.
+      store.delete("tmdb");
+      const access: KinopoiskAccess | undefined = await requestToPromise(store.get("kinopoisk"));
+      await transactionDone(tx);
+      return ok(access ?? null);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  async saveAccess(access: KinopoiskAccess | null): Promise<Result<void>> {
+    try {
+      const db = await this.database();
+      const tx = db.transaction(SETTINGS, "readwrite");
+      const store = tx.objectStore(SETTINGS);
+      store.delete("tmdb");
+      if (access === null) {
+        store.delete("kinopoisk");
+      } else if (access.valid) {
+        store.put(access, "kinopoisk");
+      } else {
+        // A late 401 must not restore a deleted key or disable its replacement.
+        const current: KinopoiskAccess | undefined = await requestToPromise(store.get("kinopoisk"));
+        if (current?.key === access.key) {
+          store.put(access, "kinopoisk");
+        }
+      }
+      await transactionDone(tx);
+      return ok(undefined);
+    } catch (caught) {
+      return ioResult(caught);
+    }
   }
 
   // One call at a time. Overlapping adds would read the same names and write one file twice.
@@ -93,6 +139,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         id: MovieId.new(fileName),
         title: movie.title,
         year: movie.year,
+        posterUrl: movie.posterUrl,
         watched: movie.watched,
         tags: [...movie.tags],
         rarity: null,
@@ -166,6 +213,32 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
       }
       await this.drop(name);
       return ok(undefined);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  private async fillPosterNow(movie: Movie, url: string): Promise<Result<boolean>> {
+    try {
+      const name = movie.id.asStr();
+      const db = await this.database();
+      // Recheck and write in one transaction: another tab may have edited this note during lookup.
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const text = await requestToPromise(store.get(name));
+      if (typeof text !== "string") {
+        return ok(false);
+      }
+      const updated = withPoster(text, movie, url);
+      if (!updated.ok) {
+        return updated;
+      }
+      if (updated.value === null) {
+        return ok(false);
+      }
+      store.put(updated.value, name);
+      await transactionDone(tx);
+      return ok(true);
     } catch (caught) {
       return ioResult(caught);
     }
@@ -308,11 +381,14 @@ function containedName(name: string): boolean {
 
 function openDatabase(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, 1);
+    const request = indexedDB.open(name, 2);
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE)) {
         database.createObjectStore(STORE);
+      }
+      if (!database.objectStoreNames.contains(SETTINGS)) {
+        database.createObjectStore(SETTINGS);
       }
     };
     request.onsuccess = () => resolve(request.result);
