@@ -275,17 +275,7 @@ option {
   }
 
   .sidebar-head {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 10px;
-    overflow: hidden;
-  }
-
-  .sidebar-quote {
-    min-height: calc(1.35em * 1);
-    margin-inline: -12px;
-    -webkit-line-clamp: 1;
+    display: none;
   }
 
   .tabs {

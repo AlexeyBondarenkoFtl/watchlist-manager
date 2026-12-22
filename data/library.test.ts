@@ -543,6 +543,89 @@ it("adds a sanitized file and avoids a name collision", async () => {
   expect(unwrap(await repo.list()).movies).toHaveLength(3);
 });
 
+it("upgrades v1 documents and keeps Kinopoisk access out of library replacements and exports", async () => {
+  const name = databaseName();
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("documents").put(catalog[0].text, catalog[0].name);
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+  });
+  const repo = new IndexedDbMovieRepository(name);
+  expect(unwrap(await repo.readAll())).toEqual([catalog[0]]);
+  expect(unwrap(await repo.readAccess())).toBeNull();
+  const access = { key: "test-only", valid: true };
+  unwrap(await repo.saveAccess(access));
+  unwrap(await repo.replace([catalog[1]]));
+  expect(unwrap(await repo.readAll())).toEqual([catalog[1]]);
+  expect(unwrap(await repo.readAccess())).toEqual(access);
+  unwrap(await repo.saveAccess(null));
+  unwrap(await repo.saveAccess({ ...access, valid: false }));
+  expect(unwrap(await repo.readAccess())).toBeNull();
+});
+
+it("drops a leftover TMDB key and leaves the library untouched", async () => {
+  const name = databaseName();
+  const repo = new IndexedDbMovieRepository(name);
+  unwrap(await repo.replace([catalog[0]]));
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(name);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("settings", "readwrite");
+      tx.objectStore("settings").put({ key: "old-tmdb", valid: true }, "tmdb");
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+  expect(unwrap(await repo.readAccess())).toBeNull();
+  expect(unwrap(await repo.readAll())).toEqual([catalog[0]]);
+});
+
+it("keeps a poster through creation, edits, rating, watched and archive transfer", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  const posterUrl = "https://kinopoiskapiunofficial.tech/images/posters/kp/example.jpg";
+  const movie = unwrap(await new AddMovie(repo).execute({
+    title: "Такси", year: 1998, watched: false, tags: ["тег"], posterUrl,
+  }));
+  expect(movie.posterUrl).toBe(posterUrl);
+  unwrap(await repo.revise(movie.id, { title: "Такси!", year: 1998, tags: [] }));
+  unwrap(await repo.setRating(movie.id, 9, "rare"));
+  unwrap(await repo.setWatched(movie.id, true));
+  const copy = new IndexedDbMovieRepository(databaseName());
+  unwrap(await copy.replace(unwrap(await repo.readAll())));
+  expect(unwrap(await copy.list()).movies[0]).toMatchObject({
+    posterUrl, title: "Такси!", rarity: "rare", watched: true, tags: ["9/10"],
+  });
+});
+
+it("rechecks the latest document, preserving notes, unknown keys and concurrent edits", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  unwrap(await repo.replace([catalog[3]]));
+  const movie = unwrap(await repo.list()).movies[0];
+  unwrap(await repo.revise(movie.id, { title: movie.title, year: 2001, tags: ["новый"] }));
+  expect(unwrap(await repo.fillPoster(movie, "https://example.org/stale"))).toBe(false);
+  const current = unwrap(await repo.list()).movies[0];
+  unwrap(await repo.setWatched(movie.id, false));
+  expect(unwrap(await repo.fillPoster(current, "https://example.org/first"))).toBe(true);
+  expect(unwrap(await repo.fillPoster(current, "https://example.org/second"))).toBe(false);
+  expect(unwrap(await repo.list()).movies[0]).toMatchObject({
+    posterUrl: "https://example.org/first", watched: false, tags: ["новый"], year: 2001,
+  });
+  const document = unwrap(await repo.readAll())[0];
+  expect(document.text).toContain("poster: handmade");
+  expect(document.text).toContain("Жених не двигается. Торты тоже.");
+});
+
 function doc(name: string, text: string): LibraryDocument {
   return { name, text };
 }

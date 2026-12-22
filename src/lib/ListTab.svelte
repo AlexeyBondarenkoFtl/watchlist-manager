@@ -9,8 +9,8 @@
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import { tick } from "svelte";
-  import { api, ApiError, type Movie, type SortKey } from "$lib/api";
+  import { flushSync, tick } from "svelte";
+  import { api, ApiError, type Movie, type MovieSuggestion, type SortKey } from "$lib/api";
   import AddMovieDialog from "$lib/AddMovieDialog.svelte";
   import CardDialog from "$lib/CardDialog.svelte";
   import CollectionTab from "$lib/CollectionTab.svelte";
@@ -28,9 +28,19 @@
 
   let {
     generation,
+    posterRevision,
     shown = true,
+    kinopoiskEnabled,
+    oninvalidkey,
     onrate,
-  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
+  }: {
+    generation: number;
+    posterRevision: number;
+    shown?: boolean;
+    kinopoiskEnabled: boolean;
+    oninvalidkey: () => void;
+    onrate: (movie: Movie) => void;
+  } = $props();
 
   let movies = $state<Movie[]>([]);
   let collectionMovies = $state<Movie[]>([]);
@@ -50,9 +60,13 @@
   let revision = $state(0);
   let menuOpen = $state(false);
   let active = $state(0);
+  let remote = $state<MovieSuggestion[]>([]);
+  let searchError = $state<string | null>(null);
   let dialogOpen = $state(false);
+  let dialogSuggested = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
+  let dialogPoster = $state<string | undefined>();
   let dialogWatched = $state(false);
   let dialogTags = $state("");
   let selected = $state<Movie | null>(null);
@@ -76,7 +90,40 @@
   const yearSuffix = /^(.*\S)\s+(\d{4})$/;
 
   const finder = $derived(readFinder(query));
-  const suggestions = $derived(view === "collection" ? collectionMovies : movies);
+  const local = $derived(view === "collection" ? collectionMovies : movies);
+  const suggestions = $derived<(Movie | MovieSuggestion)[]>(remote.length ? [...local, ...remote] : local);
+
+  $effect(() => {
+    const { search, year } = finder;
+    remote = [];
+    searchError = null;
+    if (!kinopoiskEnabled || !shown || !menuOpen || search.length < 3) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const results = await api.searchKinopoisk(search, year ? Number(year) : null, controller.signal);
+        if (!controller.signal.aborted) {
+          remote = results.slice(0, 5);
+        }
+      } catch (caught) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        const code = caught instanceof ApiError ? caught.code : "kinopoisk_unavailable";
+        if (code === "kinopoisk_key") {
+          oninvalidkey();
+        } else {
+          searchError = messageFor(code);
+        }
+      }
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  });
 
   const columns: { key: SortKey; label: string; icon: LucideIcon; iconOnly?: boolean }[] = [
     { key: "watched", label: "Статус", icon: ListChecks, iconOnly: true },
@@ -139,6 +186,7 @@
   // The table stays current while the collection is on screen, so a switch
   // does not paint the previous rows and then replace them.
   $effect(() => {
+    posterRevision;
     const opened = generation;
     const key = sortKey;
     const asc = ascending;
@@ -172,6 +220,11 @@
       scrollPlace[view] = scroller.scrollTop;
     }
     view = next;
+    flushSync();
+    const nextScroller = screenOf();
+    if (nextScroller) {
+      nextScroller.scrollTop = scrollPlace[next];
+    }
   }
 
   $effect(() => {
@@ -204,6 +257,41 @@
     if (active > count - 1) {
       active = 0;
     }
+  });
+
+  $effect(() => {
+    const root = finderRoot;
+    const open = menuOpen && finder.typed !== "";
+    if (!root || !open) {
+      root?.style.removeProperty("--finder-space");
+      return;
+    }
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      root.scrollIntoView({ block: "start" });
+    }
+    const fit = () => {
+      const view = window.visualViewport;
+      const field = root.querySelector(".finder-field");
+      if (!view || !(field instanceof HTMLElement)) {
+        return;
+      }
+      const space = view.offsetTop + view.height - field.getBoundingClientRect().bottom - 12;
+      root.style.setProperty("--finder-space", `${Math.max(96, space)}px`);
+    };
+    fit();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    const scroller = screenOf();
+    scroller?.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      scroller?.removeEventListener("scroll", fit);
+      root.style.removeProperty("--finder-space");
+    };
   });
 
   $effect(() => {
@@ -303,11 +391,11 @@
     collectionMovies = listed;
   }
 
-  function onInput() {
+  function onInput(event: Event & { currentTarget: HTMLInputElement }) {
     saved = false;
     listPick = null;
     active = 0;
-    menuOpen = query.trim() !== "";
+    menuOpen = event.currentTarget.value.trim() !== "";
   }
 
   function onFocus() {
@@ -381,6 +469,10 @@
     if (movie === undefined) {
       return;
     }
+    if (!("id" in movie)) {
+      openAdd(movie);
+      return;
+    }
     menuOpen = false;
     if (view === "collection") {
       collectionPickId = movie.id;
@@ -391,10 +483,16 @@
     listPickStamp += 1;
   }
 
-  function openAdd() {
+  function openAdd(suggestion?: MovieSuggestion) {
     menuOpen = false;
-    dialogTitle = finder.title;
-    dialogYear = finder.year;
+    const field = finderRoot?.querySelector("input");
+    if (field instanceof HTMLInputElement) {
+      field.blur();
+    }
+    dialogSuggested = suggestion !== undefined;
+    dialogTitle = suggestion?.title ?? finder.title;
+    dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
+    dialogPoster = suggestion?.posterUrl;
     dialogWatched = false;
     dialogTags = "";
     formError = null;
@@ -422,12 +520,15 @@
       await api.addMovie({
         title: draft.title,
         year: parsedYear,
+        posterUrl: dialogPoster,
         watched: draft.watched,
         tags: draft.tags.split(","),
       });
       query = "";
       menuOpen = false;
       dialogOpen = false;
+      dialogSuggested = false;
+      dialogPoster = undefined;
       formError = null;
       saved = true;
       listPick = null;
@@ -446,6 +547,8 @@
       return;
     }
     dialogOpen = false;
+    dialogSuggested = false;
+    dialogPoster = undefined;
   }
 </script>
 
@@ -496,7 +599,7 @@
           <Plus class="icon" aria-hidden="true" />
           <span class="finder-title">Добавить фильм «{finder.typed}»?</span>
         </button>
-        {#each suggestions as movie, index (movie.id)}
+        {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
           <button
             id={optionId(index + 1)}
             type="button"
@@ -507,6 +610,9 @@
             onmousedown={(event) => event.preventDefault()}
             onclick={() => choose(index + 1)}
           >
+            {#if !("id" in movie)}
+              <span class="finder-kinopoisk">Кинопоиск</span>
+            {/if}
             <span class="finder-title">{movie.title}</span>
             {#if movie.year !== null}
               <span class="finder-year">{movie.year}</span>
@@ -514,6 +620,9 @@
           </button>
         {/each}
       </div>
+      {#if searchError}
+        <p class="source-path" role="status">{searchError}</p>
+      {/if}
     {/if}
   </div>
   {#if saved}
@@ -633,7 +742,7 @@
   <div hidden={view !== "collection"} inert={view !== "collection" ? true : undefined}>
     <CollectionTab
       {generation}
-      {revision}
+      revision={revision + posterRevision}
       titleQuery={finder.search}
       {filters}
       tags={catalogTags}
@@ -660,6 +769,7 @@
     bind:watched={dialogWatched}
     bind:tags={dialogTags}
     open={dialogOpen}
+    suggested={dialogSuggested}
     error={formError}
     busy={adding}
     onsubmit={(draft) => void confirmAdd(draft)}

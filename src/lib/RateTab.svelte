@@ -3,7 +3,6 @@
   import Dices from "@lucide/svelte/icons/dices";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Eye from "@lucide/svelte/icons/eye";
-  import Save from "@lucide/svelte/icons/save";
   import Search from "@lucide/svelte/icons/search";
   import Settings from "@lucide/svelte/icons/settings";
   import Star from "@lucide/svelte/icons/star";
@@ -79,6 +78,7 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   let saving = $state(false);
+  let saved = $state(false);
   let openedId = $state<string | null>(null);
   let origin = $state<HTMLElement | null>(null);
 
@@ -88,6 +88,8 @@
   let turnToken = 0;
   let turnTimer = 0;
   let epoch = 0;
+  let saveToken = 0;
+  let savedTimer = 0;
   let clearing = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
@@ -120,7 +122,10 @@
   });
 
   $effect(() => {
-    return () => window.clearTimeout(clearTimer);
+    return () => {
+      window.clearTimeout(clearTimer);
+      window.clearTimeout(savedTimer);
+    };
   });
 
   // A modal card stays in the top layer. Close it when this screen is hidden.
@@ -421,6 +426,8 @@
       return;
     }
     epoch += 1;
+    saved = false;
+    window.clearTimeout(savedTimer);
     query = "";
     menuOpen = false;
     active = 0;
@@ -605,26 +612,43 @@
   // The checkbox hides this choice. A later score still replaces it, so
   // turning the checkbox off follows the latest score.
   function pickScore(value: number) {
+    if (score === value) {
+      return;
+    }
     score = value;
     chosen = bandFor(value);
     syncFace();
+    void persist();
   }
 
   function pickRarity(id: Rarity) {
-    if (random || selected === null) {
+    if (random || selected === null || chosen === id) {
       return;
     }
     chosen = id;
     syncFace();
+    void persist();
   }
 
   function onRandom(event: Event) {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
+    event.preventDefault();
+    if (selected === null) {
       return;
     }
-    random = input.checked;
+    random = !random;
     syncFace();
+    void persist();
+  }
+
+  function showSaved() {
+    saved = false;
+    window.clearTimeout(savedTimer);
+    requestAnimationFrame(() => {
+      saved = true;
+      savedTimer = window.setTimeout(() => {
+        saved = false;
+      }, 1600);
+    });
   }
 
   async function roll() {
@@ -675,33 +699,36 @@
     }
   }
 
-  async function save() {
+  async function persist() {
     const movie = selected;
     const picked = score;
-    if (movie === null || picked === null || saving) {
+    if (movie === null || picked === null) {
       return;
     }
+    const token = ++saveToken;
     const stamp = epoch;
+    const mode = random ? "random" : chosen;
     saving = true;
     try {
-      const updated = await api.rateMovie(movie.id, picked, random ? "random" : chosen);
-      if (stamp !== epoch) {
+      const updated = await api.rateMovie(movie.id, picked, mode);
+      if (token !== saveToken || stamp !== epoch) {
         return;
       }
-      cancelTurn();
       selected = updated;
-      paint(updated);
-      score = updated.score;
-      random = updated.stored === "random";
-      chosen = storedCode(updated.stored);
+      if (!turning) {
+        paint(updated);
+      }
       error = null;
+      showSaved();
     } catch (caught) {
-      if (stamp !== epoch) {
+      if (token !== saveToken || stamp !== epoch) {
         return;
       }
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
-      saving = false;
+      if (token === saveToken) {
+        saving = false;
+      }
     }
   }
 
@@ -823,6 +850,10 @@
         </div>
       {/if}
     </div>
+    <button class="ghost" type="button" onclick={reset}>
+      <Eraser class="icon" aria-hidden="true" />
+      Сбросить
+    </button>
     <button class="primary" type="button" disabled={busy} onclick={() => void roll()}>
       <Dices class="icon" aria-hidden="true" />
       Случайно
@@ -976,7 +1007,7 @@
     </div>
     <div class="rate-random">
       <label>
-        <input type="checkbox" checked={random} disabled={selected === null} onchange={onRandom} />
+        <input type="checkbox" checked={random} disabled={selected === null} onclick={onRandom} />
         <span>Использовать случайную редкость</span>
       </label>
       <span class="rate-help" class:is-open={tipOpen} bind:this={helpRoot}>
@@ -1011,21 +1042,7 @@
       {/each}
     </div>
     <p class="rarity-current">{rarityName}</p>
-  </div>
-  <div class="random-action">
-    <button
-      class="primary"
-      type="button"
-      disabled={selected === null || score === null || saving || turning}
-      onclick={() => void save()}
-    >
-      <Save class="icon" aria-hidden="true" />
-      Сохранить
-    </button>
-    <button class="ghost" type="button" onclick={reset}>
-      <Eraser class="icon" aria-hidden="true" />
-      Сбросить
-    </button>
+    <p class="rate-saved" class:is-on={saved} aria-live="polite">{saved ? "Сохранено" : ""}</p>
   </div>
   {#if error}
     <p class="banner">{error}</p>

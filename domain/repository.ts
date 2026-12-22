@@ -16,4 +16,6 @@ export interface MovieRepository {
   revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>>;
   remove(id: MovieId): Promise<Result<void>>;
   setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>>;
+  /** False if the lookup no longer applies to the current document. */
+  fillPoster(movie: Movie, url: string): Promise<Result<boolean>>;
 }

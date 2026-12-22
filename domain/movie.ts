@@ -21,6 +21,7 @@ export type Movie = {
   id: MovieId;
   title: string;
   year: number | null;
+  posterUrl?: string;
   watched: boolean;
   tags: string[];
   /** Absent until the rating screen stores one. `random` keeps the title-and-year face. */
@@ -35,6 +36,7 @@ export const MAX_YEAR = 2100;
 export type NewMovie = {
   title: string;
   year: number;
+  posterUrl?: string;
   watched: boolean;
   tags: string[];
 };
@@ -107,12 +109,8 @@ export function ratingFirst(movie: Movie): Movie {
     }
   }
   return {
-    id: movie.id,
-    title: movie.title,
-    year: movie.year,
-    watched: movie.watched,
+    ...movie,
     tags: [...ratings, ...rest],
-    rarity: movie.rarity,
   };
 }
 

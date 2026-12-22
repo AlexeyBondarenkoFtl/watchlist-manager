@@ -17,6 +17,7 @@ export class AddMovie {
     const saved = await this.repo.add({
       title,
       year: draft.year,
+      posterUrl: draft.posterUrl,
       watched: draft.watched,
       tags: normalizeTags(draft.tags),
     });

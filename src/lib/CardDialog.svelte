@@ -98,6 +98,7 @@
   $effect(() => {
     const node = slot;
     const scroller = layout;
+    const surface = dialog;
     if (!settled || !node) {
       return;
     }
@@ -105,13 +106,24 @@
       if (moving || closing) {
         return;
       }
+      const view = window.visualViewport;
+      if (surface && view) {
+        surface.style.setProperty("--dialog-view", `${view.height}px`);
+      }
       place(node.getBoundingClientRect());
     };
+    follow();
     window.addEventListener("resize", follow);
     scroller?.addEventListener("scroll", follow);
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", follow);
+    viewport?.addEventListener("scroll", follow);
     return () => {
       window.removeEventListener("resize", follow);
       scroller?.removeEventListener("scroll", follow);
+      viewport?.removeEventListener("resize", follow);
+      viewport?.removeEventListener("scroll", follow);
+      surface?.style.removeProperty("--dialog-view");
     };
   });
 
@@ -255,6 +267,10 @@
       return;
     }
     dialog.showModal();
+    const view = window.visualViewport;
+    if (view) {
+      dialog.style.setProperty("--dialog-view", `${view.height}px`);
+    }
     if (!from || reduced) {
       const box = slot?.getBoundingClientRect();
       if (box) {
@@ -513,8 +529,12 @@
     return next;
   }
 
-  function keepTyping() {
+  function keepTyping(event: FocusEvent) {
     fieldError = null;
+    const field = event.currentTarget;
+    if (field instanceof HTMLElement) {
+      field.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }
 
   function onFieldKey(event: KeyboardEvent) {

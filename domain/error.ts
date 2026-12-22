@@ -3,6 +3,10 @@ export type DomainError =
   | { kind: "year_out_of_range" }
   | { kind: "score_out_of_range" }
   | { kind: "movie_not_found" }
+  | { kind: "kinopoisk_key" }
+  | { kind: "kinopoisk_quota" }
+  | { kind: "kinopoisk_limit" }
+  | { kind: "kinopoisk_unavailable" }
   | { kind: "io" };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: DomainError };

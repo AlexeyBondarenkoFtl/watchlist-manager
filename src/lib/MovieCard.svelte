@@ -16,6 +16,7 @@
 
   let stage = $state<HTMLDivElement | null>(null);
   let shownId = "";
+  const poster = $derived(movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null);
 
   const labels: Record<Rarity, string> = {
     common: "Обычная",
@@ -147,6 +148,20 @@
                   {/if}
                 </header>
                 <div class="card-art">
+                  {#if poster}
+                    {#key `${movie.id}:${poster}`}
+                      <img
+                        class="card-poster"
+                        src={poster}
+                        alt=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        draggable="false"
+                        onload={(event) => event.currentTarget.classList.add("is-loaded")}
+                        onerror={(event) => event.currentTarget.classList.remove("is-loaded")}
+                      />
+                    {/key}
+                  {/if}
                   <h3 title={movie.title}>{movie.title}</h3>
                 </div>
               </div>

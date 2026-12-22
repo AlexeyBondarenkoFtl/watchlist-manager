@@ -52,6 +52,7 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
       id: MovieId.new(fileName),
       title: title.title,
       year: year.year,
+      posterUrl: typeof value.posterUrl === "string" ? value.posterUrl.trim() || undefined : undefined,
       watched: watched.value ?? false,
       tags: tags.tags,
       rarity: rarity.rarity,
@@ -64,12 +65,35 @@ export function renderMovie(movie: Movie): string {
   if (movie.year !== null) {
     mapping.year = movie.year;
   }
+  if (movie.posterUrl) {
+    mapping.posterUrl = movie.posterUrl;
+  }
   mapping.watched = movie.watched;
   mapping.tags = movie.tags;
   if (movie.rarity !== null) {
     mapping.rarity = movie.rarity;
   }
   return joinDocument(stringify(mapping), "");
+}
+
+export function withPoster(text: string, movie: Movie, url: string): Result<string | null> {
+  const current = parseMovie(movie.id.asStr(), text);
+  if (!current.ok) {
+    return err({ kind: "io" });
+  }
+  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.posterUrl) {
+    return ok(null);
+  }
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "io" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  document.set("posterUrl", url);
+  return ok(joinDocument(document.toString(), parts.body));
 }
 
 export function withRating(
