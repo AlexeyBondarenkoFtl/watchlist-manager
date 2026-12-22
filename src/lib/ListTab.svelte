@@ -63,7 +63,6 @@
   let remote = $state<MovieSuggestion[]>([]);
   let searchError = $state<string | null>(null);
   let dialogOpen = $state(false);
-  let dialogSuggested = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
@@ -469,7 +468,6 @@
     if (field instanceof HTMLInputElement) {
       field.blur();
     }
-    dialogSuggested = suggestion !== undefined;
     dialogTitle = suggestion?.title ?? finder.title;
     dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
     dialogPoster = suggestion?.posterUrl;
@@ -507,7 +505,6 @@
       query = "";
       menuOpen = false;
       dialogOpen = false;
-      dialogSuggested = false;
       dialogPoster = undefined;
       formError = null;
       saved = true;
@@ -527,7 +524,6 @@
       return;
     }
     dialogOpen = false;
-    dialogSuggested = false;
     dialogPoster = undefined;
   }
 </script>
@@ -749,7 +745,6 @@
     bind:watched={dialogWatched}
     bind:tags={dialogTags}
     open={dialogOpen}
-    suggested={dialogSuggested}
     error={formError}
     busy={adding}
     onsubmit={(draft) => void confirmAdd(draft)}

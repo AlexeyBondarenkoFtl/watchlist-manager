@@ -7,7 +7,6 @@
 
   let {
     open,
-    suggested = false,
     title = $bindable(),
     year = $bindable(),
     watched = $bindable(),
@@ -18,7 +17,6 @@
     oncancel,
   }: {
     open: boolean;
-    suggested?: boolean;
     title: string;
     year: string;
     watched: boolean;
@@ -30,12 +28,8 @@
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
-  let detailsOpen = $state(false);
   let titleInput = $state<HTMLInputElement | null>(null);
   let yearInput = $state<HTMLInputElement | null>(null);
-
-  const confirming = $derived(suggested && !detailsOpen);
-  const needsYear = $derived(year.trim() === "");
 
   function yearText(event: Event): string {
     const input = event.currentTarget;
@@ -54,15 +48,16 @@
       return;
     }
     if (showing && !node.open) {
-      detailsOpen = false;
       node.showModal();
       const view = window.visualViewport;
       if (view) {
         node.style.setProperty("--dialog-view", `${view.height}px`);
       }
-      // A suggestion already has the title. Focusing it would open the keyboard again.
-      if (!suggested) {
+      // A catalog pick already has the title. Focusing it would open the keyboard again.
+      if (title.trim() === "") {
         void tick().then(() => titleInput?.focus());
+      } else if (year.trim() === "") {
+        void tick().then(() => yearInput?.focus());
       }
       return;
     }
@@ -109,86 +104,57 @@
     }
     oncancel();
   }
-
-  function revealDetails() {
-    detailsOpen = true;
-    void tick().then(() => titleInput?.focus());
-  }
 </script>
 
-<dialog class="add-dialog" class:is-confirm={confirming} bind:this={dialog} aria-labelledby="add-movie-title" oncancel={cancel}>
+<dialog class="add-dialog" bind:this={dialog} aria-labelledby="add-movie-title" oncancel={cancel}>
   <form onsubmit={submit}>
-    <h2 id="add-movie-title">{confirming ? "Добавить фильм" : "Новый фильм"}</h2>
-    {#if confirming}
-      <p class="add-confirm-title">{title}</p>
-      {#if needsYear}
-        <label>
-          <span class="with-icon">
-            <Calendar class="icon" aria-hidden="true" />
-            Год
-          </span>
-          <input
-            bind:this={yearInput}
-            value={year}
-            type="text"
-            inputmode="numeric"
-            name="year"
-            maxlength="4"
-            autocomplete="off"
-            oninput={(event) => (year = yearText(event))}
-          />
-        </label>
-      {:else}
-        <p class="add-confirm-year">{year}</p>
-      {/if}
-      <button class="ghost add-details" type="button" onclick={revealDetails}>Изменить</button>
-    {:else}
-      <label>
-        <span class="with-icon">
-          <Film class="icon" aria-hidden="true" />
-          Название
-        </span>
-        <input bind:this={titleInput} bind:value={title} type="text" name="title" autocomplete="off" />
+    <h2 id="add-movie-title">Новый фильм</h2>
+    <label>
+      <span class="with-icon">
+        <Film class="icon" aria-hidden="true" />
+        Название
+      </span>
+      <input bind:this={titleInput} bind:value={title} type="text" name="title" autocomplete="off" />
+    </label>
+    <label>
+      <span class="with-icon">
+        <Calendar class="icon" aria-hidden="true" />
+        Год
+      </span>
+      <input
+        bind:this={yearInput}
+        value={year}
+        type="text"
+        inputmode="numeric"
+        name="year"
+        maxlength="4"
+        autocomplete="off"
+        oninput={(event) => (year = yearText(event))}
+      />
+    </label>
+    <div class="add-field">
+      <span class="with-icon">
+        <Eye class="icon" aria-hidden="true" />
+        Статус
+      </span>
+      <label class="check">
+        <input bind:checked={watched} type="checkbox" name="watched" />
+        Просмотрен
       </label>
-      <label>
-        <span class="with-icon">
-          <Calendar class="icon" aria-hidden="true" />
-          Год
-        </span>
-        <input
-          value={year}
-          type="text"
-          inputmode="numeric"
-          name="year"
-          maxlength="4"
-          autocomplete="off"
-          oninput={(event) => (year = yearText(event))}
-        />
-      </label>
-      <div class="add-field">
-        <span class="with-icon">
-          <Eye class="icon" aria-hidden="true" />
-          Статус
-        </span>
-        <label class="check">
-          <input bind:checked={watched} type="checkbox" name="watched" />
-          Просмотрен
-        </label>
-      </div>
-      <label>
-        <span class="with-icon">
-          <TagsIcon class="icon" aria-hidden="true" />
-          Теги
-        </span>
-        <input
-          bind:value={tags}
-          type="text"
-          name="tags"
-          autocomplete="off"
-          placeholder="через запятую"
-        />
-      </label>
-    {/if}
+    </div>
+    <label>
+      <span class="with-icon">
+        <TagsIcon class="icon" aria-hidden="true" />
+        Теги
+      </span>
+      <input
+        bind:value={tags}
+        type="text"
+        name="tags"
+        autocomplete="off"
+        placeholder="через запятую"
+      />
+    </label>
     {#if error}
       <p class="banner">{error}</p>
     {/if}
