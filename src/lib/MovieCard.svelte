@@ -177,6 +177,7 @@
   bind:this={stage}
   data-rarity={movie.rarity ?? "plain"}
   style:--finish-angle={finishAngle(movie.pattern)}
+  style:--flip-turn={turns}
 >
   <div class="card-fit">
     <div class="card-view">

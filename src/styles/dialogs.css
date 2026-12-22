@@ -484,8 +484,11 @@
   }
 
   .reel.is-spinning .reel-strip,
+  .reel .card-stage,
   .reel.is-live .card-flip,
+  .reel.is-live .reel-cell.is-result .card-stage,
   .reel.is-live .reel-cell.is-result .card-flip,
+  .reel.is-live .reel-cell.is-outgoing .card-stage,
   .reel.is-live .reel-cell.is-outgoing .card-flip,
   .card-flip > .card-face,
   .reel.is-live .reel-cell.is-result .card-flip > .card-face,

@@ -703,8 +703,9 @@
   transition: --shadow 0.45s ease;
 }
 
-.reel.is-holding:not(.is-grounded) {
+.reel.is-holding {
   --shadow: 0;
+  transition: --shadow 0.12s ease;
 }
 
 /* Focus is the cell centered in the window. Lift pulls that cell further up, off screen. */
@@ -760,11 +761,24 @@
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+  transition:
+    --tilt-x 0.45s ease,
+    --tilt-y 0.45s ease,
+    --lift 0.45s ease,
+    --flip-turn 0s;
 }
 
 .reel .card-flip,
 .reel .card-flip > .card-face {
   transition: none;
+}
+
+.reel.is-live .reel-cell.is-result .card-stage {
+  transition:
+    --tilt-x 0.45s ease,
+    --tilt-y 0.45s ease,
+    --lift 0.45s ease,
+    --flip-turn 0.7s ease;
 }
 
 .reel.is-live .reel-cell.is-result .card-flip {
@@ -774,6 +788,14 @@
 .reel.is-live .reel-cell.is-result .card-flip > .card-face {
   /* The result turn is 0.7s ease, so the edge is at about 0.21s. */
   transition: visibility 0s linear 0.21s;
+}
+
+.reel.is-live .reel-cell.is-outgoing .card-stage {
+  transition:
+    --tilt-x 0.45s ease,
+    --tilt-y 0.45s ease,
+    --lift 0.45s ease,
+    --flip-turn 0.32s cubic-bezier(0.4, 0.05, 0.2, 1);
 }
 
 .reel.is-live .reel-cell.is-outgoing .card-flip {
