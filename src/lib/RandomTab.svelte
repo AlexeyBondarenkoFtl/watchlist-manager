@@ -1,13 +1,11 @@
 <script lang="ts">
-  import Calendar from "@lucide/svelte/icons/calendar";
   import Dices from "@lucide/svelte/icons/dices";
   import Eraser from "@lucide/svelte/icons/eraser";
-  import Eye from "@lucide/svelte/icons/eye";
-  import Star from "@lucide/svelte/icons/star";
-  import TagsIcon from "@lucide/svelte/icons/tags";
   import { api, ApiError, type Movie } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
+  import RandomParamBar from "$lib/RandomParamBar.svelte";
+  import { randomParamValue, type RandomParam } from "$lib/randomParams";
   import RandomReel from "$lib/RandomReel.svelte";
 
   let {
@@ -17,15 +15,7 @@
     onrate,
   }: { generation: number; posterRevision: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
-  const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-  type ScorePick = "any" | "none" | (typeof scores)[number];
-
-  let watched = $state<boolean | null>(false);
-  let count = $state<1 | 2 | 3>(3);
-  let yearFrom = $state("");
-  let yearTo = $state("");
-  let score = $state<ScorePick>("any");
-  let tag = $state("");
+  let params = $state<RandomParam[]>([]);
   let catalog = $state<Movie[]>([]);
   let spinDeck = $state<Movie[]>([]);
   let catalogTags = $state<string[]>([]);
@@ -42,11 +32,14 @@
   let tagRequest = 0;
   let epoch = 0;
   let clearing = $state(false);
-  let extrasOpen = $state(false);
   let clearStamp = 0;
   let clearTimer = 0;
 
-  const extrasSummary = $derived(filterSummary(yearFrom, yearTo, score, tag));
+  const catalogYears = $derived(
+    [...new Set(catalog.map((movie) => movie.year).filter((year): year is number => year !== null))].sort(
+      (left, right) => left - right,
+    ),
+  );
 
   const openedMovie = $derived(
     openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
@@ -100,8 +93,9 @@
           movie.posterUrl = fresh.posterUrl;
         }
       }
+      const tag = randomParamValue(params, "tag");
       if (tag !== "" && !catalogTags.includes(tag)) {
-        tag = "";
+        params = params.map((param) => (param.kind === "tag" ? { kind: "tag", value: "" } : param));
       }
     } catch (caught) {
       if (current !== tagRequest || opened !== generation) {
@@ -115,24 +109,35 @@
 
   type YearBound = { accepted: true; year: number | null } | { accepted: false };
 
-  function ratedPick(pick: ScorePick): boolean | number | null {
-    if (pick === "any") {
+  function watchedPick(): boolean | null {
+    const value = randomParamValue(params, "watched");
+    if (value === "yes") {
+      return true;
+    }
+    if (value === "any") {
+      return null;
+    }
+    return false;
+  }
+
+  function countPick(): 1 | 2 | 3 {
+    const value = randomParamValue(params, "count");
+    if (value === "1" || value === "2") {
+      return Number(value) as 1 | 2;
+    }
+    return 3;
+  }
+
+  function ratedPick(): boolean | number | null {
+    const pick = randomParamValue(params, "rating");
+    if (pick === "" || pick === "any") {
       return null;
     }
     if (pick === "none") {
       return false;
     }
-    return pick;
-  }
-
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
+    const score = Number(pick);
+    return Number.isInteger(score) ? score : null;
   }
 
   // Bounds are inclusive. "До 1980" keeps 1980; "После 2000" starts at 2001.
@@ -153,24 +158,21 @@
   }
 
   function applyYearPreset(from: string, to: string) {
-    yearFrom = from;
-    yearTo = to;
+    params = setYearBound(setYearBound(params, "yearFrom", from), "yearTo", to);
   }
 
-  function filterSummary(from: string, to: string, pick: ScorePick, chosen: string): string {
-    const parts: string[] = [];
-    if (from !== "" || to !== "") {
-      parts.push(from !== "" && to !== "" ? `${from}–${to}` : from !== "" ? `от ${from}` : `до ${to}`);
+  function setYearBound(list: RandomParam[], kind: "yearFrom" | "yearTo", value: string): RandomParam[] {
+    if (value === "") {
+      return list.filter((param) => param.kind !== kind);
     }
-    if (pick === "none") {
-      parts.push("без оценки");
-    } else if (pick !== "any") {
-      parts.push(`оценка ${pick}`);
+    if (list.some((param) => param.kind === kind)) {
+      return list.map((param) => (param.kind === kind ? { kind, value } : param));
     }
-    if (chosen !== "") {
-      parts.push(chosen);
-    }
-    return parts.length === 0 ? "Год, оценка и тег не заданы" : parts.join(" · ");
+    return [...list, { kind, value }];
+  }
+
+  function yearPresetActive(from: string, to: string): boolean {
+    return randomParamValue(params, "yearFrom") === from && randomParamValue(params, "yearTo") === to;
   }
 
   function yearBound(text: string): YearBound {
@@ -193,21 +195,8 @@
     return `${(2.05 + index * 0.6).toFixed(2)}s`;
   }
 
-  function sceneIsClear(): boolean {
-    return (
-      watched === false &&
-      count === 3 &&
-      yearFrom === "" &&
-      yearTo === "" &&
-      score === "any" &&
-      tag === "" &&
-      movies.length === 0 &&
-      empty === null &&
-      error === null &&
-      !spinning &&
-      openedId === null &&
-      !busy
-    );
+  function resultIsClear(): boolean {
+    return movies.length === 0 && empty === null && !spinning && openedId === null && !busy;
   }
 
   function dropResult() {
@@ -236,18 +225,10 @@
   }
 
   function reset() {
-    if (clearing || sceneIsClear()) {
+    if (clearing || resultIsClear()) {
       return;
     }
     epoch += 1;
-    watched = false;
-    count = 3;
-    yearFrom = "";
-    yearTo = "";
-    score = "any";
-    tag = "";
-    extrasOpen = false;
-    error = null;
     openedId = null;
     origin = null;
     const hasResult = movies.length > 0 || empty !== null;
@@ -266,8 +247,8 @@
     if (busy) {
       return;
     }
-    const from = yearBound(yearFrom);
-    const to = yearBound(yearTo);
+    const from = yearBound(randomParamValue(params, "yearFrom"));
+    const to = yearBound(randomParamValue(params, "yearTo"));
     if (!from.accepted || !to.accepted) {
       error = "Введите год.";
       return;
@@ -276,16 +257,18 @@
     clearStamp += 1;
     clearing = false;
     const stamp = epoch;
+    const watched = watchedPick();
+    const tag = randomParamValue(params, "tag");
     busy = true;
     try {
       const picked = await api.randomMovie({
         watched,
-        count,
+        count: countPick(),
         yearFrom: from.year,
         yearExact: null,
         yearTo: to.year,
         tag: tag === "" ? null : tag,
-        rated: ratedPick(score),
+        rated: ratedPick(),
       });
       if (stamp !== epoch) {
         return;
@@ -402,119 +385,6 @@
   {#if error}
     <p class="banner">{error}</p>
   {/if}
-  <div class="random-params">
-    <div class="random-field random-status">
-      <span class="with-icon" id="random-status">
-        <Eye class="icon" aria-hidden="true" />
-        Статус
-      </span>
-      <div class="segment segment-wide" role="group" aria-labelledby="random-status">
-        <button type="button" aria-pressed={watched === false} onclick={() => (watched = false)}>
-          Непросмотренный
-        </button>
-        <button type="button" aria-pressed={watched === true} onclick={() => (watched = true)}>
-          Просмотренный
-        </button>
-        <button type="button" aria-pressed={watched === null} onclick={() => (watched = null)}>
-          Любой
-        </button>
-      </div>
-    </div>
-    <div class="random-field random-count">
-      <span class="with-icon" id="random-count">Количество</span>
-      <div class="segment" role="group" aria-labelledby="random-count">
-        <button type="button" aria-pressed={count === 1} onclick={() => (count = 1)}>1</button>
-        <button type="button" aria-pressed={count === 2} onclick={() => (count = 2)}>2</button>
-        <button type="button" aria-pressed={count === 3} onclick={() => (count = 3)}>3</button>
-      </div>
-    </div>
-    <button
-      class="ghost random-more"
-      type="button"
-      aria-expanded={extrasOpen}
-      aria-controls="random-extra"
-      onclick={() => (extrasOpen = !extrasOpen)}
-    >
-      <span>Ещё параметры</span>
-      <span class="random-more-summary">{extrasSummary}</span>
-    </button>
-    <div class="random-extra" id="random-extra" class:is-open={extrasOpen}>
-      <div class="random-field">
-        <span class="with-icon" id="random-year">
-          <Calendar class="icon" aria-hidden="true" />
-          Год
-        </span>
-        <div class="year-controls">
-          <div class="year-set" role="group" aria-labelledby="random-year">
-            <label>
-              От
-              <input
-                value={yearFrom}
-                type="text"
-                inputmode="numeric"
-                maxlength="4"
-                oninput={(event) => (yearFrom = yearText(event))}
-              />
-            </label>
-            <label>
-              До
-              <input
-                value={yearTo}
-                type="text"
-                inputmode="numeric"
-                maxlength="4"
-                oninput={(event) => (yearTo = yearText(event))}
-              />
-            </label>
-          </div>
-          <div class="segment year-presets" role="group" aria-label="Период">
-            {#each yearPresets() as preset (preset.label)}
-              <button
-                type="button"
-                aria-pressed={yearFrom === preset.from && yearTo === preset.to}
-                onclick={() => applyYearPreset(preset.from, preset.to)}
-              >
-                {preset.label}
-              </button>
-            {/each}
-          </div>
-        </div>
-      </div>
-      <div class="random-field random-score">
-        <span class="with-icon" id="random-score">
-          <Star class="icon" aria-hidden="true" />
-          Оценка
-        </span>
-        <div class="score-picks" role="group" aria-labelledby="random-score">
-          <button type="button" aria-pressed={score === "any"} onclick={() => (score = "any")}>Любой</button>
-          <button type="button" aria-pressed={score === "none"} onclick={() => (score = "none")}>
-            Без оценки
-          </button>
-        </div>
-        <div class="segment segment-score" role="group" aria-label="Оценка числом">
-          {#each scores as value (value)}
-            <button type="button" aria-pressed={score === value} onclick={() => (score = value)}>
-              {value}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="random-field random-tag">
-        <label>
-          <span class="with-icon">
-            <TagsIcon class="icon" aria-hidden="true" />
-            Тег
-          </span>
-          <select bind:value={tag}>
-            <option value="">Не выбран</option>
-            {#each catalogTags as name (name)}
-              <option value={name}>{name}</option>
-            {/each}
-          </select>
-        </label>
-      </div>
-    </div>
-  </div>
   <div class="random-action">
     <button class="primary" type="button" disabled={busy} onclick={choose}>
       <Dices class="icon" aria-hidden="true" />
@@ -524,6 +394,26 @@
       <Eraser class="icon" aria-hidden="true" />
       Сбросить
     </button>
+  </div>
+  <div class="random-params">
+    <div class="year-presets" role="group" aria-label="Период">
+      {#each yearPresets() as preset (preset.label)}
+        <button
+          type="button"
+          aria-pressed={yearPresetActive(preset.from, preset.to)}
+          onclick={() => applyYearPreset(preset.from, preset.to)}
+        >
+          {preset.label}
+        </button>
+      {/each}
+    </div>
+    <RandomParamBar
+      {params}
+      tags={catalogTags}
+      years={catalogYears}
+      active={shown}
+      onchange={(next) => (params = next)}
+    />
   </div>
   <CardDialog
     movie={openedMovie}

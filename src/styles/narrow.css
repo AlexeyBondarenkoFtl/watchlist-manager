@@ -166,10 +166,16 @@
   .view-modes button,
   .sorts button,
   .filter-add,
+  .filter-clear,
   .filter-value,
   .filter-remove,
-  .filter-menu button {
+  .filter-menu button,
+  .year-presets button {
     min-height: 44px;
+  }
+
+  .filter-clear {
+    width: 44px;
   }
 
   .card-grid {
@@ -230,15 +236,9 @@
   }
 
   .random-field,
-  .year-controls,
   .year-set,
   .year-set label {
     width: 100%;
-  }
-
-  .year-controls {
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .year-set {
@@ -246,39 +246,15 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .segment.year-presets {
-    grid-auto-flow: row;
-    grid-template-columns: 1fr 1fr;
-    border-radius: 16px;
-  }
-
-  .segment.year-presets button {
-    min-height: 44px;
+  .year-presets button {
     white-space: normal;
   }
 
   .random-field select,
   .year-set input,
-  .score-picks button {
+  .filter-year {
     min-width: 0;
     height: 44px;
-  }
-
-  .score-picks button {
-    flex: 1;
-  }
-
-  .segment.segment-score {
-    display: grid;
-    grid-auto-flow: row;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .segment.segment-score button {
-    min-width: 0;
-    min-height: 44px;
   }
 
   .rate-scene {

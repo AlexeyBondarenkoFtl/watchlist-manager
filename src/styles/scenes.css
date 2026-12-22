@@ -99,47 +99,55 @@
 }
 
 .random-params {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(180px, 0.6fr);
-  align-items: end;
-  gap: 16px 20px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-}
-
-.random-more {
-  display: none;
-}
-
-.random-extra {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 16px 20px;
-  align-items: end;
-}
-
-.random-tag {
-  grid-column: 1 / -1;
-}
-
-.score-picks {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 
-.score-picks button {
-  min-height: 36px;
-  padding: 6px 12px;
+/* The bar sits under the scene, so a downward menu would leave the screen. */
+.random-params .filter-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.year-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.year-presets button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.year-presets button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.filter-year {
+  width: 100%;
+  margin: 0 0 4px;
+  height: 36px;
+}
+
+.filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: transparent;
 }
 
-.score-picks button[aria-pressed="true"] {
-  border-color: var(--accent);
+.filter-clear:hover {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -158,24 +166,9 @@
   gap: 6px;
 }
 
-.year-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .year-set {
   display: flex;
   gap: 8px;
-}
-
-.segment.year-presets {
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
-  border-radius: 18px;
 }
 
 .year-set label {
@@ -190,19 +183,6 @@
 
 .random-field select {
   min-width: 180px;
-}
-
-.segment.segment-score {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  width: 100%;
-  max-width: 100%;
-  border-radius: 18px;
-}
-
-.segment.segment-score button {
-  min-width: 0;
-  padding: 6px 4px;
 }
 
 .rate-pick {
@@ -859,38 +839,7 @@
     flex-wrap: wrap;
   }
 
-  .random-params {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-
-  .random-more {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    text-align: left;
-  }
-
-  .random-more-summary {
-    color: var(--muted);
-    font-size: var(--text-caption-size);
-    font-weight: var(--text-caption-weight);
-  }
-
-  .random-extra {
-    display: none;
-    grid-template-columns: 1fr;
-  }
-
-  .random-extra.is-open {
-    display: grid;
-  }
-
-  .segment:not(.segment-score) {
+  .segment {
     display: grid;
     width: 100%;
     max-width: 100%;
@@ -899,14 +848,6 @@
   .segment button {
     min-width: 0;
     padding-inline: 8px;
-  }
-
-  .random-status {
-    flex-basis: 100%;
-  }
-
-  .segment-wide {
-    grid-auto-flow: row;
   }
 }
 
