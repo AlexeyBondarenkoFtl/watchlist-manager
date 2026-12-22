@@ -137,7 +137,16 @@
       if (node.open && !closing) {
         void runClose(false);
       } else if (!node.open) {
+        // An open already waiting on a frame can still call showModal after this.
+        motion += 1;
         dismiss = false;
+        held = null;
+        opened = false;
+        settled = false;
+        moving = false;
+        for (const source of document.querySelectorAll(".is-source")) {
+          source.classList.remove("is-source");
+        }
       }
       return;
     }
@@ -264,10 +273,16 @@
       transform = "none";
     }
     await tick();
-    if (token !== motion || !dialog) {
+    if (token !== motion || !dialog || movie?.id !== next.id) {
       return;
     }
     dialog.showModal();
+    if (token !== motion || movie?.id !== next.id) {
+      if (dialog.open) {
+        dialog.close();
+      }
+      return;
+    }
     const view = window.visualViewport;
     if (view) {
       dialog.style.setProperty("--dialog-view", `${view.height}px`);
@@ -373,6 +388,7 @@
   function finish(node: HTMLDialogElement, notify = true): void {
     // The grid card is hidden for the whole flight. Clear every source: the
     // prop can already point at a later card if the list rendered again.
+    const closedId = held?.id;
     for (const source of document.querySelectorAll(".is-source")) {
       source.classList.remove("is-source");
     }
@@ -394,7 +410,9 @@
       onclose();
     }
     // A later card can already be selected while this close flight is still running.
-    if (movie && !node.open) {
+    // The same card stays selected until the parent hears about the close, and
+    // "Оценить" leaves without that notice, so reopening it would cover the next screen.
+    if (movie && movie.id !== closedId && !node.open) {
       dismiss = false;
       void runOpen(movie);
     }
