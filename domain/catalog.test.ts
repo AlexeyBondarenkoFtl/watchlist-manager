@@ -6,6 +6,7 @@ import {
   FillMissingPosters,
   cardFace,
   rarityShare,
+  ClearLibrary,
   ImportLibrary,
   ListMovies,
   MovieId,
@@ -873,6 +874,17 @@ it("keeps the first file when a name is repeated and leaves the library when not
     { name: "a.md", text: "first" },
     { name: "b.md", text: "yes" },
   ]);
+});
+
+it("clears every stored movie document", async () => {
+  const archive = new MemoryArchive();
+  archive.documents = [
+    { name: "a.md", text: "first" },
+    { name: "b.md", text: "second" },
+  ];
+  unwrap(await new ClearLibrary(archive).execute());
+  expect(archive.documents).toEqual([]);
+  expect(archive.replaced).toBe(1);
 });
 
 async function catalogOf(repo: MovieRepository, sort: Sort): Promise<MovieCatalog> {

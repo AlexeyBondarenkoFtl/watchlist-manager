@@ -10,7 +10,7 @@
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
   import { flushSync, onMount } from "svelte";
-  import { api, ApiError, type DropboxLink, type ImportReport, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
+  import { api, ApiError, type DropboxLink, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -18,7 +18,6 @@
   import RateTab from "$lib/RateTab.svelte";
   import SettingsDialog from "$lib/SettingsDialog.svelte";
   import SyncStatus from "$lib/SyncStatus.svelte";
-  import { readTransfer, saveZip } from "$lib/transfer";
 
   type Tab = "list" | "random" | "rate";
 
@@ -43,9 +42,8 @@
   let rateStamp = $state(0);
   let generation = $state(0);
   let posterRevision = $state(0);
-  let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
-  let settingsSection = $state<"sync" | "integrations" | "exchange">("sync");
+  let settingsSection = $state<"library" | "sync" | "integrations">("library");
   let settingsPane = $state(false);
   let kinopoisk = $state<KinopoiskStatus>("off");
   let kinopoiskError = $state<string | null>(null);
@@ -148,7 +146,7 @@
     }
   }
 
-  function openSettings(section: "sync" | "integrations" | "exchange" = "sync", pane = false) {
+  function openSettings(section: "library" | "sync" | "integrations" = "library", pane = false) {
     settingsSection = section;
     settingsPane = pane;
     settingsOpen = true;
@@ -252,37 +250,6 @@
     posterNotice = `${status} Добавлено: ${report.added}. Пропущено: ${report.skipped}. Ошибок: ${report.failed}.`;
   }
 
-  async function takeFiles(input: HTMLInputElement) {
-    const files = input.files === null ? [] : [...input.files];
-    input.value = "";
-    if (files.length === 0 || importing || filling) {
-      return;
-    }
-    importing = true;
-    try {
-      const report = await api.importLibrary(await readTransfer(files));
-      if (report.stored > 0) {
-        posterNotice = "";
-        generation += 1;
-      }
-      notice = importNotice(report);
-    } catch (caught) {
-      notice = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      importing = false;
-    }
-  }
-
-  function importNotice(report: ImportReport): string | null {
-    if (report.stored === 0) {
-      return "В выбранных файлах нет Markdown.";
-    }
-    if (report.skipped.length > 0) {
-      return "Часть файлов пропущена.";
-    }
-    return null;
-  }
-
   // A later layout pass can still drop the place `hidden` cleared. Restore it again after that pass.
   $effect(() => {
     const id = tab;
@@ -293,14 +260,6 @@
     node.scrollTop = scrollPlace[id];
   });
 
-  async function exportLibrary() {
-    try {
-      saveZip(await api.exportLibrary());
-      notice = null;
-    } catch (caught) {
-      notice = messageFor(caught instanceof ApiError ? caught.code : "io");
-    }
-  }
 </script>
 
 <div class="shell">
@@ -387,20 +346,17 @@
   open={settingsOpen}
   startSection={settingsSection}
   preferPane={settingsPane}
-  {notice}
   bind:kinopoisk
   bind:kinopoiskError
-  {importing}
+  bind:importing
   {filling}
   {progress}
   {posterNotice}
   onposters={() => void loadPosters()}
   onclose={() => {
     settingsOpen = false;
-    settingsSection = "sync";
+    settingsSection = "library";
     settingsPane = false;
   }}
-  onfiles={(input) => void takeFiles(input)}
-  onexport={() => void exportLibrary()}
   onlibrary={libraryChanged}
 />

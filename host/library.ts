@@ -1,4 +1,12 @@
+import {
+  readIncoming,
+  type ImportKind,
+  type ImportPreview,
+  type ImportProgress,
+  type IncomingFile,
+} from "../data/incoming";
 import { Kinopoisk } from "../data/kinopoisk";
+import { writeOutgoing, type ExportKind, type ExportPayload } from "../data/outgoing";
 import {
   SyncedMovieRepository,
   type ConflictChoice,
@@ -8,6 +16,7 @@ import {
 } from "../data/syncedLibrary";
 import {
   AddMovie,
+  ClearLibrary,
   DeleteMovie,
   FillMissingPosters,
   ImportLibrary,
@@ -273,13 +282,39 @@ export async function randomMovie(pick: RandomPick): Promise<Answer<MovieBody[]>
   return coded(ok(picked.value.map(presentMovie)));
 }
 
-export async function importLibrary(files: LibraryDocument[]): Promise<Answer<ImportReport>> {
-  return coded(await new ImportLibrary(repository).execute(files));
+export async function prepareImport(
+  kind: ImportKind,
+  files: IncomingFile[],
+  pasted: string,
+  progress?: (report: ImportProgress) => void,
+): Promise<Answer<ImportPreview>> {
+  return { ok: true, value: readIncoming(kind, files, pasted, progress) };
 }
 
-export async function exportLibrary(): Promise<Answer<LibraryDocument[]>> {
+export async function importLibrary(files: LibraryDocument[]): Promise<Answer<ImportReport>> {
+  const imported = coded(await new ImportLibrary(repository).execute(files));
+  if (imported.ok && imported.value.stored > 0) {
+    await repository.sync();
+  }
+  return imported;
+}
+
+export async function exportLibrary(kind: ExportKind = "folder"): Promise<Answer<ExportPayload>> {
   await repository.sync();
-  return coded(await repository.readAll());
+  const documents = await repository.readAll();
+  if (!documents.ok) {
+    return coded(documents);
+  }
+  return { ok: true, value: writeOutgoing(kind, documents.value) };
+}
+
+export async function clearLibrary(): Promise<Answer<void>> {
+  const cleared = coded(await new ClearLibrary(repository).execute());
+  if (cleared.ok) {
+    await repository.sync();
+  }
+  return cleared;
 }
 
 export type { ImportReport, LibraryDocument, RarityFilter, SortKey, StoredRarity };
+export type { ExportKind, ExportPayload, ImportKind, ImportPreview, ImportProgress, IncomingFile };

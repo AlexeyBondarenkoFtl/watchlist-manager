@@ -2,6 +2,7 @@ import {
   addMovie,
   beginDropboxConnect,
   chooseDropboxLibrary,
+  clearLibrary,
   deleteMovie,
   disconnectDropbox,
   dropboxStatus,
@@ -9,6 +10,7 @@ import {
   fillMissingPosters,
   finishDropboxConnect,
   importLibrary,
+  prepareImport,
   kinopoiskStatus,
   listMovies,
   randomMovie,
@@ -24,7 +26,13 @@ import {
   type Answer,
   type ConflictChoice,
   type DropboxLink,
+  type ExportKind,
+  type ExportPayload,
+  type ImportKind,
+  type ImportPreview,
+  type ImportProgress,
   type ImportReport,
+  type IncomingFile,
   type KinopoiskStatus,
   type LibraryChoice,
   type LibraryDocument,
@@ -44,7 +52,21 @@ export type MovieList = MovieListBody;
 export type { DropboxLink, KinopoiskStatus, MovieSuggestion, PosterProgress, SyncReport };
 export type { ConflictChoice, LibraryChoice };
 export type { FaceSource, Rarity } from "../../host/present";
-export type { ImportReport, LibraryDocument, MovieFilters, RandomPick, RarityFilter, SortKey, StoredRarity };
+export type {
+  ExportKind,
+  ExportPayload,
+  ImportKind,
+  ImportPreview,
+  ImportProgress,
+  ImportReport,
+  IncomingFile,
+  LibraryDocument,
+  MovieFilters,
+  RandomPick,
+  RarityFilter,
+  SortKey,
+  StoredRarity,
+};
 
 export class ApiError extends Error {
   readonly code: string;
@@ -82,8 +104,15 @@ export const api = {
   rateMovie: (id: string, score: number, rarity: StoredRarity | null) =>
     unwrap(saveRating(id, score, rarity)),
   randomMovie: (pick: RandomPick) => unwrap(randomMovie(pick)),
+  prepareImport: (
+    kind: ImportKind,
+    files: IncomingFile[],
+    pasted: string,
+    progress?: (report: ImportProgress) => void,
+  ) => unwrap(prepareImport(kind, files, pasted, progress)),
   importLibrary: (files: LibraryDocument[]) => unwrap(importLibrary(files)),
-  exportLibrary: () => unwrap(exportLibrary()),
+  exportLibrary: (kind: ExportKind) => unwrap(exportLibrary(kind)),
+  clearLibrary: () => unwrap(clearLibrary()),
   dropboxStatus: () => unwrap(dropboxStatus()),
   beginDropboxConnect: (origin: string) => unwrap(beginDropboxConnect(origin)),
   finishDropboxConnect: (search: string) => unwrap(finishDropboxConnect(search)),

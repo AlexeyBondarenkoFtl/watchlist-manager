@@ -118,6 +118,20 @@ it("syncs the Kinopoisk key through settings.json and leaves it after disconnect
   expect((await other.list()).ok).toBe(true);
 });
 
+it("wipes local and remote movies and keeps the Kinopoisk key", async () => {
+  const remote = new MemoryDropbox();
+  const library = await connectedLibrary(remote);
+  expect((await library.add({ title: "Белый", year: 2000, watched: false, tags: [] })).ok).toBe(true);
+  expect((await library.saveAccess({ key: "keep-key", valid: true })).ok).toBe(true);
+  expect(remote.names()).toContain("Белый.md");
+  expect((await library.replace([])).ok).toBe(true);
+  const listed = await library.list();
+  expect(listed.ok && listed.value.movies).toEqual([]);
+  expect(remote.names()).toEqual([SETTINGS_FILE]);
+  expect(remote.text(SETTINGS_FILE)?.includes("keep-key")).toBe(true);
+  expect(await library.readAccess()).toEqual({ ok: true, value: { key: "keep-key", valid: true } });
+});
+
 it("does not overwrite a different Kinopoisk key without a conflict", async () => {
   const remote = new MemoryDropbox();
   const first = await connectedLibrary(remote);

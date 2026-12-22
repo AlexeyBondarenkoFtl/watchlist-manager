@@ -1,11 +1,11 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import CloudSync from "@lucide/svelte/icons/cloud-sync";
-  import DatabaseZap from "@lucide/svelte/icons/database-zap";
+  import Copy from "@lucide/svelte/icons/copy";
   import FileDown from "@lucide/svelte/icons/file-down";
-  import FileUp from "@lucide/svelte/icons/file-up";
-  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Library from "@lucide/svelte/icons/library";
   import Plug from "@lucide/svelte/icons/plug";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
   import { tick } from "svelte";
@@ -14,51 +14,50 @@
     ApiError,
     type ConflictChoice,
     type DropboxLink,
+    type ExportKind,
     type KinopoiskStatus,
     type LibraryChoice,
     type PosterProgress,
   } from "$lib/api";
+  import ImportWizard from "$lib/ImportWizard.svelte";
+  import { importPrompt } from "$lib/importPrompt";
   import { messageFor } from "$lib/messages";
+  import { saveArchive, saveText, saveXlsx, saveZip, textBytes } from "$lib/transfer";
+  import { xlsxFromRows } from "$lib/xlsx";
 
-  type SectionId = "exchange" | "sync" | "integrations";
+  type SectionId = "library" | "sync" | "integrations";
 
   const sections: { id: SectionId; label: string; icon: LucideIcon }[] = [
+    { id: "library", label: "Библиотека", icon: Library },
     { id: "sync", label: "Синхронизация", icon: CloudSync },
     { id: "integrations", label: "Интеграции", icon: Plug },
-    { id: "exchange", label: "Импорт/экспорт", icon: DatabaseZap },
   ];
 
   let {
     open,
-    startSection = "sync",
+    startSection = "library",
     preferPane = false,
-    notice,
     kinopoisk = $bindable(),
     kinopoiskError = $bindable(),
-    importing,
+    importing = $bindable(false),
     filling,
     progress,
     posterNotice,
     onposters,
     onclose,
-    onfiles,
-    onexport,
     onlibrary,
   }: {
     open: boolean;
     startSection?: SectionId;
     preferPane?: boolean;
-    notice: string | null;
     kinopoisk: KinopoiskStatus;
     kinopoiskError: string | null;
-    importing: boolean;
+    importing?: boolean;
     filling: boolean;
     progress: PosterProgress | null;
     posterNotice: string;
     onposters: () => void;
     onclose: () => void;
-    onfiles: (input: HTMLInputElement) => void;
-    onexport: () => void;
     onlibrary: () => void;
   } = $props();
 
@@ -66,9 +65,16 @@
   let panel = $state<HTMLDivElement | null>(null);
   let nav = $state<HTMLElement | null>(null);
   let backButton = $state<HTMLButtonElement | null>(null);
-  let fileInput = $state<HTMLInputElement | null>(null);
-  let folderInput = $state<HTMLInputElement | null>(null);
-  let section = $state<SectionId>("sync");
+  let wipeDialog = $state<HTMLDialogElement | null>(null);
+  let wipeInput = $state<HTMLInputElement | null>(null);
+  let promptHelp = $state<HTMLSpanElement | null>(null);
+  let section = $state<SectionId>("library");
+  let wizardOpen = $state(false);
+  let libraryNotice = $state<string | null>(null);
+  let promptTipOpen = $state(false);
+  let exporting = $state(false);
+  let wiping = $state(false);
+  let wipeWord = $state("");
   let apiKey = $state("");
   let checking = $state(false);
   let dropbox = $state<DropboxLink>({
@@ -233,6 +239,8 @@
     }
     if (node.open && !closing) {
       apiKey = "";
+      wizardOpen = false;
+      closeWipe();
       void hide(node);
     }
   });
@@ -349,13 +357,114 @@
     onclose();
   }
 
-  function onFiles(event: Event) {
-    const input = event.currentTarget;
-    if (input instanceof HTMLInputElement) {
-      onfiles(input);
+  $effect(() => {
+    if (!promptTipOpen) {
+      return;
+    }
+    const root = promptHelp;
+    const close = (event: PointerEvent) => {
+      if (root && event.target instanceof Node && root.contains(event.target)) {
+        return;
+      }
+      promptTipOpen = false;
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  });
+
+  async function copyImportPrompt() {
+    libraryNotice = null;
+    try {
+      await navigator.clipboard.writeText(importPrompt);
+      libraryNotice = "Промт скопирован.";
+    } catch {
+      libraryNotice = "Не удалось скопировать промт.";
     }
   }
-</script>
+
+  async function exportKind(kind: ExportKind, mode: "file" | "archive" | "clipboard") {
+    if (exporting || importing || filling) {
+      return;
+    }
+    exporting = true;
+    libraryNotice = null;
+    try {
+      const payload = await api.exportLibrary(kind);
+      if (kind === "folder") {
+        saveZip(payload.documents, "watchlist.zip");
+      } else if (kind === "list") {
+        if (mode === "clipboard") {
+          await navigator.clipboard.writeText(payload.text);
+          libraryNotice = "Список скопирован.";
+        } else if (mode === "archive") {
+          saveArchive([{ name: "watchlist.md", bytes: textBytes(payload.text) }]);
+        } else {
+          saveText(payload.text, "watchlist.md", "text/markdown");
+        }
+      } else if (mode === "archive") {
+        saveArchive([{ name: "watchlist.csv", bytes: textBytes(payload.text) }]);
+      } else {
+        saveText(payload.text, "watchlist.csv", "text/csv");
+      }
+    } catch (caught) {
+      libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      exporting = false;
+    }
+  }
+
+  async function exportTableXlsx(mode: "file" | "archive") {
+    if (exporting || importing || filling) {
+      return;
+    }
+    exporting = true;
+    libraryNotice = null;
+    try {
+      const payload = await api.exportLibrary("table");
+      if (mode === "archive") {
+        saveArchive([{ name: "watchlist.xlsx", bytes: xlsxFromRows(payload.rows) }]);
+      } else {
+        saveXlsx(payload.rows);
+      }
+    } catch (caught) {
+      libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      exporting = false;
+    }
+  }
+
+  function openWipe() {
+    wipeWord = "";
+    void tick().then(() => {
+      wipeDialog?.showModal();
+      wipeInput?.focus();
+    });
+  }
+
+  function closeWipe() {
+    wipeWord = "";
+    if (wipeDialog?.open) {
+      wipeDialog.close();
+    }
+  }
+
+  async function wipeLibrary() {
+    if (wipeWord.trim() !== "уверен" || wiping) {
+      return;
+    }
+    wiping = true;
+    libraryNotice = null;
+    try {
+      await api.clearLibrary();
+      closeWipe();
+      libraryNotice = "Все фильмы стёрты.";
+      onlibrary();
+    } catch (caught) {
+      libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      wiping = false;
+    }
+  }</script>
 
 <dialog
   id="settings-dialog"
@@ -403,11 +512,12 @@
         {/each}
       </nav>
       <div class="settings-pane" id="settings-pane">
-        <h3>{current.label}</h3>
         {#if section === "integrations"}
           <div class="kinopoisk-heading">
-            <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Кинопоиск</a>
-            <span role="status">
+            <h3>
+              <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Kinopoisk Api Unofficial</a>
+            </h3>
+            <span role="status" class:is-on={kinopoisk === "connected" && !checking}>
               {checking ? "Проверка…" : kinopoisk === "connected" ? "Подключено" : kinopoisk === "invalid" ? "Ключ недействителен" : "Не подключено"}
             </span>
           </div>
@@ -458,8 +568,10 @@
           </div>
         {:else if section === "sync"}
           <div class="kinopoisk-heading">
-            <span>Dropbox</span>
-            <span role="status">{dropbox.link === "on" ? "Подключено" : "Не подключено"}</span>
+            <h3>Dropbox</h3>
+            <span role="status" class:is-on={dropbox.link === "on"}>
+              {dropbox.link === "on" ? "Подключено" : "Не подключено"}
+            </span>
           </div>
           {#if dropbox.link === "off"}
             <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
@@ -515,43 +627,137 @@
           {#if dropboxError}
             <p class="banner" role="alert">{dropboxError}</p>
           {/if}
-        {:else if section === "exchange"}
-          <p class="source-path">Импорт заменяет библиотеку.</p>
-          {#if notice}
-            <p class="banner">{notice}</p>
+        {:else if section === "library"}
+          {#if libraryNotice}
+            <p class="banner">{libraryNotice}</p>
           {/if}
-          <div class="settings-actions">
-            <button class="ghost" type="button" disabled={importing || filling} onclick={() => fileInput?.click()}>
-              <FileUp class="icon" aria-hidden="true" />
-              Импорт
+          <section class="library-block">
+            <h3>Импорт</h3>
+            <p class="source-path">Импорт заменяет библиотеку.</p>
+            <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => (wizardOpen = true)}>
+              Импортировать
             </button>
-            <button class="ghost" type="button" disabled={importing || filling} onclick={() => folderInput?.click()}>
-              <FolderOpen class="icon" aria-hidden="true" />
-              Папка
+            <div class="import-prompt-row">
+              <button class="ghost" type="button" onclick={() => void copyImportPrompt()}>
+                <Copy class="icon" aria-hidden="true" />
+                Скопировать промт
+              </button>
+              <span class="import-help" class:is-open={promptTipOpen} bind:this={promptHelp}>
+                <button
+                  class="import-help-button"
+                  type="button"
+                  aria-expanded={promptTipOpen}
+                  aria-label="Что копирует эта кнопка"
+                  onclick={() => (promptTipOpen = !promptTipOpen)}
+                >?</button>
+                <span class="import-tip" role="tooltip">
+                  Копирует промт который поможет преобразовать ваши данные в подходящий формат
+                </span>
+              </span>
+            </div>
+          </section>
+          <section class="library-block">
+            <h3>Экспорт</h3>
+            <div class="export-group">
+              <p class="export-label">Список в одном <code>.md</code> файле</p>
+              <div class="export-row">
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "file")}>
+                  <FileDown class="icon" aria-hidden="true" />
+                  Скачать <code>.md</code>
+                </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "archive")}>
+                  Скачать <code>.zip</code>
+                </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
+                  <Copy class="icon" aria-hidden="true" />
+                  Скопировать
+                </button>
+              </div>
+            </div>
+            <div class="export-group">
+              <p class="export-label">Папка с <code>.md</code> файлами</p>
+              <div class="export-row">
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("folder", "archive")}>
+                  <FileDown class="icon" aria-hidden="true" />
+                  Скачать <code>.zip</code>
+                </button>
+              </div>
+            </div>
+            <div class="export-group">
+              <p class="export-label">Таблица <code>.csv</code></p>
+              <div class="export-row">
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "file")}>
+                  Скачать <code>.csv</code>
+                </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "archive")}>
+                  Скачать <code>.zip</code>
+                </button>
+              </div>
+            </div>
+            <div class="export-group">
+              <p class="export-label">Таблица <code>.xlsx</code></p>
+              <div class="export-row">
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("file")}>
+                  Скачать <code>.xlsx</code>
+                </button>
+                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("archive")}>
+                  Скачать <code>.zip</code>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="library-block">
+            <h3>Удаление данных</h3>
+            <p class="source-path">Стирает все фильмы, и в браузере, и в облаке, назад пути не будет.</p>
+            <button class="ghost wipe-open" type="button" disabled={importing || filling || wiping} onclick={openWipe}>
+              <Trash2 class="icon" aria-hidden="true" />
+              Стереть все данные
             </button>
-            <button class="ghost" type="button" onclick={() => void onexport()}>
-              <FileDown class="icon" aria-hidden="true" />
-              Экспорт
-            </button>
-          </div>
+          </section>
         {/if}
       </div>
     </div>
-    <input
-      bind:this={fileInput}
-      type="file"
-      multiple
-      accept=".md,.zip,text/markdown,application/zip"
-      hidden
-      onchange={onFiles}
-    />
-    <input
-      bind:this={folderInput}
-      type="file"
-      multiple
-      webkitdirectory
-      hidden
-      onchange={onFiles}
-    />
   </div>
+</dialog>
+<ImportWizard
+  open={wizardOpen}
+  bind:busy={importing}
+  onclose={() => (wizardOpen = false)}
+  onimported={() => {
+    libraryNotice = "Библиотека обновлена.";
+    onlibrary();
+  }}
+/>
+<dialog
+  class="wipe-dialog"
+  bind:this={wipeDialog}
+  aria-labelledby="wipe-title"
+  oncancel={(event) => {
+    event.preventDefault();
+    if (!wiping) {
+      closeWipe();
+    }
+  }}
+>
+  <form
+    class="wipe-form"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void wipeLibrary();
+    }}
+  >
+    <h2 id="wipe-title">Вы уверены?</h2>
+    <p class="source-path">Введите «уверен», чтобы стереть все фильмы.</p>
+    <input
+      bind:this={wipeInput}
+      bind:value={wipeWord}
+      type="text"
+      autocomplete="off"
+      aria-label="Подтверждение удаления"
+    />
+    <div class="picker-actions">
+      <button class="ghost" type="button" disabled={wiping} onclick={closeWipe}>Нет</button>
+      <button class="primary" type="submit" disabled={wiping || wipeWord.trim() !== "уверен"}>Да</button>
+    </div>
+  </form>
 </dialog>

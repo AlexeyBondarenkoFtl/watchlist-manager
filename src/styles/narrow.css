@@ -38,15 +38,52 @@
     display: inline-flex;
   }
 
-  .settings-pane h3 {
-    display: none;
-  }
-
   .settings-actions {
     width: 100%;
   }
 
-  .settings-actions button {
+  .settings-actions button,
+  .export-row button,
+  .library-block > .ghost,
+  .import-prompt-row .ghost {
+    min-height: 44px;
+  }
+
+  .import-help-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .import-tip {
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: auto;
+    right: 0;
+    width: min(240px, calc(100vw - 48px));
+    transform: none;
+  }
+
+  .export-row {
+    grid-template-columns: 1fr;
+  }
+
+  .format-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .import-wizard,
+  .wipe-dialog {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .import-wizard {
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .import-wizard .picker-actions button {
+    width: 7.5rem;
     min-height: 44px;
   }
 
