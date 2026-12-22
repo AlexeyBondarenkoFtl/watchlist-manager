@@ -2,16 +2,23 @@ import {
   addMovie,
   deleteMovie,
   exportLibrary,
+  fillMissingPosters,
   importLibrary,
+  kinopoiskStatus,
   listMovies,
   randomMovie,
   rateMovie as saveRating,
   reviseMovie,
+  saveKinopoiskKey,
+  searchKinopoisk,
   setWatched,
   type Answer,
   type ImportReport,
+  type KinopoiskStatus,
   type LibraryDocument,
   type MovieFilters,
+  type MovieSuggestion,
+  type PosterProgress,
   type RandomPick,
   type RarityFilter,
   type SortKey,
@@ -21,6 +28,7 @@ import type { MovieBody, MovieListBody } from "../../host/present";
 
 export type Movie = MovieBody;
 export type MovieList = MovieListBody;
+export type { KinopoiskStatus, MovieSuggestion, PosterProgress };
 export type { FaceSource, Rarity } from "../../host/present";
 export type { ImportReport, LibraryDocument, MovieFilters, RandomPick, RarityFilter, SortKey, StoredRarity };
 
@@ -43,9 +51,15 @@ async function unwrap<T>(answer: Promise<Answer<T>>): Promise<T> {
 }
 
 export const api = {
+  kinopoiskStatus: () => unwrap(kinopoiskStatus()),
+  saveKinopoiskKey: (key: string | null) => unwrap(saveKinopoiskKey(key)),
+  fillMissingPosters: (progress: (report: PosterProgress) => void) =>
+    unwrap(fillMissingPosters(progress)),
+  searchKinopoisk: (title: string, year: number | null, signal: AbortSignal) =>
+    unwrap(searchKinopoisk(title, year, signal)),
   listMovies: (key: SortKey, ascending: boolean, filters: MovieFilters = {}) =>
     unwrap(listMovies(key, ascending, filters)),
-  addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[] }) =>
+  addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[]; posterUrl?: string }) =>
     unwrap(addMovie(movie)),
   deleteMovie: (id: string) => unwrap(deleteMovie(id)),
   reviseMovie: (id: string, revision: { title: string; year: number | null; tags: string[] }) =>

@@ -576,6 +576,13 @@ input[type="checkbox"]:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.finder-kinopoisk {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+}
+
 .finder-year {
   flex: none;
   margin-left: auto;

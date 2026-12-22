@@ -12,9 +12,10 @@
 
   let {
     generation,
+    posterRevision,
     shown = true,
     onrate,
-  }: { generation: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
+  }: { generation: number; posterRevision: number; shown?: boolean; onrate: (movie: Movie) => void } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
   type ScorePick = "any" | "none" | (typeof scores)[number];
@@ -49,7 +50,7 @@
   );
 
   $effect(() => {
-    const opened = generation;
+    generation;
     window.clearTimeout(clearTimer);
     clearStamp += 1;
     clearing = false;
@@ -60,7 +61,11 @@
     animate = false;
     openedId = null;
     origin = null;
-    void loadTags(opened);
+  });
+
+  $effect(() => {
+    posterRevision;
+    void loadTags(generation);
   });
 
   $effect(() => {
@@ -85,6 +90,13 @@
       }
       catalog = list.movies;
       catalogTags = list.catalog_tags;
+      // A cover refresh keeps the current draw and its order.
+      for (const movie of movies) {
+        const fresh = catalog.find((item) => item.id === movie.id);
+        if (fresh?.posterUrl) {
+          movie.posterUrl = fresh.posterUrl;
+        }
+      }
       if (tag !== "" && !catalogTags.includes(tag)) {
         tag = "";
       }

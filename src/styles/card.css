@@ -185,6 +185,7 @@
 }
 
 .card-art {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -197,6 +198,62 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   text-align: center;
+}
+
+.card-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.card-poster.is-loaded {
+  opacity: 1;
+}
+
+/* Keep the heading accessible without a second title over the artwork. */
+.card-poster.is-loaded + h3 {
+  opacity: 0;
+}
+
+.card-art:has(.card-poster.is-loaded)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%), inset 0 1px 6px rgb(0 0 0 / 16%);
+}
+
+.card[data-rarity="uncommon"] .card-art:has(.card-poster.is-loaded)::after {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--clay) 70%, transparent);
+}
+
+.card[data-rarity="rare"] .card-art:has(.card-poster.is-loaded)::after,
+.card[data-rarity="ultra_rare"] .card-art:has(.card-poster.is-loaded)::after {
+  box-shadow: inset 0 0 0 2px var(--metal), inset 0 0 14px 3px rgb(0 0 0 / 38%);
+}
+
+.card[data-rarity="holo_rare"] .card-art:has(.card-poster.is-loaded)::after {
+  background: linear-gradient(
+    calc(var(--finish-angle) + var(--tilt-x) * 28deg),
+    var(--foil-1), transparent 35% 60%, var(--foil-4)
+  );
+  opacity: 0.24;
+}
+
+.card[data-rarity="secret_rare"] .card-art:has(.card-poster.is-loaded)::after {
+  background: radial-gradient(
+    ellipse closest-side,
+    transparent 78%, rgb(255 255 255 / 30%) 79%, transparent 80% 90%,
+    rgb(246 231 178 / 70%) 91%, transparent 92%, rgb(15 15 32 / 75%) 136%
+  );
+  box-shadow: inset 0 0 0 1px var(--secret-star);
 }
 
 .card-art h3 {

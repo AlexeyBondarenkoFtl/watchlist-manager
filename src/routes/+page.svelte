@@ -9,7 +9,8 @@
   import SquareStar from "@lucide/svelte/icons/square-star";
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
-  import { api, ApiError, type ImportReport, type Movie } from "$lib/api";
+  import { onMount } from "svelte";
+  import { api, ApiError, type ImportReport, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -40,8 +41,32 @@
   let ratePick = $state<Movie | null>(null);
   let rateStamp = $state(0);
   let generation = $state(0);
+  let posterRevision = $state(0);
   let notice = $state<string | null>(null);
   let settingsOpen = $state(false);
+  let kinopoisk = $state<KinopoiskStatus>("off");
+  let kinopoiskError = $state<string | null>(null);
+  let importing = $state(false);
+  let filling = $state(false);
+  let progress = $state<PosterProgress | null>(null);
+  let posterNotice = $state("");
+  let showPosterNotice = $state(false);
+
+  $effect(() => {
+    if (showPosterNotice) {
+      const timer = window.setTimeout(() => (showPosterNotice = false), 7000);
+      return () => window.clearTimeout(timer);
+    }
+  });
+
+  onMount(() => {
+    void api.kinopoiskStatus().then((status) => {
+      kinopoisk = status;
+    }).catch((caught) => {
+      kinopoiskError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    });
+  });
+
   const quote = pickQuote();
   let listScreen = $state<HTMLDivElement | null>(null);
   let randomScreen = $state<HTMLDivElement | null>(null);
@@ -85,20 +110,60 @@
     openTab("rate");
   }
 
+  async function loadPosters() {
+    if (filling || importing || kinopoisk !== "connected") {
+      return;
+    }
+    filling = true;
+    kinopoiskError = null;
+    posterNotice = "";
+    progress = null;
+    let stopped = "";
+    try {
+      await api.fillMissingPosters((report) => (progress = report));
+    } catch (caught) {
+      const code = caught instanceof ApiError ? caught.code : "io";
+      if (code === "kinopoisk_key") {
+        kinopoisk = "invalid";
+      }
+      stopped = messageFor(code);
+    } finally {
+      filling = false;
+      finishPosters(progress, stopped);
+      showPosterNotice = !settingsOpen;
+    }
+  }
+
+  function finishPosters(report: PosterProgress | null, stopped: string) {
+    if (report === null || report.total === 0) {
+      posterNotice = stopped || "Нет фильмов без обложек.";
+      return;
+    }
+    if (report.added > 0) {
+      posterRevision += 1;
+    }
+    const status = stopped || (report.failed ? "Загрузка завершена с ошибками." : "Загрузка завершена.");
+    posterNotice = `${status} Добавлено: ${report.added}. Пропущено: ${report.skipped}. Ошибок: ${report.failed}.`;
+  }
+
   async function takeFiles(input: HTMLInputElement) {
     const files = input.files === null ? [] : [...input.files];
     input.value = "";
-    if (files.length === 0) {
+    if (files.length === 0 || importing || filling) {
       return;
     }
+    importing = true;
     try {
       const report = await api.importLibrary(await readTransfer(files));
       if (report.stored > 0) {
+        posterNotice = "";
         generation += 1;
       }
       notice = importNotice(report);
     } catch (caught) {
       notice = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      importing = false;
     }
   }
 
@@ -218,7 +283,14 @@
   </aside>
   <main class="content">
     <div class="screen" hidden={tab !== "list"} inert={tab !== "list" ? true : undefined} bind:this={listScreen}>
-      <ListTab {generation} shown={tab === "list"} onrate={rateMovie} />
+      <ListTab
+        {generation}
+        {posterRevision}
+        shown={tab === "list"}
+        kinopoiskEnabled={kinopoisk === "connected" && !settingsOpen}
+        oninvalidkey={() => (kinopoisk = "invalid")}
+        onrate={rateMovie}
+      />
     </div>
     {#if randomSeen}
       <div
@@ -227,7 +299,7 @@
         inert={tab !== "random" ? true : undefined}
         bind:this={randomScreen}
       >
-        <RandomTab {generation} shown={tab === "random"} onrate={rateMovie} />
+        <RandomTab {generation} {posterRevision} shown={tab === "random"} onrate={rateMovie} />
       </div>
     {/if}
     {#if rateSeen}
@@ -237,14 +309,24 @@
         inert={tab !== "rate" ? true : undefined}
         bind:this={rateScreen}
       >
-        <RateTab {generation} shown={tab === "rate"} {ratePick} {rateStamp} />
+        <RateTab generation={generation + posterRevision} shown={tab === "rate"} {ratePick} {rateStamp} />
       </div>
     {/if}
   </main>
 </div>
+{#if showPosterNotice && !settingsOpen && posterNotice}
+  <p class="poster-notice" role="status">{posterNotice}</p>
+{/if}
 <SettingsDialog
   open={settingsOpen}
   {notice}
+  bind:kinopoisk
+  bind:kinopoiskError
+  {importing}
+  {filling}
+  {progress}
+  {posterNotice}
+  onposters={() => void loadPosters()}
   onclose={() => (settingsOpen = false)}
   onfiles={(input) => void takeFiles(input)}
   onexport={() => void exportLibrary()}

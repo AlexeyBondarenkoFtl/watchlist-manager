@@ -6,27 +6,45 @@
   import FileUp from "@lucide/svelte/icons/file-up";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Palette from "@lucide/svelte/icons/palette";
+  import Plug from "@lucide/svelte/icons/plug";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
   import { tick } from "svelte";
+  import { api, ApiError, type KinopoiskStatus, type PosterProgress } from "$lib/api";
+  import { messageFor } from "$lib/messages";
 
-  type SectionId = "appearance" | "exchange" | "sync";
+  type SectionId = "appearance" | "exchange" | "sync" | "integrations";
 
   const sections: { id: SectionId; label: string; icon: LucideIcon }[] = [
     { id: "appearance", label: "Внешний вид", icon: Palette },
     { id: "exchange", label: "Импорт/экспорт", icon: DatabaseZap },
     { id: "sync", label: "Синхронизация", icon: CloudSync },
+    { id: "integrations", label: "Интеграции", icon: Plug },
   ];
 
   let {
     open,
     notice,
+    kinopoisk = $bindable(),
+    kinopoiskError = $bindable(),
+    importing,
+    filling,
+    progress,
+    posterNotice,
+    onposters,
     onclose,
     onfiles,
     onexport,
   }: {
     open: boolean;
     notice: string | null;
+    kinopoisk: KinopoiskStatus;
+    kinopoiskError: string | null;
+    importing: boolean;
+    filling: boolean;
+    progress: PosterProgress | null;
+    posterNotice: string;
+    onposters: () => void;
     onclose: () => void;
     onfiles: (input: HTMLInputElement) => void;
     onexport: () => void;
@@ -39,6 +57,8 @@
   let fileInput = $state<HTMLInputElement | null>(null);
   let folderInput = $state<HTMLInputElement | null>(null);
   let section = $state<SectionId>("appearance");
+  let apiKey = $state("");
+  let checking = $state(false);
   let narrow = $state(false);
   let shown = $state(false);
   // A narrow window cannot hold the section list beside the section.
@@ -48,6 +68,23 @@
   let motion = 0;
 
   const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
+
+  async function saveKey(key: string | null) {
+    if (checking || filling || key === "") {
+      return;
+    }
+    checking = true;
+    kinopoiskError = null;
+    try {
+      await api.saveKinopoiskKey(key);
+      kinopoisk = key === null ? "off" : "connected";
+      apiKey = "";
+    } catch (caught) {
+      kinopoiskError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      checking = false;
+    }
+  }
 
   $effect(() => {
     const query = window.matchMedia("(max-width: 720px)");
@@ -82,6 +119,7 @@
       return;
     }
     if (node.open && !closing) {
+      apiKey = "";
       void hide(node);
     }
   });
@@ -249,17 +287,70 @@
       </nav>
       <div class="settings-pane" id="settings-pane">
         <h3>{current.label}</h3>
-        {#if section === "exchange"}
+        {#if section === "integrations"}
+          <div class="kinopoisk-heading">
+            <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Кинопоиск</a>
+            <span role="status">
+              {checking ? "Проверка…" : kinopoisk === "connected" ? "Подключено" : kinopoisk === "invalid" ? "Ключ недействителен" : "Не подключено"}
+            </span>
+          </div>
+          <p class="source-path">
+            Кинопоиск получает текст поиска, а при загрузке обложек — названия и годы фильмов.
+            Ключ хранится в этом браузере и не входит в экспорт.
+            Бесплатный лимит — 500 запросов в сутки.
+          </p>
+          <form class="kinopoisk-key" onsubmit={(event) => {
+            event.preventDefault();
+            void saveKey(apiKey.trim());
+          }}>
+            <input
+              type="password"
+              aria-label="API-ключ Кинопоиска"
+              autocomplete="off"
+              placeholder={kinopoisk === "off" ? "API-ключ" : "Новый API-ключ"}
+              bind:value={apiKey}
+              disabled={checking || filling}
+            />
+            <button class="primary" disabled={checking || filling || !apiKey.trim()}>Проверить и сохранить</button>
+            {#if kinopoisk !== "off"}
+              <button class="ghost" type="button" disabled={checking || filling} onclick={() => void saveKey(null)}>
+                Удалить ключ
+              </button>
+            {/if}
+          </form>
+          {#if kinopoiskError}
+            <p class="banner" role="alert">{kinopoiskError}</p>
+          {/if}
+          <button
+            class="ghost"
+            type="button"
+            disabled={kinopoisk !== "connected" || checking || filling || importing}
+            onclick={onposters}
+          >
+            Загрузить обложки
+          </button>
+          <div class="source-path" role="status">
+            {#if filling && progress}
+              {@const done = progress.added + progress.skipped + progress.failed}
+              <progress aria-label="Загрузка обложек" value={done} max={progress.total || 1}></progress>
+              Обработано {done} из {progress.total}
+            {:else if filling}
+              Читаем библиотеку…
+            {:else}
+              {posterNotice || "Только для фильмов без обложки во всей библиотеке."}
+            {/if}
+          </div>
+        {:else if section === "exchange"}
           <p class="source-path">Импорт заменяет библиотеку.</p>
           {#if notice}
             <p class="banner">{notice}</p>
           {/if}
           <div class="settings-actions">
-            <button class="ghost" type="button" onclick={() => fileInput?.click()}>
+            <button class="ghost" type="button" disabled={importing || filling} onclick={() => fileInput?.click()}>
               <FileUp class="icon" aria-hidden="true" />
               Импорт
             </button>
-            <button class="ghost" type="button" onclick={() => folderInput?.click()}>
+            <button class="ghost" type="button" disabled={importing || filling} onclick={() => folderInput?.click()}>
               <FolderOpen class="icon" aria-hidden="true" />
               Папка
             </button>
