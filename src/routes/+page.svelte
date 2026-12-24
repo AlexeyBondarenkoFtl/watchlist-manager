@@ -110,9 +110,20 @@
         void pullDropbox();
       }
     };
+    const onHidden = () => {
+      void pullDropbox();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        onHidden();
+        return;
+      }
+      onVisible();
+    };
     window.addEventListener("focus", onVisible);
     window.addEventListener("online", onVisible);
-    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", onHidden);
+    document.addEventListener("visibilitychange", onVisibility);
     void startDropbox();
     return () => {
       stop();
@@ -121,7 +132,8 @@
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("online", onVisible);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", onHidden);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   });
 

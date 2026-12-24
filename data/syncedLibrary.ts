@@ -64,6 +64,9 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   private applyingRemote = false;
   private watchStop: AbortController | null = null;
   private work = 0;
+  private flushTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  // Rating and rarity often land together. One upload after a short pause covers both.
+  private readonly flushWait = 400;
   private activity: DropboxActivity = "idle";
   private problem: DropboxProblem | null = null;
   private readonly statusListeners = new Set<() => void>();
@@ -274,7 +277,11 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async disconnectNow(): Promise<Result<void>> {
+    this.cancelFlush();
     const state = await this.store.read();
+    if (state.ok && state.value.tokens !== null && !state.value.choicePending) {
+      await this.flushLocal();
+    }
     if (state.ok && state.value.tokens !== null) {
       await this.remote.revoke();
     }
@@ -289,6 +296,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async syncNow(allowAuto: boolean): Promise<Result<SyncReport>> {
+    this.cancelFlush();
     return this.duringWork(async () => {
       const state = await this.store.read();
       if (!state.ok) {
@@ -829,10 +837,13 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     delete state.value.removed[name];
     await this.store.write(state.value);
     this.notifyStatus();
-    await this.flushLocal();
     if (name === SETTINGS_FILE) {
+      this.cancelFlush();
+      await this.flushLocal();
       await this.reconcile();
+      return;
     }
+    this.scheduleFlush();
   }
 
   private async noteRemoved(name: string, _previous: string | null): Promise<void> {
@@ -848,8 +859,24 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     await this.store.write(state.value);
     this.notifyStatus();
     if (!state.value.choicePending) {
-      await this.flushLocal();
+      this.scheduleFlush();
     }
+  }
+
+  private scheduleFlush(): void {
+    this.cancelFlush();
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = 0;
+      void this.enqueue(() => this.flushLocal());
+    }, this.flushWait);
+  }
+
+  private cancelFlush(): void {
+    if (this.flushTimer === 0) {
+      return;
+    }
+    clearTimeout(this.flushTimer);
+    this.flushTimer = 0;
   }
 
   private async pushMovie(
