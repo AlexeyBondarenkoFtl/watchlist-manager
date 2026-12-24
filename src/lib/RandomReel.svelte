@@ -544,6 +544,9 @@
             ontransitionend={cell.role === "land" ? openedFace : undefined}
           >
             <MovieCard movie={shown} flippable flipped={turns % 2 === 1} {turns} />
+            {#if cell.role === "land" && openable}
+              <span class="card-title">{shown.title}</span>
+            {/if}
           </button>
         {:else}
           {@render back()}

@@ -910,6 +910,7 @@
                 </div>
               {/if}
             </div>
+            <span class="card-title">{shown.title}</span>
           </button>
         </div>
       {/key}

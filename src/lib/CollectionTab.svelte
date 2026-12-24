@@ -271,6 +271,7 @@
             onclick={(event) => open(movie, event)}
           >
             <MovieCard {movie} />
+            <span class="card-title">{movie.title}</span>
           </button>
         {/each}
       </div>
