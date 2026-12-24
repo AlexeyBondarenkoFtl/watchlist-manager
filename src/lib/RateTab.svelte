@@ -10,6 +10,7 @@
   import { tick } from "svelte";
   import { api, ApiError, type Movie, type Rarity, type StoredRarity } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
+  import { plainTags } from "$lib/filters";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
   import type { Overlay } from "$lib/place";
@@ -202,7 +203,7 @@
         return;
       }
       suggestions = list.movies;
-      catalogTags = list.catalog_tags;
+      catalogTags = plainTags(list.catalog_tags);
       if (tag !== "" && !catalogTags.includes(tag)) {
         tag = "";
       }

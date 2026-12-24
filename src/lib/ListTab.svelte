@@ -19,6 +19,7 @@
     appliedFilters,
     filtersConstrain,
     sameApplied,
+    plainTags,
     toMovieFilters,
     type ActiveFilter,
     type AppliedFilters,
@@ -170,7 +171,7 @@
       }
       movies = list.movies;
       warnings = list.warnings;
-      catalogTags = list.catalog_tags;
+      catalogTags = plainTags(list.catalog_tags);
       total = list.total;
       error = null;
       ready = true;

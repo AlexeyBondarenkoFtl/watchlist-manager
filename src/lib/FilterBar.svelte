@@ -11,6 +11,7 @@
   import {
     defaultFilterValue,
     filterKinds,
+    isScoreTag,
     rarities,
     scores,
     type ActiveFilter,
@@ -93,7 +94,9 @@
       const extra = filter.value !== "" && !tags.includes(filter.value) ? [filter.value] : [];
       return [
         { value: "", label: "любой" },
-        ...[...tags, ...extra].map((tag) => ({ value: tag, label: tag })),
+        ...[...tags, ...extra]
+          .filter((tag) => !isScoreTag(tag))
+          .map((tag) => ({ value: tag, label: tag })),
       ];
     }
     if (filter.kind === "rating") {

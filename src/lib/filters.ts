@@ -23,6 +23,15 @@ export const filterKinds: { kind: FilterKind; label: string }[] = [
 
 export const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
+/** A shown score tag. The rating filter already lists these, so the tag list skips them. */
+export function isScoreTag(tag: string): boolean {
+  return scores.some((score) => tag === `${score}/10`);
+}
+
+export function plainTags(tags: string[]): string[] {
+  return tags.filter((tag) => !isScoreTag(tag));
+}
+
 export const rarities: { id: RarityFilter; label: string }[] = [
   { id: "plain", label: "Без редкости" },
   { id: "common", label: "Обычная" },

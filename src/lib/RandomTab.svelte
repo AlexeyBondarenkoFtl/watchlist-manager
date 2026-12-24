@@ -5,6 +5,7 @@
   import CardDialog from "$lib/CardDialog.svelte";
   import { messageFor } from "$lib/messages";
   import type { Overlay } from "$lib/place";
+  import { plainTags } from "$lib/filters";
   import RandomParamBar from "$lib/RandomParamBar.svelte";
   import { randomParamValue, type RandomParam } from "$lib/randomParams";
   import RandomReel from "$lib/RandomReel.svelte";
@@ -106,7 +107,7 @@
         return;
       }
       catalog = list.movies;
-      catalogTags = list.catalog_tags;
+      catalogTags = plainTags(list.catalog_tags);
       // A cover refresh keeps the current draw and its order.
       for (const movie of movies) {
         const fresh = catalog.find((item) => item.id === movie.id);
