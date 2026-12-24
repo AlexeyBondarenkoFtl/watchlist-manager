@@ -45,6 +45,7 @@
     filling,
     progress,
     posterNotice,
+    generation = 0,
     onposters,
     onlibrary,
     onplace,
@@ -63,6 +64,7 @@
     filling: boolean;
     progress: PosterProgress | null;
     posterNotice: string;
+    generation?: number;
     onposters: () => void;
     onlibrary: () => void;
     onplace: (overlay: Overlay) => void;
@@ -101,6 +103,9 @@
   });
   let dropboxError = $state<string | null>(null);
   let dropboxBusy = $state(false);
+  let posterFilled = $state<number | null>(null);
+  let posterTotal = $state(0);
+  let posterCountRequest = 0;
   let narrow = $state(false);
   let shown = $state(false);
   // A narrow window cannot hold the section list beside the section.
@@ -110,6 +115,24 @@
   let motion = 0;
 
   const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
+
+  async function loadPosterCount() {
+    const current = ++posterCountRequest;
+    try {
+      const list = await api.listMovies("title", true);
+      if (current !== posterCountRequest) {
+        return;
+      }
+      posterTotal = list.total;
+      posterFilled = list.movies.filter((movie) => Boolean(movie.posterUrl)).length;
+    } catch {
+      if (current !== posterCountRequest) {
+        return;
+      }
+      posterFilled = null;
+      posterTotal = 0;
+    }
+  }
 
   async function loadDropbox() {
     try {
@@ -261,6 +284,17 @@
     }
     section = startSection;
     showPane = narrow && preferPane;
+  });
+
+  $effect(() => {
+    const showing = open;
+    const stamp = generation;
+    const busy = filling;
+    if (!showing || busy) {
+      return;
+    }
+    void stamp;
+    void loadPosterCount();
   });
 
   $effect(() => {
@@ -588,6 +622,9 @@
           >
             Загрузить обложки
           </button>
+          {#if posterFilled !== null}
+            <p class="source-path">Обложки: {posterFilled} из {posterTotal}</p>
+          {/if}
           <div class="source-path" role="status">
             {#if filling && progress}
               {@const done = progress.added + progress.skipped + progress.failed}

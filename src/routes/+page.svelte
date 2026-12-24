@@ -572,6 +572,7 @@
   {filling}
   {progress}
   {posterNotice}
+  generation={generation + posterRevision}
   onposters={() => void loadPosters()}
   overlay={place.overlay}
   onplace={placeOverlay}
