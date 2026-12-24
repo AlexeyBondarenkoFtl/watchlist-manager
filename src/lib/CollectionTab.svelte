@@ -55,8 +55,8 @@
   let total = $state(0);
   let error = $state<string | null>(null);
   let ready = $state(false);
-  let sortKey = $state<SortKey>("title");
-  let ascending = $state(true);
+  let sortKey = $state<SortKey>("rarity");
+  let ascending = $state(false);
   let selected = $state<Movie | null>(null);
   let origin = $state<HTMLElement | null>(null);
   let grid = $state<HTMLDivElement | null>(null);
@@ -169,7 +169,7 @@
       ascending = !ascending;
     } else {
       sortKey = key;
-      ascending = true;
+      ascending = key !== "rarity";
     }
   }
 

@@ -554,11 +554,18 @@ it("ranks a stored rarity and keeps an unscored card plain", async () => {
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
 
   expect(titles(await open({ key: "rarity", ascending: true }, null))).toEqual([
-    "Без оценки",
     "Без редкости",
+    "Без оценки",
     "Обычная",
     "Белый",
     "Секрет",
+  ]);
+  expect(titles(await open({ key: "rarity", ascending: false }, null))).toEqual([
+    "Секрет",
+    "Белый",
+    "Обычная",
+    "Без редкости",
+    "Без оценки",
   ]);
   expect(titles(await open({ key: "title", ascending: true }, "plain"))).toEqual([
     "Без оценки",
@@ -567,6 +574,25 @@ it("ranks a stored rarity and keeps an unscored card plain", async () => {
   expect(titles(await open({ key: "title", ascending: true }, "secret_rare"))).toEqual(["Секрет"]);
   expect(titles(await open({ key: "title", ascending: true }, "uncommon"))).toEqual(["Белый"]);
   expect(cardFace("Белый", 2000).rarity).toBe("uncommon");
+});
+
+it("orders equal rarities by score, then by title", async () => {
+  const repo = new MemoryRepo([
+    film("Низкая", 2001, false, ["3/10"], "rare"),
+    film("Высокая", 2002, false, ["9/10"], "rare"),
+    film("Та же оценка", 2004, false, ["9/10"], "rare"),
+  ]);
+  const titles = unwrap(
+    await new ListMovies(repo).execute({
+      sort: { key: "rarity", ascending: false },
+      watched: null,
+      tag: null,
+      rarity: null,
+      rated: null,
+      title: null,
+    }),
+  ).movies.map((movie) => movie.title);
+  expect(titles).toEqual(["Высокая", "Та же оценка", "Низкая"]);
 });
 
 it("stores one score and the chosen rarity", async () => {
