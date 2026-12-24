@@ -620,6 +620,7 @@
       return;
     }
     cancelClear();
+    clearQuery();
     const stamp = epoch;
     busy = true;
     try {
