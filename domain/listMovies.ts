@@ -2,7 +2,6 @@ import { ok, type Result } from "./error";
 import { otherLayout } from "./keyboard";
 import {
   canonicalizeTag,
-  hasRating,
   isRating,
   MAX_YEAR,
   MIN_YEAR,
@@ -149,11 +148,11 @@ function compareText(left: string, right: string): number {
 }
 
 function rankOf(movie: Movie): number {
-  return shownRank(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+  return shownRank(movie.rarity);
 }
 
 function faceCode(movie: Movie): RarityFilter {
-  const face = shownFace(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+  const face = shownFace(movie.title, movie.year, movie.rarity);
   return face.rarity ?? "plain";
 }
 

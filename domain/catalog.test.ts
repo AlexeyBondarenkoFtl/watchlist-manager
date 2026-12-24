@@ -5,7 +5,6 @@ import {
   DeleteMovie,
   FillMissingPosters,
   cardFace,
-  rarityShare,
   ClearLibrary,
   ImportLibrary,
   ListMovies,
@@ -14,6 +13,7 @@ import {
   RateMovie,
   replaceScore,
   ReviseMovie,
+  SetRarity,
   SetWatched,
   err,
   ok,
@@ -419,60 +419,36 @@ it("picks only rated, only unrated, or one score", async () => {
 it("gives the same face to the same title and year", () => {
   const face = cardFace("  Белый   ", 2000);
   expect(face).toEqual(cardFace("белый", 2000));
-  expect(face.rarity).toBe("uncommon");
   expect(face.pattern).toBe(1);
   expect(cardFace("Белый", 2001)).not.toEqual(face);
 });
 
 it("keeps a missing year on its own face", () => {
   const face = cardFace("Черновик немого крика", null);
-  expect(face.rarity).toBe("rare");
   expect(face.pattern).toBe(3);
   expect(face).toEqual(cardFace("  Черновик   немого   крика ", null));
-  // An omitted year is an empty field, not year 0.
-  expect(face).not.toEqual(cardFace("Черновик немого крика", 0));
+  // An omitted year is an empty field, not year 0. Pattern is only two bits,
+  // so the titles below are ones whose patterns actually diverge.
+  const distinct = ["Белый", "Edge", "Band", "Комедия"].find(
+    (title) => cardFace(title, null).pattern !== cardFace(title, 0).pattern,
+  );
+  expect(distinct).toBeDefined();
+  if (distinct !== undefined) {
+    expect(cardFace(distinct, null)).not.toEqual(cardFace(distinct, 0));
+  }
 });
 
-it("assigns each rarity band from the hash", () => {
+it("keeps the same pattern for the same title and year", () => {
   const edge = (year: number) => cardFace("Edge", year);
   expect(edge(42)).toEqual(cardFace("Edge", 42));
-  expect(edge(42).rarity).toBe("common");
   expect(edge(42).pattern).toBe(3);
-  expect(edge(153).rarity).toBe("common");
-  expect(edge(31).rarity).toBe("uncommon");
   expect(edge(31).pattern).toBe(1);
-  expect(edge(106).rarity).toBe("rare");
-  expect(edge(48).rarity).toBe("holo_rare");
   expect(edge(48).pattern).toBe(2);
-  expect(edge(9).rarity).toBe("ultra_rare");
   expect(edge(9).pattern).toBe(1);
 
   const band = (year: number) => cardFace("Band", year);
-  expect(band(1890).rarity).toBe("common");
-  expect(band(1889).rarity).toBe("uncommon");
   expect(band(1889).pattern).toBe(2);
-  expect(band(1893).rarity).toBe("rare");
-  expect(band(1888).rarity).toBe("holo_rare");
-  expect(band(1939).rarity).toBe("ultra_rare");
-  expect(band(1972).rarity).toBe("secret_rare");
   expect(band(1972).pattern).toBe(3);
-});
-
-it("counts each rarity as the width of its band", () => {
-  expect(rarityShare("common")).toBe(50);
-  expect(rarityShare("uncommon")).toBe(25);
-  expect(rarityShare("rare")).toBe(15);
-  expect(rarityShare("holo_rare")).toBe(7);
-  expect(rarityShare("ultra_rare")).toBe(2);
-  expect(rarityShare("secret_rare")).toBe(1);
-  const total =
-    rarityShare("common") +
-    rarityShare("uncommon") +
-    rarityShare("rare") +
-    rarityShare("holo_rare") +
-    rarityShare("ultra_rare") +
-    rarityShare("secret_rare");
-  expect(total).toBe(100);
 });
 
 it("sorts and filters cards without shrinking the catalog summary", async () => {
@@ -536,10 +512,9 @@ it("sorts and filters cards without shrinking the catalog summary", async () => 
   const holo = await open(byTitle, null, null, "holo_rare");
   expect(holo.total).toBe(7);
   expect(titles(holo)).toEqual([]);
-  expect(cardFace("Pizza Poltergeist, Grey Print", 2003).rarity).toBe("holo_rare");
 });
 
-it("ranks a stored rarity and keeps an unscored card plain", async () => {
+it("ranks a stored rarity and treats a leftover random key as plain", async () => {
   const repo = new MemoryRepo([
     film("Без оценки", 2001, false, ["быт"], "secret_rare"),
     film("Без редкости", 2002, false, ["8/10"]),
@@ -554,32 +529,35 @@ it("ranks a stored rarity and keeps an unscored card plain", async () => {
   const titles = (catalog: MovieCatalog) => catalog.movies.map((movie) => movie.title);
 
   expect(titles(await open({ key: "rarity", ascending: true }, null))).toEqual([
-    "Без редкости",
-    "Без оценки",
-    "Обычная",
     "Белый",
+    "Без редкости",
+    "Обычная",
     "Секрет",
+    "Без оценки",
   ]);
   expect(titles(await open({ key: "rarity", ascending: false }, null))).toEqual([
     "Секрет",
-    "Белый",
-    "Обычная",
-    "Без редкости",
     "Без оценки",
+    "Обычная",
+    "Белый",
+    "Без редкости",
   ]);
   expect(titles(await open({ key: "title", ascending: true }, "plain"))).toEqual([
-    "Без оценки",
     "Без редкости",
+    "Белый",
   ]);
-  expect(titles(await open({ key: "title", ascending: true }, "secret_rare"))).toEqual(["Секрет"]);
-  expect(titles(await open({ key: "title", ascending: true }, "uncommon"))).toEqual(["Белый"]);
-  expect(cardFace("Белый", 2000).rarity).toBe("uncommon");
+  expect(titles(await open({ key: "title", ascending: true }, "secret_rare"))).toEqual([
+    "Без оценки",
+    "Секрет",
+  ]);
+  expect(titles(await open({ key: "title", ascending: true }, "uncommon"))).toEqual([]);
 });
 
 it("orders equal rarities by score, then by title", async () => {
   const repo = new MemoryRepo([
     film("Низкая", 2001, false, ["3/10"], "rare"),
     film("Высокая", 2002, false, ["9/10"], "rare"),
+    film("Без оценки", 2003, false, ["быт"], "rare"),
     film("Та же оценка", 2004, false, ["9/10"], "rare"),
   ]);
   const titles = unwrap(
@@ -592,19 +570,31 @@ it("orders equal rarities by score, then by title", async () => {
       title: null,
     }),
   ).movies.map((movie) => movie.title);
-  expect(titles).toEqual(["Высокая", "Та же оценка", "Низкая"]);
+  expect(titles).toEqual(["Высокая", "Та же оценка", "Низкая", "Без оценки"]);
 });
 
-it("stores one score and the chosen rarity", async () => {
+it("stores one score and leaves the rarity alone", async () => {
   const repo = new MemoryRepo([
-    film("Комедия", 2001, false, ["быт", "8 / 10", "2/10"]),
+    film("Комедия", 2001, false, ["быт", "8 / 10", "2/10"], "rare"),
   ]);
   const movie = unwrap(await repo.list()).movies[0];
   if (movie === undefined) {
     throw new Error("missing film");
   }
-  const saved = unwrap(await new RateMovie(repo).execute(movie.id, 7, "rare"));
+  const saved = unwrap(await new RateMovie(repo).execute(movie.id, 7));
   expect(saved.tags).toEqual(["7/10", "быт"]);
+  expect(saved.rarity).toBe("rare");
+  expect(unwrap(await repo.list()).movies[0]?.rarity).toBe("rare");
+});
+
+it("stores a rarity without a score", async () => {
+  const repo = new MemoryRepo([film("Комедия", 2001, false, ["быт"])]);
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  const saved = unwrap(await new SetRarity(repo).execute(movie.id, "rare"));
+  expect(saved.tags).toEqual(["быт"]);
   expect(saved.rarity).toBe("rare");
   expect(unwrap(await repo.list()).movies[0]?.rarity).toBe("rare");
 });
@@ -615,11 +605,11 @@ it("rejects a score outside 1 to 10", async () => {
   if (movie === undefined) {
     throw new Error("missing film");
   }
-  expect(await new RateMovie(repo).execute(movie.id, 0, null)).toEqual({
+  expect(await new RateMovie(repo).execute(movie.id, 0)).toEqual({
     ok: false,
     error: { kind: "score_out_of_range" },
   });
-  expect(await new RateMovie(repo).execute(movie.id, 11, "common")).toEqual({
+  expect(await new RateMovie(repo).execute(movie.id, 11)).toEqual({
     ok: false,
     error: { kind: "score_out_of_range" },
   });
@@ -1043,12 +1033,20 @@ class MemoryRepo implements MovieRepository {
     return ok(true);
   }
 
-  async setRating(id: MovieId, score: number, rarity: Movie["rarity"]): Promise<Result<Movie>> {
+  async setRating(id: MovieId, score: number): Promise<Result<Movie>> {
     const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
     if (movie === undefined) {
       return { ok: false, error: { kind: "movie_not_found" } };
     }
     movie.tags = replaceScore(movie.tags, score);
+    return ok(cloneMovie(movie));
+  }
+
+  async setRarity(id: MovieId, rarity: Movie["rarity"]): Promise<Result<Movie>> {
+    const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
+    if (movie === undefined) {
+      return { ok: false, error: { kind: "movie_not_found" } };
+    }
     movie.rarity = rarity;
     return ok(cloneMovie(movie));
   }

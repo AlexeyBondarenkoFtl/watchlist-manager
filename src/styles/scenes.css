@@ -474,8 +474,7 @@
 }
 
 .rarity-key {
-  flex: none;
-  width: calc(var(--span) * var(--key) + (var(--span) - 1) * 4px);
+  flex: 1 1 0;
   height: var(--key);
   border: 2px solid var(--line);
   background: var(--card);
@@ -554,10 +553,6 @@
   color: var(--secret-ground);
 }
 
-.rarity-switch.is-locked .rarity-key:not([aria-pressed="true"]) {
-  opacity: 0.4;
-}
-
 .rarity-current {
   display: none;
   margin: 0;
@@ -567,73 +562,6 @@
   font-weight: var(--text-caption-weight);
   line-height: 1.35;
   text-align: center;
-}
-
-.rate-random {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  color: var(--ink);
-  font-size: var(--text-caption-size);
-  font-weight: var(--text-caption-weight);
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.rate-random label {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.rate-help {
-  position: relative;
-  flex: none;
-}
-
-.rate-help-button {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1;
-}
-
-.rate-tip {
-  position: absolute;
-  z-index: 6;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  width: 240px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
-  font-size: var(--text-caption-size);
-  font-weight: var(--text-caption-weight);
-  line-height: 1.4;
-  text-align: left;
-  /* The row is nowrap. An unwrapped sentence here widens the page and it scrolls sideways. */
-  white-space: normal;
-  box-shadow: var(--shadow);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity 0.2s ease;
-}
-
-.rate-help.is-open .rate-tip,
-.rate-help:hover .rate-tip,
-.rate-help:focus-within .rate-tip {
-  opacity: 1;
 }
 
 .segment {

@@ -2,7 +2,7 @@ import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
 import { MovieId, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
-import { rarityFromCode, type StoredRarity } from "../domain/rarity";
+import { rarityFromCode, type Rarity, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
 
@@ -96,11 +96,7 @@ export function withPoster(text: string, movie: Movie, url: string): Result<stri
   return ok(joinDocument(document.toString(), parts.body));
 }
 
-export function withRating(
-  text: string,
-  score: number,
-  rarity: StoredRarity | null,
-): Result<string> {
+export function withRating(text: string, score: number): Result<string> {
   const parts = splitDocument(text);
   if (parts === null) {
     return err({ kind: "movie_not_found" });
@@ -117,6 +113,20 @@ export function withRating(
   // replaceScore is the domain rule. The edit stays on this document so an
   // unknown key and the text under the header are not rewritten away.
   document.set("tags", replaceScore(tags.tags, score));
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+export function withRarity(text: string, rarity: Rarity | null): Result<string> {
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "movie_not_found" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  // The edit stays on this document so an unknown key and the text under
+  // the header are not rewritten away.
   if (rarity === null) {
     document.delete("rarity");
   } else {

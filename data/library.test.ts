@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, ClearLibrary, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetWatched, type Result } from "../domain/index";
+import { AddMovie, ClearLibrary, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetRarity, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
@@ -423,7 +423,11 @@ rarity: mythic
   }
   expect(movie.rarity).toBeNull();
 
-  const saved = unwrap(await new RateMovie(repo).execute(movie.id, 7, "rare"));
+  const scored = unwrap(await new RateMovie(repo).execute(movie.id, 7));
+  expect(scored.tags).toEqual(["7/10", "быт"]);
+  expect(scored.rarity).toBeNull();
+
+  const saved = unwrap(await new SetRarity(repo).execute(movie.id, "rare"));
   expect(saved.tags).toEqual(["7/10", "быт"]);
   expect(saved.rarity).toBe("rare");
 
@@ -442,7 +446,7 @@ rarity: mythic
   expect(value.tags).toEqual(["7/10", "быт"]);
   expect(value.year).toBe(2001);
 
-  const cleared = unwrap(await new RateMovie(repo).execute(movie.id, 4, null));
+  const cleared = unwrap(await new SetRarity(repo).execute(movie.id, null));
   expect(cleared.rarity).toBeNull();
   const again = unwrap(await repo.readAll()).find((document) => document.name === name);
   if (again === undefined) {
@@ -454,6 +458,7 @@ rarity: mythic
   }
   expect("rarity" in clearedValue).toBe(false);
   expect(clearedValue.poster).toBe("handmade");
+  expect(clearedValue.tags).toEqual(["7/10", "быт"]);
   expect(again.text).toContain("Заметка остаётся.");
 });
 
@@ -602,7 +607,8 @@ it("keeps a poster through creation, edits, rating, watched and archive transfer
   }));
   expect(movie.posterUrl).toBe(posterUrl);
   unwrap(await repo.revise(movie.id, { title: "Такси!", year: 1998, tags: [] }));
-  unwrap(await repo.setRating(movie.id, 9, "rare"));
+  unwrap(await repo.setRating(movie.id, 9));
+  unwrap(await repo.setRarity(movie.id, "rare"));
   unwrap(await repo.setWatched(movie.id, true));
   const copy = new IndexedDbMovieRepository(databaseName());
   unwrap(await copy.replace(unwrap(await repo.readAll())));

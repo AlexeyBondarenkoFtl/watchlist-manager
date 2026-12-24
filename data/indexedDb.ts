@@ -2,7 +2,7 @@ import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
 import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import { MovieId, type Movie, type MovieRevision, type NewMovie } from "../domain/movie";
-import type { StoredRarity } from "../domain/rarity";
+import type { Rarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
 import {
   allocateFileName,
@@ -10,6 +10,7 @@ import {
   renderMovie,
   withPoster,
   withRating,
+  withRarity,
   withRevision,
   withWatched,
 } from "./markdown";
@@ -44,8 +45,12 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     return this.enqueue(() => this.removeNow(id));
   }
 
-  setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>> {
-    return this.enqueue(() => this.setRatingNow(id, score, rarity));
+  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+    return this.enqueue(() => this.setRatingNow(id, score));
+  }
+
+  setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>> {
+    return this.enqueue(() => this.setRarityNow(id, rarity));
   }
 
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
@@ -244,10 +249,17 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     }
   }
 
-  private async setRatingNow(
+  private async setRatingNow(id: MovieId, score: number): Promise<Result<Movie>> {
+    return this.rewrite(id, (text) => withRating(text, score));
+  }
+
+  private async setRarityNow(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>> {
+    return this.rewrite(id, (text) => withRarity(text, rarity));
+  }
+
+  private async rewrite(
     id: MovieId,
-    score: number,
-    rarity: StoredRarity | null,
+    edit: (text: string) => Result<string>,
   ): Promise<Result<Movie>> {
     const name = id.asStr();
     if (!containedName(name)) {
@@ -258,7 +270,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
       if (text === null) {
         return err({ kind: "movie_not_found" });
       }
-      const updated = withRating(text, score, rarity);
+      const updated = edit(text);
       if (!updated.ok) {
         return updated;
       }

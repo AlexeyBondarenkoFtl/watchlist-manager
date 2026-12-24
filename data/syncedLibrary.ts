@@ -2,7 +2,7 @@ import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
 import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import type { Movie, MovieId, MovieRevision, NewMovie } from "../domain/movie";
-import type { StoredRarity } from "../domain/rarity";
+import type { Rarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
 import { contentHash } from "./contentHash";
 import {
@@ -109,8 +109,12 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     });
   }
 
-  setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>> {
-    return this.enqueue(() => this.afterWrite(this.local.setRating(id, score, rarity), () => id.asStr()));
+  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+    return this.enqueue(() => this.afterWrite(this.local.setRating(id, score), () => id.asStr()));
+  }
+
+  setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>> {
+    return this.enqueue(() => this.afterWrite(this.local.setRarity(id, rarity), () => id.asStr()));
   }
 
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
