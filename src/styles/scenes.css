@@ -535,8 +535,11 @@
 }
 
 .rarity-key[data-rarity="holo_rare"][aria-pressed="true"] {
-  background: linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5));
-  color: var(--card);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5)) border-box;
+  color: var(--foil-2);
 }
 
 .rarity-key[data-rarity="ultra_rare"][aria-pressed="true"] {
