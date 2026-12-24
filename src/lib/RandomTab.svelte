@@ -49,6 +49,8 @@
   let clearTimer = 0;
   let boost = $state(0);
   const boostCap = 4;
+  let queued = false;
+  let skipBoost = false;
 
   const catalogYears = $derived(
     [...new Set(catalog.map((movie) => movie.year).filter((year): year is number => year !== null))].sort(
@@ -71,6 +73,8 @@
     spinning = false;
     animate = false;
     boost = 0;
+    queued = false;
+    skipBoost = false;
     openedId = null;
     origin = null;
   });
@@ -231,6 +235,8 @@
     stops = 0;
     clearing = false;
     boost = 0;
+    queued = false;
+    skipBoost = false;
   }
 
   function finishClear(stamp: number) {
@@ -268,8 +274,20 @@
     clearTimer = window.setTimeout(() => finishClear(stamp), 450);
   }
 
+  function raiseBoost() {
+    if (spinning) {
+      boost = Math.min(boostCap, boost + 1);
+    } else {
+      boost = 0;
+    }
+  }
+
   async function choose() {
     if (busy) {
+      if (spinning) {
+        queued = true;
+        raiseBoost();
+      }
       return;
     }
     const from = yearBound(randomParamValue(params, "yearFrom"));
@@ -281,12 +299,10 @@
     window.clearTimeout(clearTimer);
     clearStamp += 1;
     clearing = false;
-    const keepSpinning = spinning;
-    if (keepSpinning) {
-      boost = Math.min(boostCap, boost + 1);
-    } else {
-      boost = 0;
+    if (!skipBoost) {
+      raiseBoost();
     }
+    skipBoost = false;
     const stamp = epoch;
     const watched = watchedPick();
     const tag = randomParamValue(params, "tag");
@@ -337,6 +353,11 @@
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
       busy = false;
+      if (queued) {
+        queued = false;
+        skipBoost = true;
+        void choose();
+      }
     }
   }
 
@@ -425,7 +446,7 @@
     <p class="banner">{error}</p>
   {/if}
   <div class="random-action">
-    <button class="primary" type="button" disabled={busy} onclick={choose}>
+    <button class="primary" type="button" disabled={busy && !spinning} onclick={choose}>
       <Dices class="icon" aria-hidden="true" />
       Выбрать
     </button>
