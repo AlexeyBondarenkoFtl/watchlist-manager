@@ -2,8 +2,6 @@ import type { DomainError } from "../domain/error";
 import type { Movie, MovieCatalog } from "../domain/index";
 import { MovieId, scoreOf } from "../domain/movie";
 import {
-  cardFace,
-  rarityShare,
   shownFace,
   type FaceSource,
   type Rarity,
@@ -23,12 +21,8 @@ export type MovieBody = {
   rarity: Rarity | null;
   pattern: number;
   source: FaceSource;
-  /** What the file stores. A plain face can still remember a rarity that has no score yet. */
+  /** What the file stores. `random` is kept so a later rarity write can replace it. */
   stored: StoredRarity | null;
-  /** The title-and-year band. The rating screen uses it when random color is on. */
-  hashRarity: Rarity;
-  /** Films out of 100 that land on this rarity. Only a random face has one. */
-  share: number | null;
   score: number | null;
 };
 
@@ -63,9 +57,8 @@ export function errorCode(error: DomainError): string {
 }
 
 export function presentMovie(movie: Movie): MovieBody {
-  const hash = cardFace(movie.title, movie.year);
   const score = scoreOf(movie.tags);
-  const face = shownFace(movie.title, movie.year, score !== null, movie.rarity);
+  const face = shownFace(movie.title, movie.year, movie.rarity);
   return {
     id: movie.id.asStr(),
     title: movie.title,
@@ -77,8 +70,6 @@ export function presentMovie(movie: Movie): MovieBody {
     pattern: face.pattern,
     source: face.source,
     stored: movie.rarity,
-    hashRarity: hash.rarity,
-    share: face.source === "random" && face.rarity !== null ? rarityShare(face.rarity) : null,
     score,
   };
 }

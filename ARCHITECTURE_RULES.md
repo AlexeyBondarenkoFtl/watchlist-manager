@@ -47,7 +47,7 @@ src/lib/api.ts  -->  host  -->  data  -->  domain
 | Перевод | `data`: репозиторий и Markdown. `host/present.ts`: `errorCode`, `presentMovie`, `presentList` | Адаптер реализует порт и не импортирует хост. `errorCode` — единственный перевод `DomainError` в код | Сортировка и диапазон года в `data/markdown.ts`. Решение в `presentMovie`: он копирует поля и подставляет лицо |
 | Драйверы | Vite, SvelteKit, `adapter-static`, IndexedDB, `yaml`, `fflate` в `transfer.ts` | Отдать страницу, открыть базу, разобрать YAML, собрать zip | Правило фильма в хуке Vite, в `+layout.ts` или в `transfer.ts`. YAML на странице |
 
-Поступки, которые уже есть: добавить фильм (`AddMovie`, год 1888…2100, теги); каталог (`ListMovies`: порядок, фильтры, сводка до фильтра); просмотр (`SetWatched`); непросмотренный фильм в окне года (`PickRandomMovie`); заменить библиотеку годными файлами (`ImportLibrary`).
+Поступки, которые уже есть: добавить фильм (`AddMovie`, год 1888…2100, теги); каталог (`ListMovies`: порядок, фильтры, сводка до фильтра); просмотр (`SetWatched`); оценка (`RateMovie`); редкость (`SetRarity`); непросмотренный фильм в окне года (`PickRandomMovie`); заменить библиотеку годными файлами (`ImportLibrary`).
 
 Публичная поверхность domain — реэкспорт `domain/index.ts`. Хост и data зависят от неё, не от приватной функции.
 

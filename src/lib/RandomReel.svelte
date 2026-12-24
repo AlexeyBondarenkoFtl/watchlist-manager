@@ -64,6 +64,7 @@
   let runId = 0;
   let commitId = -1;
   let spinAnim: Animation | null = null;
+  let spinMs = 0;
   let spinTimer = 0;
   let shadowTimer = 0;
   let flipTimer = 0;
@@ -209,6 +210,7 @@
       { duration: ms, fill: "forwards" },
     );
     spinAnim = anim;
+    spinMs = ms;
     anim.onfinish = () => {
       void commitSpin(token, to, activeStamp);
     };
@@ -437,6 +439,35 @@
     });
   });
 
+  $effect(() => {
+    const time = duration;
+    untrack(() => {
+      const anim = spinAnim;
+      if (!anim || anim.playState === "finished" || anim.playState === "idle") {
+        return;
+      }
+      const next = durationMs(time);
+      if (next <= 0 || spinMs <= 0 || next >= spinMs) {
+        return;
+      }
+      const elapsed = typeof anim.currentTime === "number" ? anim.currentTime : 0;
+      const remaining = Math.max(0, spinMs - elapsed);
+      const scaled = remaining * (next / spinMs);
+      if (remaining > 0 && scaled > 0) {
+        anim.updatePlaybackRate(anim.playbackRate * (remaining / scaled));
+      }
+      spinMs = next;
+      window.clearTimeout(spinTimer);
+      const token = runId;
+      spinTimer = window.setTimeout(() => {
+        if (token !== runId || grounded || paused) {
+          return;
+        }
+        void commitSpin(token, lead, stamp);
+      }, scaled + 220);
+    });
+  });
+
   onMount(() => {
     const frame = requestAnimationFrame(() => {
       live = true;
@@ -513,6 +544,9 @@
             ontransitionend={cell.role === "land" ? openedFace : undefined}
           >
             <MovieCard movie={shown} flippable flipped={turns % 2 === 1} {turns} />
+            {#if cell.role === "land" && openable}
+              <span class="card-title">{shown.title}</span>
+            {/if}
           </button>
         {:else}
           {@render back()}

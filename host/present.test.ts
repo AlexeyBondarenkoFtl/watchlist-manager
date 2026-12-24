@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { MovieId, cardFace, rarityShare } from "../domain/index";
+import { MovieId, cardFace } from "../domain/index";
 import { errorCode, presentMovie } from "./present";
 
 it("maps each domain refusal to its code", () => {
@@ -32,12 +32,10 @@ it("leaves a scored movie plain until a rarity is stored", () => {
   expect(movie.source).toBe("plain");
   expect(movie.stored).toBeNull();
   expect(movie.score).toBe(3);
-  expect(movie.hashRarity).toBe(face.rarity);
   expect(movie.pattern).toBe(face.pattern);
-  expect(movie.share).toBeNull();
 });
 
-it("uses the hash face when the stored rarity is random", () => {
+it("treats a leftover random rarity as a plain card", () => {
   const movie = presentMovie({
     id: MovieId.new("Белый.md"),
     title: "Белый",
@@ -47,14 +45,13 @@ it("uses the hash face when the stored rarity is random", () => {
     rarity: "random",
   });
   const face = cardFace("Белый", 2000);
-  expect(movie.rarity).toBe(face.rarity);
+  expect(movie.rarity).toBeNull();
   expect(movie.pattern).toBe(face.pattern);
-  expect(movie.source).toBe("random");
+  expect(movie.source).toBe("plain");
   expect(movie.stored).toBe("random");
-  expect(movie.share).toBe(rarityShare(face.rarity));
 });
 
-it("keeps a chosen rarity and ignores the hash band", () => {
+it("keeps a chosen rarity and ignores the hash", () => {
   const movie = presentMovie({
     id: MovieId.new("Белый.md"),
     title: "Белый",
@@ -68,10 +65,9 @@ it("keeps a chosen rarity and ignores the hash band", () => {
   expect(movie.rarity).toBe("secret_rare");
   expect(movie.source).toBe("chosen");
   expect(movie.pattern).toBe(cardFace("Белый", 2000).pattern);
-  expect(movie.share).toBeNull();
 });
 
-it("hides a stored rarity when the movie has no score", () => {
+it("shows a stored rarity when the movie has no score", () => {
   const movie = presentMovie({
     id: MovieId.new("Белый.md"),
     title: "Белый",
@@ -80,8 +76,8 @@ it("hides a stored rarity when the movie has no score", () => {
     tags: ["быт"],
     rarity: "rare",
   });
-  expect(movie.rarity).toBeNull();
-  expect(movie.source).toBe("plain");
+  expect(movie.rarity).toBe("rare");
+  expect(movie.source).toBe("chosen");
   expect(movie.stored).toBe("rare");
   expect(movie.score).toBeNull();
 });

@@ -1,7 +1,6 @@
 /** A card face derived from the title and year. It is not stored on the movie. */
 export type CardFace = {
-  rarity: Rarity;
-  /** 0..3. Shifts the texture of this rarity and does not create another level. */
+  /** 0..3. Shifts the texture of the card and does not create a rarity. */
   pattern: number;
 };
 
@@ -23,10 +22,10 @@ const RANK: readonly Rarity[] = [
   "secret_rare",
 ];
 
-/** A face the user stored. `random` is the title-and-year band, not a seventh level. */
+/** A face the user stored. `random` is a leftover key and no longer names a level. */
 export type StoredRarity = Rarity | "random";
 
-export type FaceSource = "plain" | "random" | "chosen";
+export type FaceSource = "plain" | "chosen";
 
 /** `plain` is the card with no rarity. `null` on a query still means the filter is off. */
 export type RarityFilter = Rarity | "plain";
@@ -42,37 +41,27 @@ export function rarityRank(rarity: Rarity): number {
 }
 
 /**
- * No score is always a plain card, even when a rarity is already stored.
- * A score with no stored rarity is plain too. `random` uses the same bands as `cardFace`.
+ * The shown rarity is the stored choice. A missing key and the leftover
+ * `random` value are both a plain card. The title and year only pick the pattern.
  */
 export function shownFace(
   title: string,
   year: number | null,
-  rated: boolean,
   stored: StoredRarity | null,
 ): ShownFace {
   const hash = cardFace(title, year);
-  if (!rated || stored === null) {
+  if (stored === null || stored === "random") {
     return { rarity: null, pattern: hash.pattern, source: "plain" };
-  }
-  if (stored === "random") {
-    return { rarity: hash.rarity, pattern: hash.pattern, source: "random" };
   }
   return { rarity: stored, pattern: hash.pattern, source: "chosen" };
 }
 
 /** Plain sits below common. The other levels keep their stored order. */
-export function shownRank(
-  title: string,
-  year: number | null,
-  rated: boolean,
-  stored: StoredRarity | null,
-): number {
-  const face = shownFace(title, year, rated, stored);
-  if (face.rarity === null) {
+export function shownRank(stored: StoredRarity | null): number {
+  if (stored === null || stored === "random") {
     return -1;
   }
-  return rarityRank(face.rarity);
+  return rarityRank(stored);
 }
 
 export function rarityFromCode(value: string): Rarity | null {
@@ -84,37 +73,10 @@ export function rarityFromCode(value: string): Rarity | null {
   return null;
 }
 
-/** Inclusive last hash bucket of each band. 0..99 covers every film. */
-const BANDS: readonly { rarity: Rarity; last: number }[] = [
-  { rarity: "common", last: 49 },
-  { rarity: "uncommon", last: 74 },
-  { rarity: "rare", last: 89 },
-  { rarity: "holo_rare", last: 96 },
-  { rarity: "ultra_rare", last: 98 },
-  { rarity: "secret_rare", last: 99 },
-];
-
-/**
- * Films out of 100 that land on this rarity.
- * The count is the width of the same band `rarityBand` uses.
- */
-export function rarityShare(rarity: Rarity): number {
-  let start = 0;
-  for (const band of BANDS) {
-    const width = band.last - start + 1;
-    if (band.rarity === rarity) {
-      return width;
-    }
-    start = band.last + 1;
-  }
-  return 0;
-}
-
-/** The same title and year always return the same face. Tags and watched do not enter the key. */
+/** The same title and year always return the same pattern. Tags and watched do not enter the key. */
 export function cardFace(title: string, year: number | null): CardFace {
   const hash = fnv1a32(utf8(faceKey(title, year)));
   return {
-    rarity: rarityBand(hash % 100),
     pattern: (hash >>> 8) % 4,
   };
 }
@@ -169,13 +131,4 @@ function fnv1a32(bytes: Uint8Array): number {
     hash = Math.imul(hash, 16_777_619);
   }
   return hash >>> 0;
-}
-
-function rarityBand(value: number): Rarity {
-  for (const band of BANDS) {
-    if (value <= band.last) {
-      return band.rarity;
-    }
-  }
-  return "secret_rare";
 }

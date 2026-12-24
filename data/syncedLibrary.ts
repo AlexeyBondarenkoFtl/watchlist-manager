@@ -2,7 +2,7 @@ import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
 import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import type { Movie, MovieId, MovieRevision, NewMovie } from "../domain/movie";
-import type { StoredRarity } from "../domain/rarity";
+import type { Rarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
 import { contentHash } from "./contentHash";
 import {
@@ -64,6 +64,9 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   private applyingRemote = false;
   private watchStop: AbortController | null = null;
   private work = 0;
+  private flushTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  // Rating and rarity often land together. One upload after a short pause covers both.
+  private readonly flushWait = 400;
   private activity: DropboxActivity = "idle";
   private problem: DropboxProblem | null = null;
   private readonly statusListeners = new Set<() => void>();
@@ -106,8 +109,12 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     });
   }
 
-  setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>> {
-    return this.enqueue(() => this.afterWrite(this.local.setRating(id, score, rarity), () => id.asStr()));
+  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+    return this.enqueue(() => this.afterWrite(this.local.setRating(id, score), () => id.asStr()));
+  }
+
+  setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>> {
+    return this.enqueue(() => this.afterWrite(this.local.setRarity(id, rarity), () => id.asStr()));
   }
 
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
@@ -274,7 +281,11 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async disconnectNow(): Promise<Result<void>> {
+    this.cancelFlush();
     const state = await this.store.read();
+    if (state.ok && state.value.tokens !== null && !state.value.choicePending) {
+      await this.flushLocal();
+    }
     if (state.ok && state.value.tokens !== null) {
       await this.remote.revoke();
     }
@@ -289,6 +300,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async syncNow(allowAuto: boolean): Promise<Result<SyncReport>> {
+    this.cancelFlush();
     return this.duringWork(async () => {
       const state = await this.store.read();
       if (!state.ok) {
@@ -829,10 +841,13 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     delete state.value.removed[name];
     await this.store.write(state.value);
     this.notifyStatus();
-    await this.flushLocal();
     if (name === SETTINGS_FILE) {
+      this.cancelFlush();
+      await this.flushLocal();
       await this.reconcile();
+      return;
     }
+    this.scheduleFlush();
   }
 
   private async noteRemoved(name: string, _previous: string | null): Promise<void> {
@@ -848,8 +863,24 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     await this.store.write(state.value);
     this.notifyStatus();
     if (!state.value.choicePending) {
-      await this.flushLocal();
+      this.scheduleFlush();
     }
+  }
+
+  private scheduleFlush(): void {
+    this.cancelFlush();
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = 0;
+      void this.enqueue(() => this.flushLocal());
+    }, this.flushWait);
+  }
+
+  private cancelFlush(): void {
+    if (this.flushTimer === 0) {
+      return;
+    }
+    clearTimeout(this.flushTimer);
+    this.flushTimer = 0;
   }
 
   private async pushMovie(

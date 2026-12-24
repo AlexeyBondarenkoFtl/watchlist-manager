@@ -15,6 +15,7 @@ import {
   listMovies,
   randomMovie,
   rateMovie as saveRating,
+  setRarity as saveRarity,
   resolveDropboxConflict,
   reviseMovie,
   saveKinopoiskKey,
@@ -45,7 +46,7 @@ import {
   type StoredRarity,
   type SyncReport,
 } from "../../host/library";
-import type { MovieBody, MovieListBody } from "../../host/present";
+import type { MovieBody, MovieListBody, Rarity } from "../../host/present";
 
 export type Movie = MovieBody;
 export type MovieList = MovieListBody;
@@ -101,8 +102,8 @@ export const api = {
   reviseMovie: (id: string, revision: { title: string; year: number | null; tags: string[] }) =>
     unwrap(reviseMovie(id, revision)),
   setWatched: (id: string, watched: boolean) => unwrap(setWatched(id, watched)),
-  rateMovie: (id: string, score: number, rarity: StoredRarity | null) =>
-    unwrap(saveRating(id, score, rarity)),
+  rateMovie: (id: string, score: number) => unwrap(saveRating(id, score)),
+  setRarity: (id: string, rarity: Rarity | null) => unwrap(saveRarity(id, rarity)),
   randomMovie: (pick: RandomPick) => unwrap(randomMovie(pick)),
   prepareImport: (
     kind: ImportKind,

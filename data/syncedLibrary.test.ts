@@ -22,6 +22,7 @@ it("uploads a local movie and downloads a remote movie on an empty side", async 
   const library = await connectedLibrary(remote);
   const added = await library.add({ title: "Белый", year: 2000, watched: false, tags: [] });
   expect(added.ok).toBe(true);
+  expect((await library.sync()).ok).toBe(true);
   expect(remote.names()).toContain("Белый.md");
 
   const otherRemote = remote;
@@ -49,8 +50,10 @@ it("keeps both movie texts when the same file changed on two sides", async () =>
   const remote = new MemoryDropbox();
   const library = await connectedLibrary(remote);
   await library.add({ title: "Белый", year: 2000, watched: false, tags: [] });
+  expect((await library.sync()).ok).toBe(true);
   await remote.upload("Белый.md", movieText("Облачный"), { kind: "overwrite" });
   await library.setWatched(MovieId.new("Белый.md"), true);
+  expect((await library.sync()).ok).toBe(true);
   const status = await library.status();
   expect(status.ok && status.value.conflicts.map((item) => item.name)).toEqual(["Белый.md"]);
   expect(status.ok && status.value.pending).toBe(0);
@@ -77,9 +80,11 @@ it("keeps working offline and uploads the local edit when the network returns", 
   const remote = new MemoryDropbox();
   const library = await connectedLibrary(remote);
   await library.add({ title: "Белый", year: 2000, watched: false, tags: [] });
+  expect((await library.sync()).ok).toBe(true);
   remote.offline = true;
   const revised = await library.setWatched(MovieId.new("Белый.md"), true);
   expect(revised.ok).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 500));
   expect(remote.text("Белый.md")?.includes("watched: false")).toBe(true);
   const offline = await library.status();
   expect(offline.ok && offline.value.pending).toBeGreaterThan(0);
@@ -91,6 +96,15 @@ it("keeps working offline and uploads the local edit when the network returns", 
   expect(online.ok && online.value.pending).toBe(0);
   expect(online.ok && online.value.problem).toBe(null);
   expect(online.ok && online.value.lastSyncedAt).not.toBe(null);
+});
+
+it("holds a local upload until the pause ends or sync runs", async () => {
+  const remote = new MemoryDropbox();
+  const library = await connectedLibrary(remote);
+  expect((await library.add({ title: "Белый", year: 2000, watched: false, tags: [] })).ok).toBe(true);
+  expect(remote.names()).not.toContain("Белый.md");
+  expect((await library.sync()).ok).toBe(true);
+  expect(remote.names()).toContain("Белый.md");
 });
 
 it("reports a finished sync with no pending edits", async () => {
@@ -123,8 +137,10 @@ it("wipes local and remote movies and keeps the Kinopoisk key", async () => {
   const library = await connectedLibrary(remote);
   expect((await library.add({ title: "Белый", year: 2000, watched: false, tags: [] })).ok).toBe(true);
   expect((await library.saveAccess({ key: "keep-key", valid: true })).ok).toBe(true);
+  expect((await library.sync()).ok).toBe(true);
   expect(remote.names()).toContain("Белый.md");
   expect((await library.replace([])).ok).toBe(true);
+  expect((await library.sync()).ok).toBe(true);
   const listed = await library.list();
   expect(listed.ok && listed.value.movies).toEqual([]);
   expect(remote.names()).toEqual([SETTINGS_FILE]);

@@ -348,6 +348,8 @@ option {
   }
 
   .sidebar {
+    position: relative;
+    z-index: 1;
     gap: 0;
     min-width: 0;
     margin: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0

@@ -1,6 +1,6 @@
 import type { Result } from "./error";
 import type { Movie, MovieId, MovieRevision, NewMovie } from "./movie";
-import type { StoredRarity } from "./rarity";
+import type { Rarity } from "./rarity";
 
 export type MovieList = {
   movies: Movie[];
@@ -15,7 +15,8 @@ export interface MovieRepository {
   setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>>;
   revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>>;
   remove(id: MovieId): Promise<Result<void>>;
-  setRating(id: MovieId, score: number, rarity: StoredRarity | null): Promise<Result<Movie>>;
+  setRating(id: MovieId, score: number): Promise<Result<Movie>>;
+  setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>>;
   /** False if the lookup no longer applies to the current document. */
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>>;
 }

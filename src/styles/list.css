@@ -22,11 +22,35 @@
     grid-column: auto;
   }
 
+  /* The bar sits above the scroll. Content runs under its rounded foot and
+     is masked to that curve, including the side inset of the bar. */
+  .content {
+    margin-top: -16px;
+    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    -webkit-mask-size:
+      100% calc(100% - 16px),
+      calc(100% - 56px) 16px;
+    -webkit-mask-position:
+      bottom,
+      top center;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-composite: source-over;
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-size:
+      100% calc(100% - 16px),
+      calc(100% - 56px) 16px;
+    mask-position:
+      bottom,
+      top center;
+    mask-repeat: no-repeat;
+    mask-composite: add;
+  }
+
   .screen {
     overflow-x: clip;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    padding: 32px 16px calc(24px + env(safe-area-inset-bottom));
   }
 }
 

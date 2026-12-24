@@ -19,6 +19,7 @@
     appliedFilters,
     filtersConstrain,
     sameApplied,
+    plainTags,
     toMovieFilters,
     type ActiveFilter,
     type AppliedFilters,
@@ -85,6 +86,8 @@
   let request = 0;
   let seenListPick = 0;
   let seenGeneration = -1;
+  // svelte-ignore state_referenced_locally
+  let seenShown = shown;
 
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
@@ -170,7 +173,7 @@
       }
       movies = list.movies;
       warnings = list.warnings;
-      catalogTags = list.catalog_tags;
+      catalogTags = plainTags(list.catalog_tags);
       total = list.total;
       error = null;
       ready = true;
@@ -196,12 +199,20 @@
     const asc = ascending;
     const applied = appliedFilters(filters);
     const title = finder.search;
+    const visible = shown;
     if (seenGeneration !== opened) {
       seenGeneration = opened;
       if (filters.length > 0) {
         filters = [];
         return;
       }
+    }
+    if (visible && !seenShown) {
+      revision += 1;
+    }
+    seenShown = visible;
+    if (!visible) {
+      return;
     }
     void load(opened, key, asc, applied, title);
   });

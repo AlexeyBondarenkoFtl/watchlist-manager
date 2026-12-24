@@ -24,7 +24,7 @@ export type Movie = {
   posterUrl?: string;
   watched: boolean;
   tags: string[];
-  /** Absent until the rating screen stores one. `random` keeps the title-and-year face. */
+  /** Absent until a rarity is stored. `random` is a leftover key and shows as a plain card. */
   rarity: StoredRarity | null;
 };
 

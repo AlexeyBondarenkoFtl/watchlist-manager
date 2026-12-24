@@ -10,6 +10,7 @@
   import { tick } from "svelte";
   import { api, ApiError, type Movie, type Rarity, type StoredRarity } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
+  import { plainTags } from "$lib/filters";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
   import type { Overlay } from "$lib/place";
@@ -35,14 +36,13 @@
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
-  // Widths are the score buttons each rarity covers. They must partition 1..10.
-  const bands: { id: Rarity; label: string; from: number; to: number }[] = [
-    { id: "common", label: "Обычная", from: 1, to: 4 },
-    { id: "uncommon", label: "Необычная", from: 5, to: 6 },
-    { id: "rare", label: "Редкая", from: 7, to: 7 },
-    { id: "holo_rare", label: "Голо", from: 8, to: 8 },
-    { id: "ultra_rare", label: "Ультра", from: 9, to: 9 },
-    { id: "secret_rare", label: "Секрет", from: 10, to: 10 },
+  const bands: { id: Rarity; label: string }[] = [
+    { id: "common", label: "Обычная" },
+    { id: "uncommon", label: "Необычная" },
+    { id: "rare", label: "Редкая" },
+    { id: "holo_rare", label: "Голо" },
+    { id: "ultra_rare", label: "Ультра" },
+    { id: "secret_rare", label: "Секрет" },
   ];
 
   // A trailing four-digit token is the release year, as in the list search,
@@ -57,8 +57,6 @@
   let finderRoot = $state<HTMLDivElement | null>(null);
   let gearRoot = $state<HTMLDivElement | null>(null);
   let gearOpen = $state(false);
-  let helpRoot = $state<HTMLSpanElement | null>(null);
-  let tipOpen = $state(false);
 
   let watched = $state(false);
   let rated = $state(false);
@@ -71,7 +69,6 @@
   let faceB = $state<Movie | null>(null);
   let queued = $state<Movie | null>(null);
   let score = $state<number | null>(null);
-  let random = $state(false);
   let chosen = $state<Rarity | null>(null);
   let arrival = $state(0);
   let spin = $state(0);
@@ -97,9 +94,7 @@
 
   const finder = $derived(readFinder(query));
   const shown = $derived(spin % 2 === 0 ? faceA : faceB);
-  const rarityName = $derived(
-    bands.find((band) => band.id === (random ? selected?.hashRarity : chosen))?.label ?? "",
-  );
+  const rarityName = $derived(bands.find((band) => band.id === chosen)?.label ?? "");
   const openedMovie = $derived(
     openedId === null ? null : (shown?.id === openedId ? shown : selected?.id === openedId ? selected : null),
   );
@@ -179,21 +174,6 @@
     return () => window.removeEventListener("pointerdown", close);
   });
 
-  $effect(() => {
-    if (!tipOpen) {
-      return;
-    }
-    const root = helpRoot;
-    const close = (event: PointerEvent) => {
-      if (root && event.target instanceof Node && root.contains(event.target)) {
-        return;
-      }
-      tipOpen = false;
-    };
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  });
-
   async function load(opened: number, title: string) {
     const current = ++request;
     try {
@@ -202,7 +182,7 @@
         return;
       }
       suggestions = list.movies;
-      catalogTags = list.catalog_tags;
+      catalogTags = plainTags(list.catalog_tags);
       if (tag !== "" && !catalogTags.includes(tag)) {
         tag = "";
       }
@@ -357,7 +337,6 @@
       faceA === null &&
       faceB === null &&
       score === null &&
-      !random &&
       chosen === null &&
       empty === null &&
       error === null &&
@@ -375,7 +354,6 @@
     faceB = null;
     spin = 0;
     score = null;
-    random = false;
     chosen = null;
     queued = null;
     empty = null;
@@ -417,7 +395,6 @@
     origin = null;
     selected = null;
     score = null;
-    random = false;
     chosen = null;
     const hasResult = faceA !== null || faceB !== null || empty !== null;
     if (!hasResult || reduceMotion()) {
@@ -437,7 +414,6 @@
     cancelTurn();
     selected = movie;
     score = movie.score;
-    random = movie.stored === "random";
     chosen = storedCode(movie.stored);
     empty = null;
     openedId = null;
@@ -459,7 +435,6 @@
     faceB = null;
     spin = 0;
     score = null;
-    random = false;
     chosen = null;
     openedId = null;
     origin = null;
@@ -473,18 +448,14 @@
     }
   }
 
-  // The scene shows the face RateMovie will store. A missing score stays plain.
+  // The scene shows the chosen rarity even before a score is stored.
   // The saved movie replaces this once the request returns.
   function draftFace(movie: Movie): Movie {
-    const mode: StoredRarity | null = random ? "random" : chosen;
-    const rarity = score === null || mode === null ? null : mode === "random" ? movie.hashRarity : mode;
-    const source = rarity === null ? "plain" : mode === "random" ? "random" : "chosen";
     return {
       ...movie,
-      rarity,
-      source,
+      rarity: chosen,
+      source: chosen === null ? "plain" : "chosen",
       score,
-      share: source === "random" ? movie.share : null,
     };
   }
 
@@ -578,40 +549,22 @@
     finishTurn(turnToken);
   }
 
-  function bandFor(value: number): Rarity {
-    const band = bands.find((item) => value >= item.from && value <= item.to);
-    return band === undefined ? "common" : band.id;
-  }
-
-  // The checkbox hides this choice. A later score still replaces it, so
-  // turning the checkbox off follows the latest score.
   function pickScore(value: number) {
     if (score === value) {
       return;
     }
     score = value;
-    chosen = bandFor(value);
     syncFace();
-    void persist();
+    void persistScore();
   }
 
   function pickRarity(id: Rarity) {
-    if (random || selected === null || chosen === id) {
+    if (selected === null || chosen === id) {
       return;
     }
     chosen = id;
     syncFace();
-    void persist();
-  }
-
-  function onRandom(event: Event) {
-    event.preventDefault();
-    if (selected === null) {
-      return;
-    }
-    random = !random;
-    syncFace();
-    void persist();
+    void persistRarity();
   }
 
   async function roll() {
@@ -619,6 +572,7 @@
       return;
     }
     cancelClear();
+    clearQuery();
     const stamp = epoch;
     busy = true;
     try {
@@ -655,18 +609,30 @@
     }
   }
 
-  async function persist() {
+  async function persistScore() {
     const movie = selected;
     const picked = score;
     if (movie === null || picked === null) {
       return;
     }
+    await saveMovie(() => api.rateMovie(movie.id, picked));
+  }
+
+  async function persistRarity() {
+    const movie = selected;
+    const picked = chosen;
+    if (movie === null || picked === null) {
+      return;
+    }
+    await saveMovie(() => api.setRarity(movie.id, picked));
+  }
+
+  async function saveMovie(write: () => Promise<Movie>) {
     const token = ++saveToken;
     const stamp = epoch;
-    const mode = random ? "random" : chosen;
     saving = true;
     try {
-      const updated = await api.rateMovie(movie.id, picked, mode);
+      const updated = await write();
       if (token !== saveToken || stamp !== epoch) {
         return;
       }
@@ -908,6 +874,7 @@
                 </div>
               {/if}
             </div>
+            <span class="card-title">{shown.title}</span>
           </button>
         </div>
       {/key}
@@ -929,36 +896,16 @@
         </button>
       {/each}
     </div>
-    <div class="rate-random">
-      <label>
-        <input type="checkbox" checked={random} disabled={selected === null} onclick={onRandom} />
-        <span>Использовать случайную редкость</span>
-      </label>
-      <span class="rate-help" class:is-open={tipOpen} bind:this={helpRoot}>
-        <button
-          class="rate-help-button"
-          type="button"
-          aria-expanded={tipOpen}
-          aria-label="Как работает случайная редкость"
-          onclick={() => (tipOpen = !tipOpen)}
-        >?</button>
-        <span class="rate-tip" role="tooltip">
-          Редкость выбирается по названию и году фильма. Один и тот же фильм всегда получает одну и ту
-          же редкость. Теги и отметка просмотра на неё не влияют.
-        </span>
-      </span>
-    </div>
-    <div class="rarity-switch" class:is-locked={random} role="group" aria-label="Редкость">
+    <div class="rarity-switch" role="group" aria-label="Редкость">
       {#each bands as band (band.id)}
         <button
           class="rarity-key"
           type="button"
-          style:--span={band.to - band.from + 1}
           data-rarity={band.id}
           data-tip={band.label}
-          aria-pressed={random ? selected?.hashRarity === band.id : chosen === band.id}
+          aria-pressed={chosen === band.id}
           aria-label={band.label}
-          disabled={selected === null || random}
+          disabled={selected === null}
           onclick={() => pickRarity(band.id)}
         >
           <RarityMark rarity={band.id} />

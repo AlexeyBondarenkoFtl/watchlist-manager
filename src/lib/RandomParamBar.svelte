@@ -10,7 +10,7 @@
   import type { LucideIcon } from "@lucide/svelte";
   import type { TransitionConfig } from "svelte/transition";
   import { scale } from "svelte/transition";
-  import { scores } from "$lib/filters";
+  import { isScoreTag, scores } from "$lib/filters";
   import {
     defaultRandomParamValue,
     randomParamKinds,
@@ -111,7 +111,9 @@
       const extra = param.value !== "" && !tags.includes(param.value) ? [param.value] : [];
       return [
         { value: "", label: "любой" },
-        ...[...tags, ...extra].map((tag) => ({ value: tag, label: tag })),
+        ...[...tags, ...extra]
+          .filter((tag) => !isScoreTag(tag))
+          .map((tag) => ({ value: tag, label: tag })),
       ];
     }
     if (param.kind === "rating") {

@@ -24,6 +24,7 @@ import {
   PickRandomMovie,
   RateMovie,
   ReviseMovie,
+  SetRarity,
   SetWatched,
   err,
   ok,
@@ -35,6 +36,7 @@ import {
   type MovieSuggestion,
   type NewMovie,
   type PosterProgress,
+  type Rarity,
   type RarityFilter,
   type Result,
   type SortKey,
@@ -239,12 +241,16 @@ export async function setWatched(id: string, watched: boolean): Promise<Answer<M
   return coded(ok(presentMovie(updated.value)));
 }
 
-export async function rateMovie(
-  id: string,
-  score: number,
-  rarity: StoredRarity | null,
-): Promise<Answer<MovieBody>> {
-  const updated = await new RateMovie(repository).execute(movieId(id), score, rarity);
+export async function rateMovie(id: string, score: number): Promise<Answer<MovieBody>> {
+  const updated = await new RateMovie(repository).execute(movieId(id), score);
+  if (!updated.ok) {
+    return coded(updated);
+  }
+  return coded(ok(presentMovie(updated.value)));
+}
+
+export async function setRarity(id: string, rarity: Rarity | null): Promise<Answer<MovieBody>> {
+  const updated = await new SetRarity(repository).execute(movieId(id), rarity);
   if (!updated.ok) {
     return coded(updated);
   }

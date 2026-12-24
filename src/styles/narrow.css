@@ -350,7 +350,6 @@
     height: 44px;
   }
 
-  /* Band widths mirror one score row. That row is two lines here, so the bands share the width. */
   .rarity-switch {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -365,35 +364,6 @@
   .rarity-key .rarity-mark {
     width: 18px;
     height: 18px;
-  }
-
-  .rate-random {
-    align-items: center;
-    white-space: normal;
-  }
-
-  .rate-random label {
-    flex: 1;
-    min-height: 44px;
-    white-space: normal;
-  }
-
-  .rate-random input[type="checkbox"] {
-    width: 22px;
-    height: 22px;
-    background-size: 16px 16px;
-  }
-
-  .rate-help-button {
-    width: 44px;
-    height: 44px;
-  }
-
-  .rate-tip {
-    left: auto;
-    right: 0;
-    width: min(240px, calc(100vw - 48px));
-    transform: none;
   }
 
   .rate-pop {

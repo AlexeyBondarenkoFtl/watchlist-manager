@@ -2,7 +2,6 @@ import { ok, type Result } from "./error";
 import { otherLayout } from "./keyboard";
 import {
   canonicalizeTag,
-  hasRating,
   isRating,
   MAX_YEAR,
   MIN_YEAR,
@@ -101,10 +100,33 @@ function compareMovies(left: Movie, right: Movie, sort: Sort): number {
       break;
   }
   // A tie keeps title order ascending, including when the chosen column is descending.
+  // Equal rarity ranks then follow the score: a higher score stays first either way.
   if (primary !== 0) {
     return primary;
   }
+  if (sort.key === "rarity") {
+    const byScore = compareScore(left, right);
+    if (byScore !== 0) {
+      return byScore;
+    }
+  }
   return compareTitle(left, right);
+}
+
+/** Higher scores first. A film with no score stays after every scored film. */
+function compareScore(left: Movie, right: Movie): number {
+  const leftScore = scoreOf(left.tags);
+  const rightScore = scoreOf(right.tags);
+  if (leftScore === null && rightScore === null) {
+    return 0;
+  }
+  if (leftScore === null) {
+    return 1;
+  }
+  if (rightScore === null) {
+    return -1;
+  }
+  return rightScore - leftScore;
 }
 
 function directed(ordering: number, ascending: boolean): number {
@@ -126,11 +148,11 @@ function compareText(left: string, right: string): number {
 }
 
 function rankOf(movie: Movie): number {
-  return shownRank(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+  return shownRank(movie.rarity);
 }
 
 function faceCode(movie: Movie): RarityFilter {
-  const face = shownFace(movie.title, movie.year, hasRating(movie.tags), movie.rarity);
+  const face = shownFace(movie.title, movie.year, movie.rarity);
   return face.rarity ?? "plain";
 }
 
