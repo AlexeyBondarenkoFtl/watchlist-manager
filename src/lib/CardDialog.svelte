@@ -63,6 +63,7 @@
   let removing = $state(false);
   let holdToken = 0;
   let holdTimer = 0;
+  let pressOutside = false;
 
   // The fill and the delete share this one second.
   const holdMs = 1000;
@@ -418,19 +419,47 @@
     }
   }
 
-  function outside(event: MouseEvent) {
+  function hitsInside(event: PointerEvent): boolean {
+    const x = event.clientX;
+    const y = event.clientY;
     const surface = panel;
     const card = flight;
-    if (!(event.target instanceof Node)) {
+    if (surface) {
+      const box = surface.getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return true;
+      }
+    }
+    if (card) {
+      const box = card.getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function onDialogPointerDown(event: PointerEvent) {
+    if (event.button !== 0) {
+      pressOutside = false;
       return;
     }
-    if (surface && (event.target === surface || surface.contains(event.target))) {
+    pressOutside = !hitsInside(event);
+  }
+
+  function onDialogPointerUp(event: PointerEvent) {
+    if (event.button !== 0) {
       return;
     }
-    if (card && (event.target === card || card.contains(event.target))) {
-      return;
+    const startedOutside = pressOutside;
+    pressOutside = false;
+    if (startedOutside && !hitsInside(event)) {
+      void runClose();
     }
-    void runClose();
+  }
+
+  function onDialogPointerCancel() {
+    pressOutside = false;
   }
 
   // Each turn adds half a rotation, so the way back keeps turning the same way.
@@ -643,7 +672,9 @@
     event.preventDefault();
     void runClose();
   }}
-  onclick={outside}
+  onpointerdown={onDialogPointerDown}
+  onpointerup={onDialogPointerUp}
+  onpointercancel={onDialogPointerCancel}
 >
   {#if held}
     <div class="inspect-panel" bind:this={panel}>
