@@ -18,9 +18,17 @@
 :root {
   /* The page stays dark. A light system scheme would otherwise repaint the shell. */
   color-scheme: dark;
+  /* Laptop widths stay at the current size. Past 1800px the chrome grows a little and posters grow more. */
+  --ui-scale: clamp(1, calc(1 + (100vw - 1800px) / 7600px), 1.1);
+  --poster-min: clamp(198px, calc(198px + (100vw - 1800px) * 82 / 760), 320px);
+  --poster-card: max(280px, calc(var(--poster-min) * 1.15));
+  --scene-card: max(240px, calc(var(--poster-min) * 240 / 198));
+  --reel-max: max(210px, calc(var(--poster-min) * 210 / 198));
+  --sidebar-w: calc(232px * var(--ui-scale));
   /* 1120 keeps a laptop column. Extra width grows with the window and stops before a 32" screen fills edge to edge. */
-  --content-max: min(1520px, max(1120px, calc(100vw - 360px)));
-  --shell-max: calc(var(--content-max) + 308px);
+  --content-cap: calc(1520px + (var(--poster-min) - 198px) * 200 / 82);
+  --content-max: min(var(--content-cap), max(1120px, calc(100vw - 360px)));
+  --shell-max: calc(var(--content-max) + 308px * var(--ui-scale));
   --bg: #141311;
   --sidebar: #1d1c19;
   --ink: #f4efe6;
@@ -79,25 +87,25 @@
   --clay: #c4a48a;
   /* sans-serif covers only the blocked first paint and glyphs Manrope does not contain. */
   --font-sans: Manrope, sans-serif;
-  --text-title-size: 24px;
+  --text-title-size: calc(24px * var(--ui-scale));
   --text-title-weight: 700;
-  --text-section-size: 20px;
+  --text-section-size: calc(20px * var(--ui-scale));
   --text-section-weight: 700;
-  --text-movie-size: 17px;
+  --text-movie-size: calc(17px * var(--ui-scale));
   --text-movie-weight: 600;
-  --text-button-size: 14px;
+  --text-button-size: calc(14px * var(--ui-scale));
   --text-button-weight: 600;
-  --text-body-size: 14px;
+  --text-body-size: calc(14px * var(--ui-scale));
   --text-body-weight: 400;
   --text-body-weight-medium: 500;
-  --text-input-size: 14px;
+  --text-input-size: calc(14px * var(--ui-scale));
   --text-input-weight: 400;
-  --text-meta-size: 12px;
+  --text-meta-size: calc(12px * var(--ui-scale));
   --text-meta-weight: 500;
-  --text-badge-size: 12px;
-  --text-badge-size-small: 11px;
+  --text-badge-size: calc(12px * var(--ui-scale));
+  --text-badge-size-small: calc(11px * var(--ui-scale));
   --text-badge-weight: 700;
-  --text-caption-size: 12px;
+  --text-caption-size: calc(12px * var(--ui-scale));
   --text-caption-weight: 400;
   color: var(--ink);
   background: var(--bg);

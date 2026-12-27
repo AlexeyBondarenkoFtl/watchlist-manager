@@ -29,7 +29,7 @@
 
 .inspect-panel {
   position: relative;
-  width: min(920px, calc(100vw - 32px));
+  width: min(calc(920px + (var(--poster-card) - 280px)), calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   border-radius: 16px;
   color: inherit;
@@ -137,7 +137,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--poster-card)) minmax(0, 1fr);
   gap: 36px;
   align-items: start;
   max-height: calc(100dvh - 32px);
@@ -153,12 +153,12 @@
 }
 
 .inspect-slot {
-  width: min(280px, 100%);
+  width: min(var(--poster-card), 100%);
   aspect-ratio: 2 / 3;
 }
 
 .inspect-turn {
-  width: min(280px, 100%);
+  width: min(var(--poster-card), 100%);
   opacity: 0;
   transition: opacity 0.35s ease;
 }
@@ -226,7 +226,7 @@
   align-items: flex-start;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   font-weight: 400;
 }
 
@@ -434,8 +434,8 @@
 
 @media (min-width: 720px) {
   .card-grid {
-    /* 198px keeps five columns on a laptop and six on a wide 2K column, so each poster grows. */
-    grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
+    /* 198px keeps five columns on a laptop. On a wide window --poster-min rises, so each poster grows. */
+    grid-template-columns: repeat(auto-fill, minmax(var(--poster-min), 1fr));
   }
 }
 
@@ -948,7 +948,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   line-height: 1;
 }
 
