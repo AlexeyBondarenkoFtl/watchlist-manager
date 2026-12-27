@@ -23,6 +23,7 @@ import {
   FillMissingAlternativePosters,
   FillMissingImdbIds,
   FillMissingKinopoiskUrls,
+  FillMissingMovieData,
   FillMissingPosters,
   ImportLibrary,
   ListMovies,
@@ -50,6 +51,7 @@ import {
   type FanartSettings,
   type ImdbLookup,
   type KinopoiskUrlLookup,
+  type MovieDataLookup,
   type KinopoiskSettings,
 } from "../domain/index";
 import {
@@ -196,6 +198,17 @@ export async function fillMissingPosters(
   return coded(await new FillMissingPosters(repository, search.value).execute(progress, signal));
 }
 
+export async function fillMissingMovieData(
+  progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
+): Promise<Answer<PosterProgress>> {
+  const lookup = await kinopoiskDataLookup(signal);
+  if (!lookup.ok) {
+    return coded(lookup);
+  }
+  return coded(await new FillMissingMovieData(repository, lookup.value).execute(progress, signal));
+}
+
 export async function fanartStatus(): Promise<Answer<FanartStatus>> {
   const access = await fanartSettings.readFanart();
   if (!access.ok) {
@@ -260,6 +273,30 @@ async function kinopoiskLookup(signal?: AbortSignal): Promise<Result<ImdbLookup>
   return ok<ImdbLookup>({
     async findImdbId(title, year) {
       const found = await kinopoisk.findImdbId(title, year);
+      if (!found.ok && found.error.kind === "kinopoisk_key") {
+        const saved = await settings.saveAccess({ key, valid: false });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
+async function kinopoiskDataLookup(signal?: AbortSignal): Promise<Result<MovieDataLookup>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const key = access.value.key;
+  const kinopoisk = new Kinopoisk(key, signal);
+  return ok<MovieDataLookup>({
+    async findMovieData(title, year, kinopoiskUrl) {
+      const found = await kinopoisk.findMovieData(title, year, kinopoiskUrl);
       if (!found.ok && found.error.kind === "kinopoisk_key") {
         const saved = await settings.saveAccess({ key, valid: false });
         if (!saved.ok) {
