@@ -7,7 +7,10 @@ import {
   disconnectDropbox,
   dropboxStatus,
   exportLibrary,
+  fillMissingAlternativePosters,
+  fillMissingImdbIds,
   fillMissingPosters,
+  fanartStatus,
   finishDropboxConnect,
   importLibrary,
   prepareImport,
@@ -18,6 +21,8 @@ import {
   setRarity as saveRarity,
   resolveDropboxConflict,
   reviseMovie,
+  saveAlternativePosters,
+  saveFanartKey,
   saveKinopoiskKey,
   searchKinopoisk,
   setWatched,
@@ -34,6 +39,7 @@ import {
   type ImportProgress,
   type ImportReport,
   type IncomingFile,
+  type FanartStatus,
   type KinopoiskStatus,
   type LibraryChoice,
   type LibraryDocument,
@@ -50,7 +56,7 @@ import type { MovieBody, MovieListBody, Rarity } from "../../host/present";
 
 export type Movie = MovieBody;
 export type MovieList = MovieListBody;
-export type { DropboxLink, KinopoiskStatus, MovieSuggestion, PosterProgress, SyncReport };
+export type { DropboxLink, FanartStatus, KinopoiskStatus, MovieSuggestion, PosterProgress, SyncReport };
 export type { ConflictChoice, LibraryChoice };
 export type { FaceSource, Rarity } from "../../host/present";
 export type {
@@ -90,14 +96,23 @@ async function unwrap<T>(answer: Promise<Answer<T>>): Promise<T> {
 export const api = {
   kinopoiskStatus: () => unwrap(kinopoiskStatus()),
   saveKinopoiskKey: (key: string | null) => unwrap(saveKinopoiskKey(key)),
-  fillMissingPosters: (progress: (report: PosterProgress) => void) =>
-    unwrap(fillMissingPosters(progress)),
+  fillMissingPosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
+    unwrap(fillMissingPosters(progress, signal)),
+  fillMissingImdbIds: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
+    unwrap(fillMissingImdbIds(progress, signal)),
+  fillMissingAlternativePosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
+    unwrap(fillMissingAlternativePosters(progress, signal)),
+  fanartStatus: () => unwrap(fanartStatus()),
+  saveFanartKey: (key: string | null) => unwrap(saveFanartKey(key)),
+  saveAlternativePosters: (alternativePosters: boolean) => unwrap(saveAlternativePosters(alternativePosters)),
   searchKinopoisk: (title: string, year: number | null, signal: AbortSignal) =>
     unwrap(searchKinopoisk(title, year, signal)),
   listMovies: (key: SortKey, ascending: boolean, filters: MovieFilters = {}) =>
     unwrap(listMovies(key, ascending, filters)),
-  addMovie: (movie: { title: string; year: number; watched: boolean; tags: string[]; posterUrl?: string }) =>
-    unwrap(addMovie(movie)),
+  addMovie: (
+    movie: { title: string; year: number; watched: boolean; tags: string[]; posterUrl?: string },
+    suggestion?: { title: string; year: number | null; imdbId?: string },
+  ) => unwrap(addMovie(movie, suggestion)),
   deleteMovie: (id: string) => unwrap(deleteMovie(id)),
   reviseMovie: (id: string, revision: { title: string; year: number | null; tags: string[] }) =>
     unwrap(reviseMovie(id, revision)),
