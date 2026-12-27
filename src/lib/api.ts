@@ -11,6 +11,7 @@ import {
   fillMissingAlternativePosters,
   fillMissingImdbIds,
   fillMissingKinopoiskUrls,
+  fillMissingMovieData,
   fillMissingPosters,
   fanartStatus,
   finishDropboxConnect,
@@ -104,6 +105,8 @@ export const api = {
     unwrap(fillMissingImdbIds(progress, signal)),
   fillMissingKinopoiskUrls: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingKinopoiskUrls(progress, signal)),
+  fillMissingMovieData: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
+    unwrap(fillMissingMovieData(progress, signal)),
   fillMissingAlternativePosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingAlternativePosters(progress, signal)),
   fanartStatus: () => unwrap(fanartStatus()),
