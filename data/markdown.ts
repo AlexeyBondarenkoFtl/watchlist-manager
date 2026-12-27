@@ -1,7 +1,7 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
-import { MovieId, imdbIdOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
+import { MovieId, imdbIdOf, kinopoiskUrlOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
 import { rarityFromCode, type Rarity, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
@@ -54,6 +54,7 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
       year: year.year,
       posterUrl: typeof value.posterUrl === "string" ? value.posterUrl.trim() || undefined : undefined,
       imdbId: typeof value.imdbId === "string" ? imdbIdOf(value.imdbId) : undefined,
+      kinopoiskUrl: typeof value.kinopoiskUrl === "string" ? kinopoiskUrlOf(value.kinopoiskUrl) : undefined,
       alternativePosterUrl:
         typeof value.alternativePosterUrl === "string" ? value.alternativePosterUrl.trim() || undefined : undefined,
       watched: watched.value ?? false,
@@ -73,6 +74,9 @@ export function renderMovie(movie: Movie): string {
   }
   if (movie.imdbId) {
     mapping.imdbId = movie.imdbId;
+  }
+  if (movie.kinopoiskUrl) {
+    mapping.kinopoiskUrl = movie.kinopoiskUrl;
   }
   if (movie.alternativePosterUrl) {
     mapping.alternativePosterUrl = movie.alternativePosterUrl;
@@ -122,6 +126,26 @@ export function withImdbId(text: string, movie: Movie, imdbId: string): Result<s
     return err({ kind: "io" });
   }
   document.set("imdbId", imdbId);
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+export function withKinopoiskUrl(text: string, movie: Movie, url: string): Result<string | null> {
+  const current = parseMovie(movie.id.asStr(), text);
+  if (!current.ok) {
+    return err({ kind: "io" });
+  }
+  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.kinopoiskUrl) {
+    return ok(null);
+  }
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "io" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  document.set("kinopoiskUrl", url);
   return ok(joinDocument(document.toString(), parts.body));
 }
 

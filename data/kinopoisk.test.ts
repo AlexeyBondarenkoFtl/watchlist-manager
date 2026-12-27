@@ -15,6 +15,7 @@ it("sends the key in a header, maps titles and keeps only the requested year", a
           nameRu: "Такси",
           nameEn: "Taxi",
           year: "1998",
+          filmId: 342,
           posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/123.jpg",
         },
         { nameRu: "Такси 2", nameEn: "Taxi 2", year: "2000", posterUrl: "https://example.org/two.jpg" },
@@ -33,6 +34,7 @@ it("sends the key in a header, maps titles and keeps only the requested year", a
         originalTitle: "Taxi",
         year: 1998,
         posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/123.jpg",
+        kinopoiskUrl: "https://www.kinopoisk.ru/film/342/",
       },
       { title: "Без постера", originalTitle: undefined, year: 1998, posterUrl: undefined },
     ],
@@ -83,6 +85,23 @@ it("reads an IMDb id from the v2.2 catalog and asks for film details when the li
   expect(calls[0]).toContain("/api/v2.2/films?");
   expect(calls[1]).toContain("/api/v2.2/films/301");
   expect(await kinopoisk.findImdbId("Нет такого", 1999)).toEqual({ ok: true, value: null });
+});
+
+it("builds a Kinopoisk page URL from the catalog id", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      items: [
+        { nameRu: "Такси 2", nameOriginal: "Taxi 2", year: 2000, kinopoiskId: 400, imdbId: "tt0185431" },
+        { nameRu: "Матрица", nameOriginal: "The Matrix", year: 1999, kinopoiskId: 301, imdbId: null },
+      ],
+    }),
+  );
+  const kinopoisk = new Kinopoisk("test-only");
+  expect(await kinopoisk.findKinopoiskUrl("Матрица", 1999)).toEqual({
+    ok: true,
+    value: "https://www.kinopoisk.ru/film/301/",
+  });
+  expect(await kinopoisk.findKinopoiskUrl("Нет такого", 1999)).toEqual({ ok: true, value: null });
 });
 
 it("does not treat a user cancel as a temporary Kinopoisk failure", async () => {

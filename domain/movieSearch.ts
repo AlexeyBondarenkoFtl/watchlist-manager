@@ -6,6 +6,7 @@ export type MovieSuggestion = {
   year: number | null;
   posterUrl?: string;
   imdbId?: string;
+  kinopoiskUrl?: string;
 };
 
 // The remote catalog can be unavailable independently of the local library.
@@ -32,6 +33,11 @@ export interface FanartSettings {
 // Kinopoisk search for posters does not carry an IMDb id. Lookup is a separate catalog call.
 export interface ImdbLookup {
   findImdbId(title: string, year: number | null): Promise<Result<string | null>>;
+}
+
+// The v2.2 catalog carries the Kinopoisk id. Search for posters does not.
+export interface KinopoiskUrlLookup {
+  findKinopoiskUrl(title: string, year: number | null): Promise<Result<string | null>>;
 }
 
 // Fanart answers by IMDb id. A missing poster is null, not a refusal.

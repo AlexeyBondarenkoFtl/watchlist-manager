@@ -22,5 +22,7 @@ export interface MovieRepository {
   /** False if the lookup no longer applies to the current document. */
   fillImdbId(movie: Movie, imdbId: string): Promise<Result<boolean>>;
   /** False if the lookup no longer applies to the current document. */
+  fillKinopoiskUrl(movie: Movie, url: string): Promise<Result<boolean>>;
+  /** False if the lookup no longer applies to the current document. */
   fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>>;
 }

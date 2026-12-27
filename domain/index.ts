@@ -7,11 +7,12 @@ export { err, ok } from "./error";
 export type { DomainError, Result } from "./error";
 export { FillMissingPosters, type PosterProgress } from "./fillMissingPosters";
 export { FillMissingImdbIds } from "./fillMissingImdbIds";
+export { FillMissingKinopoiskUrls } from "./fillMissingKinopoiskUrls";
 export { FillMissingAlternativePosters } from "./fillMissingAlternativePosters";
 export { ListMovies } from "./listMovies";
 export type { CatalogQuery, MovieCatalog, Sort, SortKey } from "./listMovies";
 export { MovieId } from "./movie";
-export { hasRating, imdbIdOf, replaceScore, scoreOf } from "./movie";
+export { hasRating, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
 export type { Movie, MovieRevision, NewMovie } from "./movie";
 export type {
   FanartAccess,
@@ -21,6 +22,7 @@ export type {
   MovieSearch,
   MovieSuggestion,
   ImdbLookup,
+  KinopoiskUrlLookup,
   AlternativePosterLookup,
 } from "./movieSearch";
 export { PickRandomMovie } from "./pickRandom";

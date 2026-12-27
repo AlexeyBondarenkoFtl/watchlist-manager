@@ -5,6 +5,7 @@ import {
   DeleteMovie,
   FillMissingAlternativePosters,
   FillMissingImdbIds,
+  FillMissingKinopoiskUrls,
   FillMissingPosters,
   cardFace,
   ClearLibrary,
@@ -70,6 +71,25 @@ it("fills only matching missing posters in result order, including notes without
     "https://example.org/first", "https://example.org/alien", undefined, undefined, "https://example.org/keep",
   ]);
   expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 0, skipped: 1, failed: 1 });
+});
+
+it("fills missing Kinopoisk URLs and skips a film the catalog does not identify", async () => {
+  const repo = new MemoryRepo([
+    film("Такси", 1998, false, []),
+    { ...film("Готово", 2022, false, []), kinopoiskUrl: "https://www.kinopoisk.ru/film/1/" },
+    film("Пропуск", 2001, true, []),
+  ]);
+  const fill = new FillMissingKinopoiskUrls(repo, {
+    async findKinopoiskUrl(title) {
+      return ok(title === "Такси" ? "https://www.kinopoisk.ru/film/342/" : null);
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 1, failed: 0 });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.kinopoiskUrl)).toEqual([
+    "https://www.kinopoisk.ru/film/342/",
+    "https://www.kinopoisk.ru/film/1/",
+    undefined,
+  ]);
 });
 
 it("fills missing IMDb ids and skips a film the catalog does not identify", async () => {
@@ -1073,6 +1093,7 @@ class MemoryRepo implements MovieRepository {
     const saved = film(movie.title, movie.year, movie.watched, [...movie.tags]);
     saved.posterUrl = movie.posterUrl;
     saved.imdbId = movie.imdbId;
+    saved.kinopoiskUrl = movie.kinopoiskUrl;
     saved.alternativePosterUrl = movie.alternativePosterUrl;
     this.movies.push(saved);
     return ok(cloneMovie(saved));
@@ -1125,6 +1146,15 @@ class MemoryRepo implements MovieRepository {
       return ok(false);
     }
     movie.imdbId = imdbId;
+    return ok(true);
+  }
+
+  async fillKinopoiskUrl(expected: Movie, url: string): Promise<Result<boolean>> {
+    const movie = this.movies.find((item) => item.id.asStr() === expected.id.asStr());
+    if (!movie || movie.kinopoiskUrl || movie.title !== expected.title || movie.year !== expected.year) {
+      return ok(false);
+    }
+    movie.kinopoiskUrl = url;
     return ok(true);
   }
 

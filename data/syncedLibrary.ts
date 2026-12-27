@@ -137,6 +137,16 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     });
   }
 
+  fillKinopoiskUrl(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(async () => {
+      const filled = await this.local.fillKinopoiskUrl(movie, url);
+      if (filled.ok && filled.value) {
+        await this.noteDirty(movie.id.asStr());
+      }
+      return filled;
+    });
+  }
+
   fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>> {
     return this.enqueue(async () => {
       const filled = await this.local.fillAlternativePoster(movie, url);

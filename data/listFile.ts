@@ -7,6 +7,7 @@ export type ListedMovie = {
   tags: string[];
   posterUrl?: string;
   imdbId?: string;
+  kinopoiskUrl?: string;
   alternativePosterUrl?: string;
   rarity: StoredRarity | null;
 };
@@ -77,6 +78,9 @@ export function renderMovieList(movies: ListedMovie[]): string {
     if (movie.imdbId) {
       lines.push(`  imdb: ${movie.imdbId}`);
     }
+    if (movie.kinopoiskUrl) {
+      lines.push(`  кинопоиск: ${movie.kinopoiskUrl}`);
+    }
     if (movie.alternativePosterUrl) {
       lines.push(`  альтернативная обложка: ${movie.alternativePosterUrl}`);
     }
@@ -130,6 +134,10 @@ function applyDetail(
   }
   if (name === "imdb" || name === "imdbid") {
     movie.imdbId = text === "" ? undefined : text;
+    return { ok: true };
+  }
+  if (name === "кинопоиск" || name === "kinopoiskurl") {
+    movie.kinopoiskUrl = text === "" ? undefined : text;
     return { ok: true };
   }
   if (name === "альтернативная обложка" || name === "alternativeposterurl") {

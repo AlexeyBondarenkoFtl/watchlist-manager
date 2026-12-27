@@ -23,6 +23,7 @@ export type Movie = {
   year: number | null;
   posterUrl?: string;
   imdbId?: string;
+  kinopoiskUrl?: string;
   alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
@@ -40,6 +41,7 @@ export type NewMovie = {
   year: number;
   posterUrl?: string;
   imdbId?: string;
+  kinopoiskUrl?: string;
   alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
@@ -49,6 +51,12 @@ export type NewMovie = {
 export function imdbIdOf(value: string): string | undefined {
   const trimmed = value.trim();
   return /^tt\d+$/i.test(trimmed) ? trimmed.toLowerCase() : undefined;
+}
+
+/** Kinopoisk film pages are `https://www.kinopoisk.ru/film/{digits}/`. Anything else is not stored. */
+export function kinopoiskUrlOf(value: string): string | undefined {
+  const matched = /^https:\/\/www\.kinopoisk\.ru\/film\/(\d+)\/?$/i.exec(value.trim());
+  return matched ? `https://www.kinopoisk.ru/film/${matched[1]}/` : undefined;
 }
 
 /** Title, year, and tags the user edited. The file name and the watched flag stay. */

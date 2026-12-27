@@ -20,6 +20,8 @@ const HEADERS: Record<string, keyof ListedMovie | "poster"> = {
   обложка: "poster",
   imdbid: "imdbId",
   imdb: "imdbId",
+  kinopoiskurl: "kinopoiskUrl",
+  кинопоиск: "kinopoiskUrl",
   alternativeposterurl: "alternativePosterUrl",
   rarity: "rarity",
   редкость: "rarity",
@@ -53,7 +55,7 @@ export function parseMovieTable(text: string): TableRead {
 }
 
 export function renderMovieTable(movies: ListedMovie[]): string {
-  const lines = ["title,year,watched,tags,posterUrl,imdbId,alternativePosterUrl,rarity"];
+  const lines = ["title,year,watched,tags,posterUrl,imdbId,kinopoiskUrl,alternativePosterUrl,rarity"];
   for (const movie of movies) {
     lines.push(
       [
@@ -63,6 +65,7 @@ export function renderMovieTable(movies: ListedMovie[]): string {
         csvCell(movie.tags.join(", ")),
         csvCell(movie.posterUrl ?? ""),
         csvCell(movie.imdbId ?? ""),
+        csvCell(movie.kinopoiskUrl ?? ""),
         csvCell(movie.alternativePosterUrl ?? ""),
         movie.rarity ?? "",
       ].join(","),
@@ -169,6 +172,10 @@ function readRow(
     }
     if (column === "imdbId") {
       movie.imdbId = value === "" ? undefined : value;
+      continue;
+    }
+    if (column === "kinopoiskUrl") {
+      movie.kinopoiskUrl = value === "" ? undefined : value;
       continue;
     }
     if (column === "alternativePosterUrl") {

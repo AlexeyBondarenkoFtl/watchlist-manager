@@ -10,6 +10,7 @@ import {
   renderMovie,
   withAlternativePoster,
   withImdbId,
+  withKinopoiskUrl,
   withPoster,
   withRating,
   withRarity,
@@ -61,6 +62,10 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
 
   fillImdbId(movie: Movie, imdbId: string): Promise<Result<boolean>> {
     return this.enqueue(() => this.fillImdbIdNow(movie, imdbId));
+  }
+
+  fillKinopoiskUrl(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(() => this.fillKinopoiskUrlNow(movie, url));
   }
 
   fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>> {
@@ -192,6 +197,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         year: movie.year,
         posterUrl: movie.posterUrl,
         imdbId: movie.imdbId,
+        kinopoiskUrl: movie.kinopoiskUrl,
         alternativePosterUrl: movie.alternativePosterUrl,
         watched: movie.watched,
         tags: [...movie.tags],
@@ -277,6 +283,10 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
 
   private async fillImdbIdNow(movie: Movie, imdbId: string): Promise<Result<boolean>> {
     return this.fillFieldNow(movie, (text) => withImdbId(text, movie, imdbId));
+  }
+
+  private async fillKinopoiskUrlNow(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.fillFieldNow(movie, (text) => withKinopoiskUrl(text, movie, url));
   }
 
   private async fillAlternativePosterNow(movie: Movie, url: string): Promise<Result<boolean>> {

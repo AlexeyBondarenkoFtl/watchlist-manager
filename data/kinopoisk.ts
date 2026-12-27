@@ -1,14 +1,16 @@
 import {
   err,
   imdbIdOf,
+  kinopoiskUrlOf,
   ok,
   type ImdbLookup,
+  type KinopoiskUrlLookup,
   type MovieSearch,
   type MovieSuggestion,
   type Result,
 } from "../domain/index";
 
-export class Kinopoisk implements MovieSearch, ImdbLookup {
+export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup {
   constructor(private readonly key: string, private readonly signal?: AbortSignal) {}
 
   async validate(): Promise<Result<void>> {
@@ -53,12 +55,46 @@ export class Kinopoisk implements MovieSearch, ImdbLookup {
       if (imdbId) {
         suggestion.imdbId = imdbId;
       }
+      const kinopoiskUrl = kinopoiskUrlFromId(item.filmId);
+      if (kinopoiskUrl) {
+        suggestion.kinopoiskUrl = kinopoiskUrl;
+      }
       movies.push(suggestion);
     }
     return ok(movies);
   }
 
   async findImdbId(title: string, year: number | null): Promise<Result<string | null>> {
+    const matched = await this.catalogMatch(title, year);
+    if (!matched.ok) {
+      return matched;
+    }
+    if (matched.value === null) {
+      return ok(null);
+    }
+    const direct = typeof matched.value.imdbId === "string" ? imdbIdOf(matched.value.imdbId) : undefined;
+    if (direct) {
+      return ok(direct);
+    }
+    const filmId = filmIdOf(matched.value.kinopoiskId);
+    if (filmId === null) {
+      return ok(null);
+    }
+    return this.imdbFromFilm(filmId);
+  }
+
+  async findKinopoiskUrl(title: string, year: number | null): Promise<Result<string | null>> {
+    const matched = await this.catalogMatch(title, year);
+    if (!matched.ok) {
+      return matched;
+    }
+    if (matched.value === null) {
+      return ok(null);
+    }
+    return ok(kinopoiskUrlFromId(matched.value.kinopoiskId) ?? null);
+  }
+
+  private async catalogMatch(title: string, year: number | null): Promise<Result<Record<string, unknown> | null>> {
     const params = new URLSearchParams({ keyword: title, page: "1" });
     const response = await this.request(`https://kinopoiskapiunofficial.tech/api/v2.2/films?${params}`);
     if (!response.ok) {
@@ -87,15 +123,7 @@ export class Kinopoisk implements MovieSearch, ImdbLookup {
       if (titleKey(name) !== wanted && titleKey(titleEn) !== wanted && titleKey(original) !== wanted) {
         continue;
       }
-      const direct = typeof item.imdbId === "string" ? imdbIdOf(item.imdbId) : undefined;
-      if (direct) {
-        return ok(direct);
-      }
-      const filmId = filmIdOf(item.kinopoiskId);
-      if (filmId === null) {
-        return ok(null);
-      }
-      return this.imdbFromFilm(filmId);
+      return ok(item);
     }
     return ok(null);
   }
@@ -173,6 +201,11 @@ function titleKey(title: string): string {
 
 function filmIdOf(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function kinopoiskUrlFromId(value: unknown): string | undefined {
+  const filmId = filmIdOf(value);
+  return filmId === null ? undefined : kinopoiskUrlOf(`https://www.kinopoisk.ru/film/${filmId}/`);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

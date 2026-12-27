@@ -37,7 +37,7 @@ export function writeOutgoing(kind: ExportKind, documents: LibraryDocument[]): E
 }
 
 function tableRows(movies: ListedMovie[]): string[][] {
-  const rows = [["title", "year", "watched", "tags", "posterUrl", "imdbId", "alternativePosterUrl", "rarity"]];
+  const rows = [["title", "year", "watched", "tags", "posterUrl", "imdbId", "kinopoiskUrl", "alternativePosterUrl", "rarity"]];
   for (const movie of movies) {
     rows.push([
       movie.title,
@@ -46,6 +46,7 @@ function tableRows(movies: ListedMovie[]): string[][] {
       movie.tags.join(", "),
       movie.posterUrl ?? "",
       movie.imdbId ?? "",
+      movie.kinopoiskUrl ?? "",
       movie.alternativePosterUrl ?? "",
       movie.rarity ?? "",
     ]);
