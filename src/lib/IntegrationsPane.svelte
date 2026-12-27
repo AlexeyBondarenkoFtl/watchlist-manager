@@ -89,8 +89,8 @@
         return;
       }
       movieTotal = list.total;
-      dataFilled = list.movies.filter((movie) => Boolean(movie.imdbId) && Boolean(movie.posterUrl)).length;
-      dataPending = list.movies.filter((movie) => !movie.imdbId || !movie.posterUrl).length;
+      dataFilled = list.movies.filter((movie) => Boolean(movie.imdbId) && Boolean(movie.posterUrl) && Boolean(movie.kinopoiskUrl)).length;
+      dataPending = list.movies.filter((movie) => !movie.imdbId || !movie.posterUrl || !movie.kinopoiskUrl).length;
       missingImdb = list.movies.filter((movie) => !movie.imdbId).length;
       altEligible = list.movies.filter((movie) => Boolean(movie.imdbId)).length;
       altFilled = list.movies.filter((movie) => Boolean(movie.imdbId) && Boolean(movie.alternativePosterUrl)).length;

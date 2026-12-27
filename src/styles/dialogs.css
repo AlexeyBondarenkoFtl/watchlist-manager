@@ -84,6 +84,15 @@
   transition: opacity 0.35s ease;
 }
 
+.inspect-kinopoisk {
+  color: inherit;
+  font-size: var(--text-button-size);
+  font-weight: var(--text-button-weight);
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 .inspect-delete {
   position: relative;
   overflow: hidden;
@@ -415,6 +424,7 @@
   }
 
   .inspect-actions .inspect-rate,
+  .inspect-kinopoisk,
   .inspect-delete {
     flex: 1;
     justify-content: center;

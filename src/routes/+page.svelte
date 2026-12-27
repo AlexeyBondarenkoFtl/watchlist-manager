@@ -552,6 +552,21 @@
           report = addReports(report, posters);
           live = report;
         }
+        if (!controller.signal.aborted) {
+          fillStage = "kinopoisk";
+          const before = report;
+          const urls = await api.fillMissingKinopoiskUrls((step) => {
+            showView({
+              done: fillDone(before) + fillDone(step),
+              total: before.total + step.total,
+              added: before.added + step.added,
+              skipped: before.skipped + step.skipped,
+              failed: before.failed + step.failed,
+            });
+          }, controller.signal);
+          report = addReports(report, urls);
+          live = report;
+        }
       }
       if ((kind === "alternative" || kind === "all") && !controller.signal.aborted && !stopped) {
         fillStage = "alternative";

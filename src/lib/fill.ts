@@ -1,7 +1,7 @@
 import type { PosterProgress } from "$lib/api";
 
 export type FillKind = "data" | "alternative" | "all";
-export type FillStage = "imdb" | "posters" | "alternative";
+export type FillStage = "imdb" | "posters" | "kinopoisk" | "alternative";
 
 export type FillView = {
   done: number;
@@ -56,6 +56,9 @@ export function fillStageLabel(stage: FillStage | null): string {
   }
   if (stage === "posters") {
     return "Загружаем обложки";
+  }
+  if (stage === "kinopoisk") {
+    return "Ищем ссылки на Кинопоиск";
   }
   if (stage === "alternative") {
     return "Загружаем альтернативные обложки";

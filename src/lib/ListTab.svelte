@@ -75,7 +75,7 @@
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
-  let dialogSuggestion = $state<{ title: string; year: number | null; imdbId?: string } | undefined>();
+  let dialogSuggestion = $state<{ title: string; year: number | null; imdbId?: string; kinopoiskUrl?: string } | undefined>();
   let dialogWatched = $state(false);
   let dialogTags = $state("");
   let selected = $state<Movie | null>(null);
@@ -507,7 +507,7 @@
     dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
     dialogPoster = suggestion?.posterUrl;
     dialogSuggestion = suggestion
-      ? { title: suggestion.title, year: suggestion.year, imdbId: suggestion.imdbId }
+      ? { title: suggestion.title, year: suggestion.year, imdbId: suggestion.imdbId, kinopoiskUrl: suggestion.kinopoiskUrl }
       : undefined;
     dialogWatched = false;
     dialogTags = "";
