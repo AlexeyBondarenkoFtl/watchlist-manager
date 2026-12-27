@@ -5,12 +5,14 @@ import {
   ok,
   type ImdbLookup,
   type KinopoiskUrlLookup,
+  type MovieData,
+  type MovieDataLookup,
   type MovieSearch,
   type MovieSuggestion,
   type Result,
 } from "../domain/index";
 
-export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup {
+export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup, MovieDataLookup {
   constructor(private readonly key: string, private readonly signal?: AbortSignal) {}
 
   async validate(): Promise<Result<void>> {
@@ -94,6 +96,40 @@ export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup {
     return ok(kinopoiskUrlFromId(matched.value.kinopoiskId) ?? null);
   }
 
+  async findMovieData(title: string, year: number | null, kinopoiskUrl?: string): Promise<Result<MovieData | null>> {
+    const knownId = filmIdFromUrl(kinopoiskUrl);
+    if (knownId !== null) {
+      return this.dataFromFilm(knownId);
+    }
+    const matched = await this.catalogMatch(title, year);
+    if (!matched.ok) {
+      return matched;
+    }
+    if (matched.value === null) {
+      return ok(null);
+    }
+    const data = movieDataOf(matched.value);
+    if (data.imdbId) {
+      return ok(data);
+    }
+    const filmId = filmIdOf(matched.value.kinopoiskId);
+    if (filmId === null) {
+      return ok(hasMovieData(data) ? data : null);
+    }
+    const card = await this.dataFromFilm(filmId);
+    if (!card.ok) {
+      return card;
+    }
+    if (card.value === null) {
+      return ok(hasMovieData(data) ? data : null);
+    }
+    return ok({
+      imdbId: card.value.imdbId ?? data.imdbId,
+      posterUrl: data.posterUrl ?? card.value.posterUrl,
+      kinopoiskUrl: data.kinopoiskUrl ?? card.value.kinopoiskUrl,
+    });
+  }
+
   private async catalogMatch(title: string, year: number | null): Promise<Result<Record<string, unknown> | null>> {
     const params = new URLSearchParams({ keyword: title, page: "1" });
     const response = await this.request(`https://kinopoiskapiunofficial.tech/api/v2.2/films?${params}`);
@@ -129,12 +165,23 @@ export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup {
   }
 
   private async imdbFromFilm(filmId: number): Promise<Result<string | null>> {
+    const found = await this.dataFromFilm(filmId);
+    if (!found.ok) {
+      return found;
+    }
+    return ok(found.value?.imdbId ?? null);
+  }
+
+  private async dataFromFilm(filmId: number): Promise<Result<MovieData | null>> {
     const response = await this.request(`https://kinopoiskapiunofficial.tech/api/v2.2/films/${filmId}`);
     if (!response.ok) {
       return response;
     }
-    const imdb = typeof response.value.imdbId === "string" ? imdbIdOf(response.value.imdbId) : undefined;
-    return ok(imdb ?? null);
+    const data = movieDataOf(response.value);
+    if (!data.kinopoiskUrl) {
+      data.kinopoiskUrl = kinopoiskUrlFromId(filmId);
+    }
+    return ok(hasMovieData(data) ? data : null);
   }
 
   private async request(url: string): Promise<Result<Record<string, unknown>>> {
@@ -185,14 +232,19 @@ function yearOf(value: unknown): number | null {
 }
 
 function posterOf(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^https:\/\//i.test(value)) {
+  if (typeof value !== "string") {
     return undefined;
   }
-  const lower = value.toLowerCase();
+  // v2.2 examples still use http for this host. The page loads posters over https.
+  const upgraded = value.replace(/^http:\/\/kinopoiskapiunofficial\.tech\//i, "https://kinopoiskapiunofficial.tech/");
+  if (!/^https:\/\//i.test(upgraded)) {
+    return undefined;
+  }
+  const lower = upgraded.toLowerCase();
   if (lower.includes("no-poster") || lower.includes("placeholder") || lower.includes("film_placeholder")) {
     return undefined;
   }
-  return value;
+  return upgraded;
 }
 
 function titleKey(title: string): string {
@@ -206,6 +258,39 @@ function filmIdOf(value: unknown): number | null {
 function kinopoiskUrlFromId(value: unknown): string | undefined {
   const filmId = filmIdOf(value);
   return filmId === null ? undefined : kinopoiskUrlOf(`https://www.kinopoisk.ru/film/${filmId}/`);
+}
+
+function filmIdFromUrl(value: string | undefined): number | null {
+  if (!value) {
+    return null;
+  }
+  const url = kinopoiskUrlOf(value);
+  if (!url) {
+    return null;
+  }
+  const matched = /^https:\/\/www\.kinopoisk\.ru\/film\/(\d+)\/$/.exec(url);
+  return matched ? Number(matched[1]) : null;
+}
+
+function movieDataOf(item: Record<string, unknown>): MovieData {
+  const data: MovieData = {};
+  const imdbId = typeof item.imdbId === "string" ? imdbIdOf(item.imdbId) : undefined;
+  if (imdbId) {
+    data.imdbId = imdbId;
+  }
+  const posterUrl = posterOf(item.posterUrl);
+  if (posterUrl) {
+    data.posterUrl = posterUrl;
+  }
+  const kinopoiskUrl = kinopoiskUrlFromId(item.kinopoiskId);
+  if (kinopoiskUrl) {
+    data.kinopoiskUrl = kinopoiskUrl;
+  }
+  return data;
+}
+
+function hasMovieData(data: MovieData): boolean {
+  return Boolean(data.imdbId || data.posterUrl || data.kinopoiskUrl);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
