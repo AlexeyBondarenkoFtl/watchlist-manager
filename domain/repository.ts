@@ -15,7 +15,7 @@ export interface MovieRepository {
   setWatched(id: MovieId, watched: boolean): Promise<Result<Movie>>;
   revise(id: MovieId, revision: MovieRevision): Promise<Result<Movie>>;
   remove(id: MovieId): Promise<Result<void>>;
-  setRating(id: MovieId, score: number): Promise<Result<Movie>>;
+  setRating(id: MovieId, score: number | null): Promise<Result<Movie>>;
   setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>>;
   /** False if the lookup no longer applies to the current document. */
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>>;

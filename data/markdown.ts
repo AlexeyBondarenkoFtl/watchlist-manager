@@ -1,7 +1,7 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
-import { MovieId, imdbIdOf, kinopoiskUrlOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
+import { MovieId, dropScore, imdbIdOf, kinopoiskUrlOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
 import { rarityFromCode, type Rarity, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
@@ -173,7 +173,7 @@ export function withAlternativePoster(text: string, movie: Movie, url: string): 
   return ok(joinDocument(document.toString(), parts.body));
 }
 
-export function withRating(text: string, score: number): Result<string> {
+export function withRating(text: string, score: number | null): Result<string> {
   const parts = splitDocument(text);
   if (parts === null) {
     return err({ kind: "movie_not_found" });
@@ -187,9 +187,9 @@ export function withRating(text: string, score: number): Result<string> {
   if (!tags.ok) {
     return err({ kind: "io" });
   }
-  // replaceScore is the domain rule. The edit stays on this document so an
-  // unknown key and the text under the header are not rewritten away.
-  document.set("tags", replaceScore(tags.tags, score));
+  // replaceScore and dropScore are the domain rules. The edit stays on this
+  // document so an unknown key and the text under the header are not rewritten away.
+  document.set("tags", score === null ? dropScore(tags.tags) : replaceScore(tags.tags, score));
   return ok(joinDocument(document.toString(), parts.body));
 }
 

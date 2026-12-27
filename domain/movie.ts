@@ -156,3 +156,8 @@ export function replaceScore(tags: readonly string[], score: number): string[] {
   const rest = tags.filter((tag) => !isRating(canonicalizeTag(tag)));
   return [`${score}/10`, ...rest];
 }
+
+/** Every stored score leaves. Other tags keep their order. */
+export function dropScore(tags: readonly string[]): string[] {
+  return tags.filter((tag) => !isRating(canonicalizeTag(tag)));
+}

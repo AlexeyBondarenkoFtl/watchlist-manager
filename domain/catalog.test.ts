@@ -9,11 +9,13 @@ import {
   FillMissingPosters,
   cardFace,
   ClearLibrary,
+  ClearRating,
   ImportLibrary,
   ListMovies,
   MovieId,
   PickRandomMovie,
   RateMovie,
+  dropScore,
   replaceScore,
   ReviseMovie,
   SetRarity,
@@ -698,6 +700,21 @@ it("stores a rarity without a score", async () => {
   expect(unwrap(await repo.list()).movies[0]?.rarity).toBe("rare");
 });
 
+it("drops the score and leaves the other tags and the rarity", async () => {
+  const repo = new MemoryRepo([
+    film("Комедия", 2001, false, ["быт", "8 / 10", "2/10"], "rare"),
+  ]);
+  const movie = unwrap(await repo.list()).movies[0];
+  if (movie === undefined) {
+    throw new Error("missing film");
+  }
+  const saved = unwrap(await new ClearRating(repo).execute(movie.id));
+  expect(saved.tags).toEqual(["быт"]);
+  expect(saved.rarity).toBe("rare");
+  expect(unwrap(await repo.list()).movies[0]?.tags).toEqual(["быт"]);
+  expect(unwrap(await repo.list()).movies[0]?.rarity).toBe("rare");
+});
+
 it("rejects a score outside 1 to 10", async () => {
   const repo = new MemoryRepo([film("Комедия", 2001, false, [])]);
   const movie = unwrap(await repo.list()).movies[0];
@@ -1167,12 +1184,12 @@ class MemoryRepo implements MovieRepository {
     return ok(true);
   }
 
-  async setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+  async setRating(id: MovieId, score: number | null): Promise<Result<Movie>> {
     const movie = this.movies.find((item) => item.id.asStr() === id.asStr());
     if (movie === undefined) {
       return { ok: false, error: { kind: "movie_not_found" } };
     }
-    movie.tags = replaceScore(movie.tags, score);
+    movie.tags = score === null ? dropScore(movie.tags) : replaceScore(movie.tags, score);
     return ok(cloneMovie(movie));
   }
 

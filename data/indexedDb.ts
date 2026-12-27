@@ -48,7 +48,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     return this.enqueue(() => this.removeNow(id));
   }
 
-  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+  setRating(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.enqueue(() => this.setRatingNow(id, score));
   }
 
@@ -322,7 +322,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     }
   }
 
-  private async setRatingNow(id: MovieId, score: number): Promise<Result<Movie>> {
+  private async setRatingNow(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.rewrite(id, (text) => withRating(text, score));
   }
 

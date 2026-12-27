@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, ClearLibrary, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetRarity, SetWatched, type Result } from "../domain/index";
+import { AddMovie, ClearLibrary, ClearRating, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetRarity, SetWatched, type Result } from "../domain/index";
 import type { LibraryDocument } from "../domain/archive";
 import { IndexedDbMovieRepository } from "./indexedDb";
 
@@ -460,6 +460,20 @@ rarity: mythic
   expect(clearedValue.poster).toBe("handmade");
   expect(clearedValue.tags).toEqual(["7/10", "быт"]);
   expect(again.text).toContain("Заметка остаётся.");
+
+  const unrated = unwrap(await new ClearRating(repo).execute(movie.id));
+  expect(unrated.tags).toEqual(["быт"]);
+  const unratedStored = unwrap(await repo.readAll()).find((document) => document.name === name);
+  if (unratedStored === undefined) {
+    throw new Error("missing file");
+  }
+  const unratedValue = parse(unratedStored.text.split("---")[1]);
+  if (!isRecord(unratedValue)) {
+    throw new Error("frontmatter");
+  }
+  expect(unratedValue.poster).toBe("handmade");
+  expect(unratedValue.tags).toEqual(["быт"]);
+  expect(unratedStored.text).toContain("Заметка остаётся.");
 });
 
 it("reads a random rarity as the stored mode", async () => {

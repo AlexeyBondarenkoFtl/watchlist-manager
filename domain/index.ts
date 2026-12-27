@@ -12,7 +12,7 @@ export { FillMissingAlternativePosters } from "./fillMissingAlternativePosters";
 export { ListMovies } from "./listMovies";
 export type { CatalogQuery, MovieCatalog, Sort, SortKey } from "./listMovies";
 export { MovieId } from "./movie";
-export { hasRating, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
+export { dropScore, hasRating, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
 export type { Movie, MovieRevision, NewMovie } from "./movie";
 export type {
   FanartAccess,
@@ -27,6 +27,7 @@ export type {
 } from "./movieSearch";
 export { PickRandomMovie } from "./pickRandom";
 export type { IndexPicker, RandomQuery } from "./pickRandom";
+export { ClearRating } from "./clearRating";
 export { RateMovie } from "./rateMovie";
 export { ReviseMovie } from "./reviseMovie";
 export { SetRarity } from "./setRarity";

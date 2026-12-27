@@ -109,7 +109,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     });
   }
 
-  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+  setRating(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.enqueue(() => this.afterWrite(this.local.setRating(id, score), () => id.asStr()));
   }
 
