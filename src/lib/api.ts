@@ -3,6 +3,7 @@ import {
   beginDropboxConnect,
   chooseDropboxLibrary,
   clearLibrary,
+  clearRating as dropRating,
   deleteMovie,
   disconnectDropbox,
   dropboxStatus,
@@ -121,6 +122,7 @@ export const api = {
     unwrap(reviseMovie(id, revision)),
   setWatched: (id: string, watched: boolean) => unwrap(setWatched(id, watched)),
   rateMovie: (id: string, score: number) => unwrap(saveRating(id, score)),
+  clearRating: (id: string) => unwrap(dropRating(id)),
   setRarity: (id: string, rarity: Rarity | null) => unwrap(saveRarity(id, rarity)),
   randomMovie: (pick: RandomPick) => unwrap(randomMovie(pick)),
   prepareImport: (

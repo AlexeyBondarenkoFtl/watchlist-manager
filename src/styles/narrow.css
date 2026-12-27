@@ -385,6 +385,11 @@
     height: 44px;
   }
 
+  .rate-clear {
+    width: 36px;
+    height: 36px;
+  }
+
   .rarity-key .rarity-mark {
     width: 18px;
     height: 18px;

@@ -338,13 +338,46 @@
   margin-inline: auto;
 }
 
+.rate-keys {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .score-switch,
 .rarity-switch {
   display: flex;
+  flex: 1 1 auto;
   gap: 4px;
   min-width: 0;
   container-type: inline-size;
   --key: calc((100cqi - 9 * 4px) / 10);
+}
+
+.rate-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: #6d2c28;
+  color: #fff;
+}
+
+.rate-clear .icon {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+.rate-clear:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .score-key,
