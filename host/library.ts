@@ -21,10 +21,7 @@ import {
   ClearRating,
   DeleteMovie,
   FillMissingAlternativePosters,
-  FillMissingImdbIds,
-  FillMissingKinopoiskUrls,
   FillMissingMovieData,
-  FillMissingPosters,
   ImportLibrary,
   ListMovies,
   PickRandomMovie,
@@ -185,17 +182,6 @@ export async function searchKinopoisk(
     return coded(search);
   }
   return coded(await search.value.search(title, year));
-}
-
-export async function fillMissingPosters(
-  progress: (report: PosterProgress) => void,
-  signal?: AbortSignal,
-): Promise<Answer<PosterProgress>> {
-  const search = await kinopoiskSearch(signal);
-  if (!search.ok) {
-    return coded(search);
-  }
-  return coded(await new FillMissingPosters(repository, search.value).execute(progress, signal));
 }
 
 export async function fillMissingMovieData(
@@ -365,28 +351,6 @@ async function fanartLookup(signal?: AbortSignal): Promise<Result<AlternativePos
       return found;
     },
   });
-}
-
-export async function fillMissingImdbIds(
-  progress: (report: PosterProgress) => void,
-  signal?: AbortSignal,
-): Promise<Answer<PosterProgress>> {
-  const lookup = await kinopoiskLookup(signal);
-  if (!lookup.ok) {
-    return coded(lookup);
-  }
-  return coded(await new FillMissingImdbIds(repository, lookup.value).execute(progress, signal));
-}
-
-export async function fillMissingKinopoiskUrls(
-  progress: (report: PosterProgress) => void,
-  signal?: AbortSignal,
-): Promise<Answer<PosterProgress>> {
-  const lookup = await kinopoiskUrlLookup(signal);
-  if (!lookup.ok) {
-    return coded(lookup);
-  }
-  return coded(await new FillMissingKinopoiskUrls(repository, lookup.value).execute(progress, signal));
 }
 
 export async function fillMissingAlternativePosters(

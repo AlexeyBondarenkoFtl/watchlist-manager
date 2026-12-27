@@ -9,10 +9,7 @@ import {
   dropboxStatus,
   exportLibrary,
   fillMissingAlternativePosters,
-  fillMissingImdbIds,
-  fillMissingKinopoiskUrls,
   fillMissingMovieData,
-  fillMissingPosters,
   fanartStatus,
   finishDropboxConnect,
   importLibrary,
@@ -99,12 +96,6 @@ async function unwrap<T>(answer: Promise<Answer<T>>): Promise<T> {
 export const api = {
   kinopoiskStatus: () => unwrap(kinopoiskStatus()),
   saveKinopoiskKey: (key: string | null) => unwrap(saveKinopoiskKey(key)),
-  fillMissingPosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
-    unwrap(fillMissingPosters(progress, signal)),
-  fillMissingImdbIds: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
-    unwrap(fillMissingImdbIds(progress, signal)),
-  fillMissingKinopoiskUrls: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
-    unwrap(fillMissingKinopoiskUrls(progress, signal)),
   fillMissingMovieData: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingMovieData(progress, signal)),
   fillMissingAlternativePosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>

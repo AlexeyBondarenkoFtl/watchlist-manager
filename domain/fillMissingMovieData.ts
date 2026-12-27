@@ -1,7 +1,13 @@
 import { ok, type Result } from "./error";
 import type { MovieDataLookup } from "./movieSearch";
 import type { MovieRepository } from "./repository";
-import type { PosterProgress } from "./fillMissingPosters";
+
+export type PosterProgress = {
+  total: number;
+  added: number;
+  skipped: number;
+  failed: number;
+};
 
 export class FillMissingMovieData {
   constructor(private readonly repo: MovieRepository, private readonly lookup: MovieDataLookup) {}
