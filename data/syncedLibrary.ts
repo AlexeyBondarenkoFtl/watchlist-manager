@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
-import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
+import type { FanartAccess, FanartSettings, KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import type { Movie, MovieId, MovieRevision, NewMovie } from "../domain/movie";
 import type { Rarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
@@ -23,7 +23,7 @@ import { allocateFileName } from "./markdown";
 import {
   parseSettingsDocument,
   renderSettingsDocument,
-  sameKinopoisk,
+  sameSettings,
 } from "./settingsDocument";
 import {
   SyncStore,
@@ -59,7 +59,7 @@ export type SyncReport = {
   settingsChanged: boolean;
 };
 
-export class SyncedMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings {
+export class SyncedMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings, FanartSettings {
   private tail: Promise<void> = Promise.resolve();
   private applyingRemote = false;
   private watchStop: AbortController | null = null;
@@ -109,7 +109,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     });
   }
 
-  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+  setRating(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.enqueue(() => this.afterWrite(this.local.setRating(id, score), () => id.asStr()));
   }
 
@@ -120,6 +120,36 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
     return this.enqueue(async () => {
       const filled = await this.local.fillPoster(movie, url);
+      if (filled.ok && filled.value) {
+        await this.noteDirty(movie.id.asStr());
+      }
+      return filled;
+    });
+  }
+
+  fillImdbId(movie: Movie, imdbId: string): Promise<Result<boolean>> {
+    return this.enqueue(async () => {
+      const filled = await this.local.fillImdbId(movie, imdbId);
+      if (filled.ok && filled.value) {
+        await this.noteDirty(movie.id.asStr());
+      }
+      return filled;
+    });
+  }
+
+  fillKinopoiskUrl(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(async () => {
+      const filled = await this.local.fillKinopoiskUrl(movie, url);
+      if (filled.ok && filled.value) {
+        await this.noteDirty(movie.id.asStr());
+      }
+      return filled;
+    });
+  }
+
+  fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(async () => {
+      const filled = await this.local.fillAlternativePoster(movie, url);
       if (filled.ok && filled.value) {
         await this.noteDirty(movie.id.asStr());
       }
@@ -160,6 +190,21 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   saveAccess(access: KinopoiskAccess | null): Promise<Result<void>> {
     return this.enqueue(async () => {
       const saved = await this.local.saveAccess(access);
+      if (!saved.ok) {
+        return saved;
+      }
+      await this.noteDirty(SETTINGS_FILE);
+      return saved;
+    });
+  }
+
+  readFanart(): Promise<Result<FanartAccess | null>> {
+    return this.enqueue(() => this.local.readFanart());
+  }
+
+  saveFanart(access: FanartAccess | null): Promise<Result<void>> {
+    return this.enqueue(async () => {
+      const saved = await this.local.saveFanart(access);
       if (!saved.ok) {
         return saved;
       }
@@ -637,12 +682,12 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     if (state.conflicts[SETTINGS_FILE] !== undefined) {
       return ok(undefined);
     }
-    const local = await this.local.readAccess();
+    const local = await this.localSettings();
     if (!local.ok) {
       return local;
     }
-    const localText = renderSettingsDocument(null, local.value);
-    const localEmpty = local.value === null;
+    const localText = renderSettingsDocument(null, local.value.kinopoisk, local.value.fanart);
+    const localEmpty = local.value.kinopoisk === null && local.value.fanart === null;
     const synced = state.files[SETTINGS_FILE];
     if (remote === null) {
       if (localEmpty) {
@@ -676,27 +721,28 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     if (remoteDoc === null) {
       return ok(undefined);
     }
-    if (sameKinopoisk(local.value, remoteDoc.kinopoisk) && (localEmpty ? downloaded.value.text.trim() === "{}" || remoteDoc.kinopoisk === null : true)) {
-      if (sameKinopoisk(local.value, remoteDoc.kinopoisk)) {
+    const remoteEmpty = remoteDoc.kinopoisk === null && remoteDoc.fanart === null;
+    if (sameSettings(local.value, remoteDoc) && (localEmpty ? downloaded.value.text.trim() === "{}" || remoteEmpty : true)) {
+      if (sameSettings(local.value, remoteDoc)) {
         state.files[SETTINGS_FILE] = {
           rev: downloaded.value.file.rev,
           contentHash: downloaded.value.file.contentHash,
         };
         state.dirty = state.dirty.filter((item) => item !== SETTINGS_FILE);
-        if (!localEmpty || remoteDoc.kinopoisk === null) {
+        if (!localEmpty || remoteEmpty) {
           return ok(undefined);
         }
       }
     }
-    if (sameKinopoisk(local.value, remoteDoc.kinopoisk)) {
+    if (sameSettings(local.value, remoteDoc)) {
       state.files[SETTINGS_FILE] = {
         rev: downloaded.value.file.rev,
         contentHash: downloaded.value.file.contentHash,
       };
       return ok(undefined);
     }
-    if (localEmpty && remoteDoc.kinopoisk !== null) {
-      const saved = await this.local.saveAccess(remoteDoc.kinopoisk);
+    if (localEmpty && !remoteEmpty) {
+      const saved = await this.saveLocalSettings(remoteDoc.kinopoisk, remoteDoc.fanart);
       if (!saved.ok) {
         return saved;
       }
@@ -706,9 +752,9 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       };
       return ok(undefined);
     }
-    if (!localEmpty && remoteDoc.kinopoisk === null && synced === undefined) {
+    if (!localEmpty && remoteEmpty && synced === undefined) {
       const uploaded = await this.pushSettings(
-        renderSettingsDocument(remoteDoc, local.value),
+        renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart),
         { kind: "update", rev: downloaded.value.file.rev },
       );
       if (!uploaded.ok) {
@@ -720,14 +766,14 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       return ok(undefined);
     }
     const localHash = await contentHash(localText);
-    const localDirty = synced === undefined ? !localEmpty : localHash !== synced.contentHash && !sameKinopoisk(local.value, remoteDoc.kinopoisk);
+    const localDirty = synced === undefined ? !localEmpty : localHash !== synced.contentHash && !sameSettings(local.value, remoteDoc);
     const remoteDirty = synced === undefined ? true : downloaded.value.file.rev !== synced.rev;
-    if ((synced !== undefined && localDirty && remoteDirty) || (synced === undefined && !localEmpty && remoteDoc.kinopoisk !== null)) {
+    if ((synced !== undefined && localDirty && remoteDirty) || (synced === undefined && !localEmpty && !remoteEmpty)) {
       this.recordSettingsConflict(state, localText, downloaded.value);
       return ok(undefined);
     }
     if (remoteDirty || synced === undefined) {
-      const saved = await this.local.saveAccess(remoteDoc.kinopoisk);
+      const saved = await this.saveLocalSettings(remoteDoc.kinopoisk, remoteDoc.fanart);
       if (!saved.ok) {
         return saved;
       }
@@ -738,7 +784,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       return ok(undefined);
     }
     const uploaded = await this.pushSettings(
-      renderSettingsDocument(remoteDoc, local.value),
+      renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart),
       { kind: "update", rev: downloaded.value.file.rev },
     );
     if (!uploaded.ok) {
@@ -946,7 +992,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   ): Promise<Result<void>> {
     if (choice === "remote") {
       const parsed = conflict.remoteText === null ? null : parseSettingsDocument(conflict.remoteText);
-      const saved = await this.local.saveAccess(parsed?.kinopoisk ?? null);
+      const saved = await this.saveLocalSettings(parsed?.kinopoisk ?? null, parsed?.fanart ?? null);
       if (!saved.ok) {
         return saved;
       }
@@ -955,12 +1001,12 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       }
       return ok(undefined);
     }
-    const local = await this.local.readAccess();
+    const local = await this.localSettings();
     if (!local.ok) {
       return local;
     }
     const remoteDoc = conflict.remoteText === null ? null : parseSettingsDocument(conflict.remoteText);
-    const text = renderSettingsDocument(remoteDoc, local.value);
+    const text = renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart);
     const mode: UploadMode =
       conflict.remoteRev === null ? { kind: "add" } : { kind: "overwrite" };
     const uploaded = await this.pushSettings(text, mode);
@@ -1120,7 +1166,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     if (!movies.ok) {
       return movies;
     }
-    const settings = await this.local.readAccess();
+    const settings = await this.localSettings();
     if (!settings.ok) {
       return settings;
     }
@@ -1128,6 +1174,31 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       movies: JSON.stringify(movies.value.map((document) => [document.name, document.text]).sort()),
       settings: JSON.stringify(settings.value),
     });
+  }
+
+  private async localSettings(): Promise<
+    Result<{ kinopoisk: KinopoiskAccess | null; fanart: FanartAccess | null }>
+  > {
+    const kinopoisk = await this.local.readAccess();
+    if (!kinopoisk.ok) {
+      return kinopoisk;
+    }
+    const fanart = await this.local.readFanart();
+    if (!fanart.ok) {
+      return fanart;
+    }
+    return ok({ kinopoisk: kinopoisk.value, fanart: fanart.value });
+  }
+
+  private async saveLocalSettings(
+    kinopoisk: KinopoiskAccess | null,
+    fanart: FanartAccess | null,
+  ): Promise<Result<void>> {
+    const savedKey = await this.local.saveAccess(kinopoisk);
+    if (!savedKey.ok) {
+      return savedKey;
+    }
+    return this.local.saveFanart(fanart);
   }
 
   private async reportSince(before: { movies: string; settings: string }): Promise<Result<SyncReport>> {

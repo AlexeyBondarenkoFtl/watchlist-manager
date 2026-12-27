@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import SquareStar from "@lucide/svelte/icons/square-star";
@@ -20,6 +21,7 @@
     onrevised,
     ondeleted,
     onrate,
+    alternativePosters = false,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
@@ -28,6 +30,7 @@
     onrevised: (movie: Movie) => void;
     ondeleted: (movie: Movie) => void;
     onrate?: (movie: Movie) => void;
+    alternativePosters?: boolean;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -689,6 +692,12 @@
             Оценить
           </button>
         {/if}
+        {#if held.kinopoiskUrl}
+          <a class="ghost inspect-kinopoisk" href={held.kinopoiskUrl} target="_blank" rel="noreferrer">
+            <Clapperboard class="icon" aria-hidden="true" />
+            Кинопоиск
+          </a>
+        {/if}
         <button
           class="inspect-delete"
           class:is-holding={holding}
@@ -827,7 +836,7 @@
       style:transform
       bind:this={flight}
     >
-      <MovieCard movie={held} flippable {flipped} {turns} />
+      <MovieCard movie={held} flippable {flipped} {turns} {alternativePosters} />
     </div>
   {/if}
 </dialog>

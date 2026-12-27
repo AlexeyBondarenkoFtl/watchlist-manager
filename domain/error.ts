@@ -7,6 +7,9 @@ export type DomainError =
   | { kind: "kinopoisk_quota" }
   | { kind: "kinopoisk_limit" }
   | { kind: "kinopoisk_unavailable" }
+  | { kind: "fanart_key" }
+  | { kind: "fanart_limit" }
+  | { kind: "fanart_unavailable" }
   | { kind: "dropbox_auth" }
   | { kind: "dropbox_unavailable" }
   | { kind: "io" };

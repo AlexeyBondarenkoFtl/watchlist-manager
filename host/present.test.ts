@@ -12,6 +12,9 @@ it("maps each domain refusal to its code", () => {
   expect(errorCode({ kind: "kinopoisk_quota" })).toBe("kinopoisk_quota");
   expect(errorCode({ kind: "kinopoisk_limit" })).toBe("kinopoisk_limit");
   expect(errorCode({ kind: "kinopoisk_unavailable" })).toBe("kinopoisk_unavailable");
+  expect(errorCode({ kind: "fanart_key" })).toBe("fanart_key");
+  expect(errorCode({ kind: "fanart_limit" })).toBe("fanart_limit");
+  expect(errorCode({ kind: "fanart_unavailable" })).toBe("fanart_unavailable");
   expect(errorCode({ kind: "dropbox_auth" })).toBe("dropbox_auth");
   expect(errorCode({ kind: "dropbox_unavailable" })).toBe("dropbox_unavailable");
   expect(errorCode({ kind: "io" })).toBe("io");
@@ -60,8 +63,16 @@ it("keeps a chosen rarity and ignores the hash", () => {
     tags: ["3/10"],
     rarity: "secret_rare",
     posterUrl: "https://example.org/cover.jpg",
+    imdbId: "tt0137523",
+    kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
+    alternativePosterUrl: "https://assets.fanart.tv/fanart/movies/550/movieposter/fight-club.jpg",
   });
   expect(movie.posterUrl).toBe("https://example.org/cover.jpg");
+  expect(movie.imdbId).toBe("tt0137523");
+  expect(movie.kinopoiskUrl).toBe("https://www.kinopoisk.ru/film/301/");
+  expect(movie.alternativePosterUrl).toBe(
+    "https://assets.fanart.tv/fanart/movies/550/movieposter/fight-club.jpg",
+  );
   expect(movie.rarity).toBe("secret_rare");
   expect(movie.source).toBe("chosen");
   expect(movie.pattern).toBe(cardFace("Белый", 2000).pattern);

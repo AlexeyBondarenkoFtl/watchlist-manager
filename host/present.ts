@@ -15,6 +15,9 @@ export type MovieBody = {
   title: string;
   year: number | null;
   posterUrl?: string;
+  imdbId?: string;
+  kinopoiskUrl?: string;
+  alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
   /** The face on the card. Null is the plain card. */
@@ -48,6 +51,9 @@ export function errorCode(error: DomainError): string {
     case "kinopoisk_quota":
     case "kinopoisk_limit":
     case "kinopoisk_unavailable":
+    case "fanart_key":
+    case "fanart_limit":
+    case "fanart_unavailable":
     case "dropbox_auth":
     case "dropbox_unavailable":
       return error.kind;
@@ -64,6 +70,9 @@ export function presentMovie(movie: Movie): MovieBody {
     title: movie.title,
     year: movie.year,
     posterUrl: movie.posterUrl,
+    imdbId: movie.imdbId,
+    kinopoiskUrl: movie.kinopoiskUrl,
+    alternativePosterUrl: movie.alternativePosterUrl,
     watched: movie.watched,
     tags: movie.tags,
     rarity: face.rarity,

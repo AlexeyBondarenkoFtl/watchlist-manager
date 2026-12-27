@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "../domain/error";
 import type { LibraryArchive, LibraryDocument } from "../domain/archive";
-import type { KinopoiskAccess, KinopoiskSettings } from "../domain/index";
+import type { FanartAccess, FanartSettings, KinopoiskAccess, KinopoiskSettings } from "../domain/index";
 import { MovieId, type Movie, type MovieRevision, type NewMovie } from "../domain/movie";
 import type { Rarity } from "../domain/rarity";
 import type { MovieList, MovieRepository } from "../domain/repository";
@@ -8,6 +8,9 @@ import {
   allocateFileName,
   parseMovie,
   renderMovie,
+  withAlternativePoster,
+  withImdbId,
+  withKinopoiskUrl,
   withPoster,
   withRating,
   withRarity,
@@ -19,7 +22,7 @@ const DATABASE = "watchlist";
 const STORE = "documents";
 const SETTINGS = "settings";
 
-export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings {
+export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings, FanartSettings {
   private opened: Promise<IDBDatabase> | null = null;
   private tail: Promise<void> = Promise.resolve();
 
@@ -45,7 +48,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     return this.enqueue(() => this.removeNow(id));
   }
 
-  setRating(id: MovieId, score: number): Promise<Result<Movie>> {
+  setRating(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.enqueue(() => this.setRatingNow(id, score));
   }
 
@@ -55,6 +58,18 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
 
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>> {
     return this.enqueue(() => this.fillPosterNow(movie, url));
+  }
+
+  fillImdbId(movie: Movie, imdbId: string): Promise<Result<boolean>> {
+    return this.enqueue(() => this.fillImdbIdNow(movie, imdbId));
+  }
+
+  fillKinopoiskUrl(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(() => this.fillKinopoiskUrlNow(movie, url));
+  }
+
+  fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.enqueue(() => this.fillAlternativePosterNow(movie, url));
   }
 
   replace(documents: LibraryDocument[]): Promise<Result<void>> {
@@ -95,6 +110,42 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         const current: KinopoiskAccess | undefined = await requestToPromise(store.get("kinopoisk"));
         if (current?.key === access.key) {
           store.put(access, "kinopoisk");
+        }
+      }
+      await transactionDone(tx);
+      return ok(undefined);
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  async readFanart(): Promise<Result<FanartAccess | null>> {
+    try {
+      const db = await this.database();
+      const tx = db.transaction(SETTINGS, "readonly");
+      const access: FanartAccess | undefined = await requestToPromise(tx.objectStore(SETTINGS).get("fanart"));
+      await transactionDone(tx);
+      return ok(normalizeFanart(access));
+    } catch (caught) {
+      return ioResult(caught);
+    }
+  }
+
+  async saveFanart(access: FanartAccess | null): Promise<Result<void>> {
+    try {
+      const db = await this.database();
+      const tx = db.transaction(SETTINGS, "readwrite");
+      const store = tx.objectStore(SETTINGS);
+      const stored = normalizeFanart(access);
+      if (stored === null) {
+        store.delete("fanart");
+      } else if (stored.valid || stored.key === "") {
+        store.put(stored, "fanart");
+      } else {
+        // A late 401 must not restore a deleted key or disable its replacement.
+        const current: FanartAccess | undefined = await requestToPromise(store.get("fanart"));
+        if (current?.key === stored.key) {
+          store.put({ ...stored, alternativePosters: current.alternativePosters }, "fanart");
         }
       }
       await transactionDone(tx);
@@ -145,6 +196,9 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
         title: movie.title,
         year: movie.year,
         posterUrl: movie.posterUrl,
+        imdbId: movie.imdbId,
+        kinopoiskUrl: movie.kinopoiskUrl,
+        alternativePosterUrl: movie.alternativePosterUrl,
         watched: movie.watched,
         tags: [...movie.tags],
         rarity: null,
@@ -224,6 +278,25 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
   }
 
   private async fillPosterNow(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.fillFieldNow(movie, (text) => withPoster(text, movie, url));
+  }
+
+  private async fillImdbIdNow(movie: Movie, imdbId: string): Promise<Result<boolean>> {
+    return this.fillFieldNow(movie, (text) => withImdbId(text, movie, imdbId));
+  }
+
+  private async fillKinopoiskUrlNow(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.fillFieldNow(movie, (text) => withKinopoiskUrl(text, movie, url));
+  }
+
+  private async fillAlternativePosterNow(movie: Movie, url: string): Promise<Result<boolean>> {
+    return this.fillFieldNow(movie, (text) => withAlternativePoster(text, movie, url));
+  }
+
+  private async fillFieldNow(
+    movie: Movie,
+    edit: (text: string) => Result<string | null>,
+  ): Promise<Result<boolean>> {
     try {
       const name = movie.id.asStr();
       const db = await this.database();
@@ -234,7 +307,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
       if (typeof text !== "string") {
         return ok(false);
       }
-      const updated = withPoster(text, movie, url);
+      const updated = edit(text);
       if (!updated.ok) {
         return updated;
       }
@@ -249,7 +322,7 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     }
   }
 
-  private async setRatingNow(id: MovieId, score: number): Promise<Result<Movie>> {
+  private async setRatingNow(id: MovieId, score: number | null): Promise<Result<Movie>> {
     return this.rewrite(id, (text) => withRating(text, score));
   }
 
@@ -377,6 +450,18 @@ export class IndexedDbMovieRepository implements MovieRepository, LibraryArchive
     });
     return documents;
   }
+}
+
+function normalizeFanart(access: FanartAccess | null | undefined): FanartAccess | null {
+  if (access === null || access === undefined) {
+    return null;
+  }
+  const key = typeof access.key === "string" ? access.key : "";
+  const alternativePosters = access.alternativePosters === true;
+  if (key === "" && !alternativePosters) {
+    return null;
+  }
+  return { key, valid: key !== "" && access.valid !== false, alternativePosters };
 }
 
 /** The id is a file name. Reject anything that would leave the library folder. */

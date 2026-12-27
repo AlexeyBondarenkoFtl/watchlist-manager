@@ -5,6 +5,7 @@ import {
   type ImportProgress,
   type IncomingFile,
 } from "../data/incoming";
+import { Fanart } from "../data/fanart";
 import { Kinopoisk } from "../data/kinopoisk";
 import { writeOutgoing, type ExportKind, type ExportPayload } from "../data/outgoing";
 import {
@@ -17,7 +18,11 @@ import {
 import {
   AddMovie,
   ClearLibrary,
+  ClearRating,
   DeleteMovie,
+  FillMissingAlternativePosters,
+  FillMissingImdbIds,
+  FillMissingKinopoiskUrls,
   FillMissingPosters,
   ImportLibrary,
   ListMovies,
@@ -41,6 +46,10 @@ import {
   type Result,
   type SortKey,
   type StoredRarity,
+  type AlternativePosterLookup,
+  type FanartSettings,
+  type ImdbLookup,
+  type KinopoiskUrlLookup,
   type KinopoiskSettings,
 } from "../domain/index";
 import {
@@ -73,8 +82,13 @@ class RandPicker implements IndexPicker {
 const repository = new SyncedMovieRepository();
 const random = new RandPicker();
 const settings: KinopoiskSettings = repository;
+const fanartSettings: FanartSettings = repository;
 
 export type KinopoiskStatus = "off" | "connected" | "invalid";
+export type FanartStatus = {
+  status: KinopoiskStatus;
+  alternativePosters: boolean;
+};
 export type { ConflictChoice, DropboxLink, LibraryChoice, MovieSuggestion, PosterProgress, SyncReport };
 
 export async function dropboxStatus(): Promise<Answer<DropboxLink>> {
@@ -173,12 +187,180 @@ export async function searchKinopoisk(
 
 export async function fillMissingPosters(
   progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
 ): Promise<Answer<PosterProgress>> {
-  const search = await kinopoiskSearch();
+  const search = await kinopoiskSearch(signal);
   if (!search.ok) {
     return coded(search);
   }
-  return coded(await new FillMissingPosters(repository, search.value).execute(progress));
+  return coded(await new FillMissingPosters(repository, search.value).execute(progress, signal));
+}
+
+export async function fanartStatus(): Promise<Answer<FanartStatus>> {
+  const access = await fanartSettings.readFanart();
+  if (!access.ok) {
+    return coded(access);
+  }
+  const value = access.value;
+  const status: KinopoiskStatus =
+    value === null || value.key === "" ? "off" : value.valid ? "connected" : "invalid";
+  return { ok: true, value: { status, alternativePosters: value?.alternativePosters === true } };
+}
+
+export async function saveFanartKey(key: string | null): Promise<Answer<void>> {
+  const current = await fanartSettings.readFanart();
+  if (!current.ok) {
+    return coded(current);
+  }
+  const alternativePosters = current.value?.alternativePosters === true;
+  if (key === null) {
+    return coded(
+      await fanartSettings.saveFanart(
+        alternativePosters ? { key: "", valid: false, alternativePosters: true } : null,
+      ),
+    );
+  }
+  const kinopoisk = await settings.readAccess();
+  if (!kinopoisk.ok) {
+    return coded(kinopoisk);
+  }
+  if (!kinopoisk.value?.valid) {
+    return { ok: false, code: "fanart_needs_kinopoisk" };
+  }
+  const checked = await new Fanart(key).validate();
+  if (!checked.ok) {
+    return coded(checked);
+  }
+  return coded(await fanartSettings.saveFanart({ key, valid: true, alternativePosters }));
+}
+
+export async function saveAlternativePosters(alternativePosters: boolean): Promise<Answer<void>> {
+  const current = await fanartSettings.readFanart();
+  if (!current.ok) {
+    return coded(current);
+  }
+  const key = current.value?.key ?? "";
+  const valid = current.value?.valid === true;
+  if (key === "" && !alternativePosters) {
+    return coded(await fanartSettings.saveFanart(null));
+  }
+  return coded(await fanartSettings.saveFanart({ key, valid, alternativePosters }));
+}
+
+async function kinopoiskLookup(signal?: AbortSignal): Promise<Result<ImdbLookup>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const key = access.value.key;
+  const kinopoisk = new Kinopoisk(key, signal);
+  return ok<ImdbLookup>({
+    async findImdbId(title, year) {
+      const found = await kinopoisk.findImdbId(title, year);
+      if (!found.ok && found.error.kind === "kinopoisk_key") {
+        const saved = await settings.saveAccess({ key, valid: false });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
+async function kinopoiskUrlLookup(signal?: AbortSignal): Promise<Result<KinopoiskUrlLookup>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const key = access.value.key;
+  const kinopoisk = new Kinopoisk(key, signal);
+  return ok<KinopoiskUrlLookup>({
+    async findKinopoiskUrl(title, year) {
+      const found = await kinopoisk.findKinopoiskUrl(title, year);
+      if (!found.ok && found.error.kind === "kinopoisk_key") {
+        const saved = await settings.saveAccess({ key, valid: false });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
+async function fanartLookup(signal?: AbortSignal): Promise<Result<AlternativePosterLookup>> {
+  const kinopoisk = await settings.readAccess();
+  if (!kinopoisk.ok) {
+    return kinopoisk;
+  }
+  if (!kinopoisk.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const access = await fanartSettings.readFanart();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid || access.value.key === "") {
+    return err({ kind: "fanart_key" });
+  }
+  const key = access.value.key;
+  const fanart = new Fanart(key, signal);
+  return ok<AlternativePosterLookup>({
+    async posterFor(imdbId) {
+      const found = await fanart.posterFor(imdbId);
+      if (!found.ok && found.error.kind === "fanart_key") {
+        const saved = await fanartSettings.saveFanart({
+          key,
+          valid: false,
+          alternativePosters: access.value?.alternativePosters === true,
+        });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
+export async function fillMissingImdbIds(
+  progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
+): Promise<Answer<PosterProgress>> {
+  const lookup = await kinopoiskLookup(signal);
+  if (!lookup.ok) {
+    return coded(lookup);
+  }
+  return coded(await new FillMissingImdbIds(repository, lookup.value).execute(progress, signal));
+}
+
+export async function fillMissingKinopoiskUrls(
+  progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
+): Promise<Answer<PosterProgress>> {
+  const lookup = await kinopoiskUrlLookup(signal);
+  if (!lookup.ok) {
+    return coded(lookup);
+  }
+  return coded(await new FillMissingKinopoiskUrls(repository, lookup.value).execute(progress, signal));
+}
+
+export async function fillMissingAlternativePosters(
+  progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
+): Promise<Answer<PosterProgress>> {
+  const lookup = await fanartLookup(signal);
+  if (!lookup.ok) {
+    return coded(lookup);
+  }
+  return coded(await new FillMissingAlternativePosters(repository, lookup.value).execute(progress, signal));
 }
 
 export type MovieFilters = {
@@ -209,8 +391,45 @@ export async function listMovies(
   return coded(ok(presentList(listed.value)));
 }
 
-export async function addMovie(draft: NewMovie): Promise<Answer<MovieBody>> {
-  const saved = await new AddMovie(repository).execute(draft);
+export async function addMovie(
+  draft: NewMovie,
+  suggestion?: { title: string; year: number | null; imdbId?: string; kinopoiskUrl?: string },
+): Promise<Answer<MovieBody>> {
+  let imdbId = draft.imdbId;
+  let kinopoiskUrl = draft.kinopoiskUrl;
+  let alternativePosterUrl = draft.alternativePosterUrl;
+  if (suggestion) {
+    imdbId = suggestion.imdbId ?? imdbId;
+    kinopoiskUrl = suggestion.kinopoiskUrl ?? kinopoiskUrl;
+    if (!imdbId) {
+      const lookup = await kinopoiskLookup();
+      if (lookup.ok) {
+        const found = await lookup.value.findImdbId(suggestion.title, suggestion.year);
+        if (found.ok && found.value) {
+          imdbId = found.value;
+        }
+      }
+    }
+    if (!kinopoiskUrl) {
+      const lookup = await kinopoiskUrlLookup();
+      if (lookup.ok) {
+        const found = await lookup.value.findKinopoiskUrl(suggestion.title, suggestion.year);
+        if (found.ok && found.value) {
+          kinopoiskUrl = found.value;
+        }
+      }
+    }
+    if (imdbId && !alternativePosterUrl) {
+      const lookup = await fanartLookup();
+      if (lookup.ok) {
+        const found = await lookup.value.posterFor(imdbId);
+        if (found.ok && found.value) {
+          alternativePosterUrl = found.value;
+        }
+      }
+    }
+  }
+  const saved = await new AddMovie(repository).execute({ ...draft, imdbId, kinopoiskUrl, alternativePosterUrl });
   if (!saved.ok) {
     return coded(saved);
   }
@@ -243,6 +462,14 @@ export async function setWatched(id: string, watched: boolean): Promise<Answer<M
 
 export async function rateMovie(id: string, score: number): Promise<Answer<MovieBody>> {
   const updated = await new RateMovie(repository).execute(movieId(id), score);
+  if (!updated.ok) {
+    return coded(updated);
+  }
+  return coded(ok(presentMovie(updated.value)));
+}
+
+export async function clearRating(id: string): Promise<Answer<MovieBody>> {
+  const updated = await new ClearRating(repository).execute(movieId(id));
   if (!updated.ok) {
     return coded(updated);
   }

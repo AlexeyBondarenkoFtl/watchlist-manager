@@ -33,6 +33,7 @@
     onplace,
     onleave,
     active = true,
+    alternativePosters = false,
   }: {
     generation: number;
     revision: number;
@@ -48,6 +49,7 @@
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
     active?: boolean;
+    alternativePosters?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -270,7 +272,7 @@
             data-id={movie.id}
             onclick={(event) => open(movie, event)}
           >
-            <MovieCard {movie} />
+            <MovieCard {movie} {alternativePosters} />
             <span class="card-title">{movie.title}</span>
           </button>
         {/each}
@@ -294,4 +296,5 @@
   onrevised={adopt}
   ondeleted={forget}
   {onrate}
+  {alternativePosters}
 />

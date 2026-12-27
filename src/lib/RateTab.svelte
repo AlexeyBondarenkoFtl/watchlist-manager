@@ -24,6 +24,7 @@
     rateStamp = 0,
     onplace,
     onleave,
+    alternativePosters = false,
   }: {
     generation: number;
     shown?: boolean;
@@ -32,6 +33,7 @@
     rateStamp?: number;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
+    alternativePosters?: boolean;
   } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -567,6 +569,24 @@
     void persistRarity();
   }
 
+  function clearScore() {
+    if (selected === null || score === null) {
+      return;
+    }
+    score = null;
+    syncFace();
+    void persistClearScore();
+  }
+
+  function clearRarity() {
+    if (selected === null || chosen === null) {
+      return;
+    }
+    chosen = null;
+    syncFace();
+    void persistRarity();
+  }
+
   async function roll() {
     if (busy) {
       return;
@@ -618,13 +638,20 @@
     await saveMovie(() => api.rateMovie(movie.id, picked));
   }
 
-  async function persistRarity() {
+  async function persistClearScore() {
     const movie = selected;
-    const picked = chosen;
-    if (movie === null || picked === null) {
+    if (movie === null || score !== null) {
       return;
     }
-    await saveMovie(() => api.setRarity(movie.id, picked));
+    await saveMovie(() => api.clearRating(movie.id));
+  }
+
+  async function persistRarity() {
+    const movie = selected;
+    if (movie === null) {
+      return;
+    }
+    await saveMovie(() => api.setRarity(movie.id, chosen));
   }
 
   async function saveMovie(write: () => Promise<Movie>) {
@@ -865,12 +892,12 @@
             >
               {#if faceA}
                 <div class="rate-face" class:is-back={spin % 2 === 1}>
-                  <MovieCard movie={faceA} />
+                  <MovieCard movie={faceA} {alternativePosters} />
                 </div>
               {/if}
               {#if faceB}
                 <div class="rate-face rate-face-next" class:is-back={spin % 2 === 0}>
-                  <MovieCard movie={faceB} />
+                  <MovieCard movie={faceB} {alternativePosters} />
                 </div>
               {/if}
             </div>
@@ -883,34 +910,56 @@
     {/if}
   </div>
   <div class="rate-controls">
-    <div class="score-switch" role="group" aria-label="Оценка">
-      {#each scores as value (value)}
-        <button
-          class="score-key score-key-{value}"
-          type="button"
-          aria-pressed={score === value}
-          disabled={selected === null}
-          onclick={() => pickScore(value)}
-        >
-          {value}
-        </button>
-      {/each}
+    <div class="rate-keys">
+      <div class="score-switch" role="group" aria-label="Оценка">
+        {#each scores as value (value)}
+          <button
+            class="score-key score-key-{value}"
+            type="button"
+            aria-pressed={score === value}
+            disabled={selected === null}
+            onclick={() => pickScore(value)}
+          >
+            {value}
+          </button>
+        {/each}
+      </div>
+      <button
+        class="rate-clear"
+        type="button"
+        aria-label="Убрать оценку"
+        disabled={selected === null || score === null}
+        onclick={clearScore}
+      >
+        <X class="icon" aria-hidden="true" />
+      </button>
     </div>
-    <div class="rarity-switch" role="group" aria-label="Редкость">
-      {#each bands as band (band.id)}
-        <button
-          class="rarity-key"
-          type="button"
-          data-rarity={band.id}
-          data-tip={band.label}
-          aria-pressed={chosen === band.id}
-          aria-label={band.label}
-          disabled={selected === null}
-          onclick={() => pickRarity(band.id)}
-        >
-          <RarityMark rarity={band.id} />
-        </button>
-      {/each}
+    <div class="rate-keys">
+      <div class="rarity-switch" role="group" aria-label="Редкость">
+        {#each bands as band (band.id)}
+          <button
+            class="rarity-key"
+            type="button"
+            data-rarity={band.id}
+            data-tip={band.label}
+            aria-pressed={chosen === band.id}
+            aria-label={band.label}
+            disabled={selected === null}
+            onclick={() => pickRarity(band.id)}
+          >
+            <RarityMark rarity={band.id} />
+          </button>
+        {/each}
+      </div>
+      <button
+        class="rate-clear"
+        type="button"
+        aria-label="Убрать редкость"
+        disabled={selected === null || chosen === null}
+        onclick={clearRarity}
+      >
+        <X class="icon" aria-hidden="true" />
+      </button>
     </div>
     <p class="rarity-current">{rarityName}</p>
   </div>
@@ -924,5 +973,6 @@
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
+    {alternativePosters}
   />
 </section>

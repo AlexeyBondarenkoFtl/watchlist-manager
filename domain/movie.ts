@@ -22,6 +22,9 @@ export type Movie = {
   title: string;
   year: number | null;
   posterUrl?: string;
+  imdbId?: string;
+  kinopoiskUrl?: string;
+  alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
   /** Absent until a rarity is stored. `random` is a leftover key and shows as a plain card. */
@@ -37,9 +40,24 @@ export type NewMovie = {
   title: string;
   year: number;
   posterUrl?: string;
+  imdbId?: string;
+  kinopoiskUrl?: string;
+  alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
 };
+
+/** IMDb ids are `tt` plus digits. Anything else is not stored. */
+export function imdbIdOf(value: string): string | undefined {
+  const trimmed = value.trim();
+  return /^tt\d+$/i.test(trimmed) ? trimmed.toLowerCase() : undefined;
+}
+
+/** Kinopoisk film pages are `https://www.kinopoisk.ru/film/{digits}/`. Anything else is not stored. */
+export function kinopoiskUrlOf(value: string): string | undefined {
+  const matched = /^https:\/\/www\.kinopoisk\.ru\/film\/(\d+)\/?$/i.exec(value.trim());
+  return matched ? `https://www.kinopoisk.ru/film/${matched[1]}/` : undefined;
+}
 
 /** Title, year, and tags the user edited. The file name and the watched flag stay. */
 export type MovieRevision = {
@@ -137,4 +155,9 @@ export function hasRating(tags: readonly string[]): boolean {
 export function replaceScore(tags: readonly string[], score: number): string[] {
   const rest = tags.filter((tag) => !isRating(canonicalizeTag(tag)));
   return [`${score}/10`, ...rest];
+}
+
+/** Every stored score leaves. Other tags keep their order. */
+export function dropScore(tags: readonly string[]): string[] {
+  return tags.filter((tag) => !isRating(canonicalizeTag(tag)));
 }

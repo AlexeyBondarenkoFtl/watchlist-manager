@@ -6,14 +6,28 @@ export { DeleteMovie } from "./deleteMovie";
 export { err, ok } from "./error";
 export type { DomainError, Result } from "./error";
 export { FillMissingPosters, type PosterProgress } from "./fillMissingPosters";
+export { FillMissingImdbIds } from "./fillMissingImdbIds";
+export { FillMissingKinopoiskUrls } from "./fillMissingKinopoiskUrls";
+export { FillMissingAlternativePosters } from "./fillMissingAlternativePosters";
 export { ListMovies } from "./listMovies";
 export type { CatalogQuery, MovieCatalog, Sort, SortKey } from "./listMovies";
 export { MovieId } from "./movie";
-export { hasRating, replaceScore, scoreOf } from "./movie";
+export { dropScore, hasRating, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
 export type { Movie, MovieRevision, NewMovie } from "./movie";
-export type { KinopoiskAccess, KinopoiskSettings, MovieSearch, MovieSuggestion } from "./movieSearch";
+export type {
+  FanartAccess,
+  FanartSettings,
+  KinopoiskAccess,
+  KinopoiskSettings,
+  MovieSearch,
+  MovieSuggestion,
+  ImdbLookup,
+  KinopoiskUrlLookup,
+  AlternativePosterLookup,
+} from "./movieSearch";
 export { PickRandomMovie } from "./pickRandom";
 export type { IndexPicker, RandomQuery } from "./pickRandom";
+export { ClearRating } from "./clearRating";
 export { RateMovie } from "./rateMovie";
 export { ReviseMovie } from "./reviseMovie";
 export { SetRarity } from "./setRarity";
