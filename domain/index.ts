@@ -5,9 +5,7 @@ export { AddMovie } from "./addMovie";
 export { DeleteMovie } from "./deleteMovie";
 export { err, ok } from "./error";
 export type { DomainError, Result } from "./error";
-export { FillMissingPosters, type PosterProgress } from "./fillMissingPosters";
-export { FillMissingImdbIds } from "./fillMissingImdbIds";
-export { FillMissingKinopoiskUrls } from "./fillMissingKinopoiskUrls";
+export { FillMissingMovieData, type PosterProgress } from "./fillMissingMovieData";
 export { FillMissingAlternativePosters } from "./fillMissingAlternativePosters";
 export { ListMovies } from "./listMovies";
 export type { CatalogQuery, MovieCatalog, Sort, SortKey } from "./listMovies";
@@ -21,6 +19,8 @@ export type {
   KinopoiskSettings,
   MovieSearch,
   MovieSuggestion,
+  MovieData,
+  MovieDataLookup,
   ImdbLookup,
   KinopoiskUrlLookup,
   AlternativePosterLookup,

@@ -104,6 +104,91 @@ it("builds a Kinopoisk page URL from the catalog id", async () => {
   expect(await kinopoisk.findKinopoiskUrl("Нет такого", 1999)).toEqual({ ok: true, value: null });
 });
 
+it("reads IMDb id, poster and Kinopoisk URL from one v2.2 catalog hit", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    calls.push(url);
+    return Response.json({
+      items: [
+        {
+          nameRu: "Матрица",
+          nameOriginal: "The Matrix",
+          year: 1999,
+          kinopoiskId: 301,
+          imdbId: "tt0133093",
+          posterUrl: "http://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+        },
+      ],
+    });
+  });
+  const kinopoisk = new Kinopoisk("test-only");
+  expect(await kinopoisk.findMovieData("Матрица", 1999)).toEqual({
+    ok: true,
+    value: {
+      imdbId: "tt0133093",
+      posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+      kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
+    },
+  });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain("/api/v2.2/films?");
+});
+
+it("reads movie data from the film card when the Kinopoisk URL is already known", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    calls.push(url);
+    return Response.json({
+      kinopoiskId: 301,
+      imdbId: "tt0133093",
+      posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+    });
+  });
+  const kinopoisk = new Kinopoisk("test-only");
+  expect(await kinopoisk.findMovieData("Матрица", 1999, "https://www.kinopoisk.ru/film/301/")).toEqual({
+    ok: true,
+    value: {
+      imdbId: "tt0133093",
+      posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+      kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
+    },
+  });
+  expect(calls).toEqual(["https://kinopoiskapiunofficial.tech/api/v2.2/films/301"]);
+});
+
+it("asks for film details only when the catalog list omits the IMDb id", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    calls.push(url);
+    if (url.includes("/api/v2.2/films/301")) {
+      return Response.json({ kinopoiskId: 301, imdbId: "tt0133093" });
+    }
+    return Response.json({
+      items: [
+        {
+          nameRu: "Матрица",
+          nameOriginal: "The Matrix",
+          year: 1999,
+          kinopoiskId: 301,
+          imdbId: null,
+          posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+        },
+      ],
+    });
+  });
+  const kinopoisk = new Kinopoisk("test-only");
+  expect(await kinopoisk.findMovieData("Матрица", 1999)).toEqual({
+    ok: true,
+    value: {
+      imdbId: "tt0133093",
+      posterUrl: "https://kinopoiskapiunofficial.tech/images/posters/kp/301.jpg",
+      kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
+    },
+  });
+  expect(calls[0]).toContain("/api/v2.2/films?");
+  expect(calls[1]).toContain("/api/v2.2/films/301");
+});
+
 it("does not treat a user cancel as a temporary Kinopoisk failure", async () => {
   const controller = new AbortController();
   controller.abort();

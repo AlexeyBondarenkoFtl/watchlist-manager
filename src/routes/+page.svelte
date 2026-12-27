@@ -532,41 +532,12 @@
     };
     try {
       if (kind === "data" || kind === "all") {
-        fillStage = "imdb";
-        const imdb = await api.fillMissingImdbIds((step) => {
+        fillStage = "data";
+        const data = await api.fillMissingMovieData((step) => {
           showView(viewOf(step));
         }, controller.signal);
-        report = addReports(report, imdb);
+        report = addReports(report, data);
         live = report;
-        if (!controller.signal.aborted) {
-          fillStage = "posters";
-          const posters = await api.fillMissingPosters((step) => {
-            showView({
-              done: fillDone(imdb) + fillDone(step),
-              total: imdb.total + step.total,
-              added: imdb.added + step.added,
-              skipped: imdb.skipped + step.skipped,
-              failed: imdb.failed + step.failed,
-            });
-          }, controller.signal);
-          report = addReports(report, posters);
-          live = report;
-        }
-        if (!controller.signal.aborted) {
-          fillStage = "kinopoisk";
-          const before = report;
-          const urls = await api.fillMissingKinopoiskUrls((step) => {
-            showView({
-              done: fillDone(before) + fillDone(step),
-              total: before.total + step.total,
-              added: before.added + step.added,
-              skipped: before.skipped + step.skipped,
-              failed: before.failed + step.failed,
-            });
-          }, controller.signal);
-          report = addReports(report, urls);
-          live = report;
-        }
       }
       if ((kind === "alternative" || kind === "all") && !controller.signal.aborted && !stopped) {
         fillStage = "alternative";

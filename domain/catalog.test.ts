@@ -4,9 +4,7 @@ import {
   AddMovie,
   DeleteMovie,
   FillMissingAlternativePosters,
-  FillMissingImdbIds,
-  FillMissingKinopoiskUrls,
-  FillMissingPosters,
+  FillMissingMovieData,
   cardFace,
   ClearLibrary,
   ClearRating,
@@ -40,77 +38,66 @@ import {
   type Sort,
 } from "./index";
 
-it("fills only matching missing posters in result order, including notes without a year", async () => {
+it("fills only empty movie data fields from one catalog hit", async () => {
   const repo = new MemoryRepo([
     film("Такси", 1998, false, []),
     film("Alien", null, true, []),
+    {
+      ...film("Частично", 2000, false, []),
+      imdbId: "tt0110912",
+      posterUrl: "https://example.org/keep",
+    },
     film("Пропуск", 2001, true, []),
     film("Ошибка", 2020, false, []),
-    { ...film("Готово", 2022, false, []), posterUrl: "https://example.org/keep" },
+    {
+      ...film("Готово", 2022, false, []),
+      imdbId: "tt0137523",
+      posterUrl: "https://example.org/done",
+      kinopoiskUrl: "https://www.kinopoisk.ru/film/1/",
+    },
   ]);
-  const fill = new FillMissingPosters(repo, {
-    async search(title, year) {
+  const fill = new FillMissingMovieData(repo, {
+    async findMovieData(title) {
       if (title === "Ошибка") {
         return err({ kind: "kinopoisk_unavailable" });
       }
-      if (year === null) {
-        return ok([{ title: "Чужой", originalTitle: "Alien", year: 1979, posterUrl: "https://example.org/alien" }]);
+      if (title === "Пропуск") {
+        return ok(null);
       }
-      return ok([
-        { title: "Такси", year: year + 1, posterUrl: "https://example.org/wrong" },
-        { title: "Такси 2", year, posterUrl: "https://example.org/sequel" },
-        { title: "Такси", year },
-        { title: "ТАКСИ", year, posterUrl: "https://example.org/first" },
-        { title: "Такси", year, posterUrl: "https://example.org/last" },
-      ]);
+      if (title === "Alien") {
+        return ok({
+          imdbId: "tt0078748",
+          posterUrl: "https://example.org/alien",
+          kinopoiskUrl: "https://www.kinopoisk.ru/film/386/",
+        });
+      }
+      if (title === "Частично") {
+        return ok({
+          imdbId: "tt0000001",
+          posterUrl: "https://example.org/other",
+          kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
+        });
+      }
+      return ok({
+        imdbId: "tt0118799",
+        posterUrl: "https://example.org/taxi",
+        kinopoiskUrl: "https://www.kinopoisk.ru/film/342/",
+      });
     },
   });
   const steps: PosterProgress[] = [];
   const report = unwrap(await fill.execute((step) => steps.push(step)));
-  expect(steps.map((step) => step.added + step.skipped + step.failed)).toEqual([0, 1, 2, 3, 4]);
-  expect(report).toEqual({ total: 4, added: 2, skipped: 1, failed: 1 });
-  expect(unwrap(await repo.list()).movies.map((movie) => movie.posterUrl)).toEqual([
-    "https://example.org/first", "https://example.org/alien", undefined, undefined, "https://example.org/keep",
+  expect(steps.map((step) => step.added + step.skipped + step.failed)).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(report).toEqual({ total: 5, added: 3, skipped: 1, failed: 1 });
+  expect(unwrap(await repo.list()).movies.map((movie) => [movie.imdbId, movie.posterUrl, movie.kinopoiskUrl])).toEqual([
+    ["tt0118799", "https://example.org/taxi", "https://www.kinopoisk.ru/film/342/"],
+    ["tt0078748", "https://example.org/alien", "https://www.kinopoisk.ru/film/386/"],
+    ["tt0110912", "https://example.org/keep", "https://www.kinopoisk.ru/film/301/"],
+    [undefined, undefined, undefined],
+    [undefined, undefined, undefined],
+    ["tt0137523", "https://example.org/done", "https://www.kinopoisk.ru/film/1/"],
   ]);
   expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 0, skipped: 1, failed: 1 });
-});
-
-it("fills missing Kinopoisk URLs and skips a film the catalog does not identify", async () => {
-  const repo = new MemoryRepo([
-    film("Такси", 1998, false, []),
-    { ...film("Готово", 2022, false, []), kinopoiskUrl: "https://www.kinopoisk.ru/film/1/" },
-    film("Пропуск", 2001, true, []),
-  ]);
-  const fill = new FillMissingKinopoiskUrls(repo, {
-    async findKinopoiskUrl(title) {
-      return ok(title === "Такси" ? "https://www.kinopoisk.ru/film/342/" : null);
-    },
-  });
-  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 1, failed: 0 });
-  expect(unwrap(await repo.list()).movies.map((movie) => movie.kinopoiskUrl)).toEqual([
-    "https://www.kinopoisk.ru/film/342/",
-    "https://www.kinopoisk.ru/film/1/",
-    undefined,
-  ]);
-});
-
-it("fills missing IMDb ids and skips a film the catalog does not identify", async () => {
-  const repo = new MemoryRepo([
-    film("Такси", 1998, false, []),
-    { ...film("Готово", 2022, false, []), imdbId: "tt0110912" },
-    film("Пропуск", 2001, true, []),
-  ]);
-  const fill = new FillMissingImdbIds(repo, {
-    async findImdbId(title) {
-      return ok(title === "Такси" ? "tt0118799" : null);
-    },
-  });
-  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 1, failed: 0 });
-  expect(unwrap(await repo.list()).movies.map((movie) => movie.imdbId)).toEqual([
-    "tt0118799",
-    "tt0110912",
-    undefined,
-  ]);
 });
 
 it("fills alternative posters only for films that already have an IMDb id", async () => {
@@ -132,23 +119,42 @@ it("fills alternative posters only for films that already have an IMDb id", asyn
   ]);
 });
 
-it("stops on rejected credentials without rolling back a completed poster", async () => {
+it("stops on rejected credentials without rolling back a completed movie", async () => {
   const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
-  const fill = new FillMissingPosters(repo, {
-    async search(title, year) {
-      return title === "А" ? ok([{ title, year, posterUrl: "https://example.org/a" }]) : err({ kind: "kinopoisk_key" });
+  const fill = new FillMissingMovieData(repo, {
+    async findMovieData(title) {
+      return title === "А"
+        ? ok({ posterUrl: "https://example.org/a" })
+        : err({ kind: "kinopoisk_key" });
     },
   });
   expect(await fill.execute(() => {})).toEqual(err({ kind: "kinopoisk_key" }));
   expect(unwrap(await repo.list()).movies[0].posterUrl).toBe("https://example.org/a");
 });
 
-it("keeps filling later posters after one document cannot be written", async () => {
+it("stops on an exhausted Kinopoisk quota without rolling back a completed movie", async () => {
+  const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
+  const fill = new FillMissingMovieData(repo, {
+    async findMovieData(title) {
+      return title === "А"
+        ? ok({ imdbId: "tt0118799" })
+        : err({ kind: "kinopoisk_quota" });
+    },
+  });
+  expect(await fill.execute(() => {})).toEqual(err({ kind: "kinopoisk_quota" }));
+  expect(unwrap(await repo.list()).movies[0].imdbId).toBe("tt0118799");
+});
+
+it("keeps filling later movies after one document cannot be written", async () => {
   const repo = new MemoryRepo([film("Сбой", 2000, false, []), film("Такси", 1998, true, [])]);
   repo.failFillTitle = "Сбой";
-  const fill = new FillMissingPosters(repo, {
-    async search(title, year) {
-      return ok([{ title, year, posterUrl: `https://example.org/${title}` }]);
+  const fill = new FillMissingMovieData(repo, {
+    async findMovieData(title) {
+      return ok({
+        imdbId: title === "Такси" ? "tt0118799" : "tt0000001",
+        posterUrl: `https://example.org/${title}`,
+        kinopoiskUrl: title === "Такси" ? "https://www.kinopoisk.ru/film/342/" : "https://www.kinopoisk.ru/film/1/",
+      });
     },
   });
   expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 0, failed: 1 });
@@ -158,16 +164,16 @@ it("keeps filling later posters after one document cannot be written", async () 
   ]);
 });
 
-it("stops a poster fill on cancel without treating the abort as a catalog miss", async () => {
+it("stops a movie data fill on cancel without treating the abort as a catalog miss", async () => {
   const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
   const controller = new AbortController();
-  const fill = new FillMissingPosters(repo, {
-    async search(title, year) {
+  const fill = new FillMissingMovieData(repo, {
+    async findMovieData(title) {
       if (title === "Б") {
         controller.abort();
         throw new DOMException("Aborted", "AbortError");
       }
-      return ok([{ title, year, posterUrl: "https://example.org/a" }]);
+      return ok({ posterUrl: "https://example.org/a" });
     },
   });
   expect(unwrap(await fill.execute(() => {}, controller.signal))).toEqual({

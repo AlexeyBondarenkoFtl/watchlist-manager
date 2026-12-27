@@ -30,6 +30,17 @@ export interface FanartSettings {
   saveFanart(access: FanartAccess | null): Promise<Result<void>>;
 }
 
+export type MovieData = {
+  imdbId?: string;
+  posterUrl?: string;
+  kinopoiskUrl?: string;
+};
+
+// One v2.2 catalog hit carries the IMDb id, poster and Kinopoisk page.
+export interface MovieDataLookup {
+  findMovieData(title: string, year: number | null, kinopoiskUrl?: string): Promise<Result<MovieData | null>>;
+}
+
 // Kinopoisk search for posters does not carry an IMDb id. Lookup is a separate catalog call.
 export interface ImdbLookup {
   findImdbId(title: string, year: number | null): Promise<Result<string | null>>;

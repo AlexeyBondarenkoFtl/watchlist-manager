@@ -1,7 +1,7 @@
 import { ok, type Result } from "./error";
 import type { AlternativePosterLookup } from "./movieSearch";
 import type { MovieRepository } from "./repository";
-import type { PosterProgress } from "./fillMissingPosters";
+import type { PosterProgress } from "./fillMissingMovieData";
 
 export class FillMissingAlternativePosters {
   constructor(
