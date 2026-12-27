@@ -18,6 +18,7 @@ import {
 import {
   AddMovie,
   ClearLibrary,
+  ClearRating,
   DeleteMovie,
   FillMissingAlternativePosters,
   FillMissingImdbIds,
@@ -461,6 +462,14 @@ export async function setWatched(id: string, watched: boolean): Promise<Answer<M
 
 export async function rateMovie(id: string, score: number): Promise<Answer<MovieBody>> {
   const updated = await new RateMovie(repository).execute(movieId(id), score);
+  if (!updated.ok) {
+    return coded(updated);
+  }
+  return coded(ok(presentMovie(updated.value)));
+}
+
+export async function clearRating(id: string): Promise<Answer<MovieBody>> {
+  const updated = await new ClearRating(repository).execute(movieId(id));
   if (!updated.ok) {
     return coded(updated);
   }
