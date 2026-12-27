@@ -56,6 +56,18 @@ it("hashes an empty Dropbox file as the documented digest", async () => {
 it("keeps unknown settings keys when the Kinopoisk entry changes", () => {
   const parsed = parseSettingsDocument(`{"theme":"dark","kinopoisk":{"key":"one","valid":true}}`);
   expect(parsed?.kinopoisk).toEqual({ key: "one", valid: true });
-  const rendered = renderSettingsDocument(parsed, { key: "two", valid: true });
+  const rendered = renderSettingsDocument(parsed, { key: "two", valid: true }, parsed?.fanart ?? null);
   expect(JSON.parse(rendered)).toEqual({ theme: "dark", kinopoisk: { key: "two", valid: true } });
+});
+
+it("keeps the Fanart entry when the Kinopoisk key changes", () => {
+  const parsed = parseSettingsDocument(
+    `{"fanart":{"key":"fan","valid":true,"alternativePosters":true},"kinopoisk":{"key":"one","valid":true}}`,
+  );
+  expect(parsed?.fanart).toEqual({ key: "fan", valid: true, alternativePosters: true });
+  const rendered = renderSettingsDocument(parsed, { key: "two", valid: true }, parsed?.fanart ?? null);
+  expect(JSON.parse(rendered)).toEqual({
+    fanart: { key: "fan", valid: true, alternativePosters: true },
+    kinopoisk: { key: "two", valid: true },
+  });
 });

@@ -125,7 +125,7 @@ it("round-trips a list export back into the same movies", () => {
 
 it("round-trips a table export back into the same movies", () => {
   const exported = writeOutgoing("table", [dune, arrival]);
-  expect(exported.rows[0]).toEqual(["title", "year", "watched", "tags", "posterUrl", "rarity"]);
+  expect(exported.rows[0]).toEqual(["title", "year", "watched", "tags", "posterUrl", "imdbId", "alternativePosterUrl", "rarity"]);
   const preview = readIncoming("table", [{ name: "watchlist.csv", text: exported.text }], "");
   expect(preview.failed).toBe(0);
   expect(titles(preview.documents)).toEqual(["Дюна", "Прибытие"]);

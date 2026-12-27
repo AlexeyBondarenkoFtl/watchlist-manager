@@ -6,6 +6,8 @@ export type ListedMovie = {
   watched: boolean;
   tags: string[];
   posterUrl?: string;
+  imdbId?: string;
+  alternativePosterUrl?: string;
   rarity: StoredRarity | null;
 };
 
@@ -72,6 +74,12 @@ export function renderMovieList(movies: ListedMovie[]): string {
     if (movie.posterUrl) {
       lines.push(`  обложка: ${movie.posterUrl}`);
     }
+    if (movie.imdbId) {
+      lines.push(`  imdb: ${movie.imdbId}`);
+    }
+    if (movie.alternativePosterUrl) {
+      lines.push(`  альтернативная обложка: ${movie.alternativePosterUrl}`);
+    }
     if (movie.rarity !== null) {
       lines.push(`  редкость: ${movie.rarity}`);
     }
@@ -118,6 +126,14 @@ function applyDetail(
   }
   if (name === "обложка" || name === "posterurl" || name === "poster") {
     movie.posterUrl = text === "" ? undefined : text;
+    return { ok: true };
+  }
+  if (name === "imdb" || name === "imdbid") {
+    movie.imdbId = text === "" ? undefined : text;
+    return { ok: true };
+  }
+  if (name === "альтернативная обложка" || name === "alternativeposterurl") {
+    movie.alternativePosterUrl = text === "" ? undefined : text;
     return { ok: true };
   }
   if (name === "редкость" || name === "rarity") {

@@ -617,6 +617,26 @@ it("keeps a poster through creation, edits, rating, watched and archive transfer
   });
 });
 
+it("keeps an IMDb id and an alternative poster through creation and a later edit", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  const movie = unwrap(await new AddMovie(repo).execute({
+    title: "Такси",
+    year: 1998,
+    watched: false,
+    tags: [],
+    imdbId: "tt0118799",
+    alternativePosterUrl: "https://example.org/alt.jpg",
+  }));
+  expect(movie.imdbId).toBe("tt0118799");
+  expect(movie.alternativePosterUrl).toBe("https://example.org/alt.jpg");
+  unwrap(await repo.revise(movie.id, { title: "Такси!", year: 1998, tags: [] }));
+  expect(unwrap(await repo.list()).movies[0]).toMatchObject({
+    title: "Такси!",
+    imdbId: "tt0118799",
+    alternativePosterUrl: "https://example.org/alt.jpg",
+  });
+});
+
 it("rechecks the latest document, preserving notes, unknown keys and concurrent edits", async () => {
   const repo = new IndexedDbMovieRepository(databaseName());
   unwrap(await repo.replace([catalog[3]]));
@@ -633,6 +653,39 @@ it("rechecks the latest document, preserving notes, unknown keys and concurrent 
   const document = unwrap(await repo.readAll())[0];
   expect(document.text).toContain("poster: handmade");
   expect(document.text).toContain("Жених не двигается. Торты тоже.");
+});
+
+it("fills an IMDb id and an alternative poster only while the document still matches", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  const movie = unwrap(await new AddMovie(repo).execute({
+    title: "Такси", year: 1998, watched: false, tags: [],
+  }));
+  expect(unwrap(await repo.fillImdbId(movie, "tt0118799"))).toBe(true);
+  expect(unwrap(await repo.fillImdbId(movie, "tt0000001"))).toBe(false);
+  const withId = unwrap(await repo.list()).movies[0];
+  expect(unwrap(await repo.fillAlternativePoster(withId, "https://example.org/alt.jpg"))).toBe(true);
+  expect(unwrap(await repo.fillAlternativePoster(withId, "https://example.org/other.jpg"))).toBe(false);
+  expect(unwrap(await repo.list()).movies[0]).toMatchObject({
+    imdbId: "tt0118799",
+    alternativePosterUrl: "https://example.org/alt.jpg",
+  });
+});
+
+it("stores the Fanart key and the alternative-posters flag apart from the library", async () => {
+  const repo = new IndexedDbMovieRepository(databaseName());
+  expect(unwrap(await repo.readFanart())).toBeNull();
+  unwrap(await repo.saveFanart({ key: "fanart-key", valid: true, alternativePosters: true }));
+  expect(unwrap(await repo.readFanart())).toEqual({
+    key: "fanart-key",
+    valid: true,
+    alternativePosters: true,
+  });
+  unwrap(await new ClearLibrary(repo).execute());
+  expect(unwrap(await repo.readFanart())).toEqual({
+    key: "fanart-key",
+    valid: true,
+    alternativePosters: true,
+  });
 });
 
 function doc(name: string, text: string): LibraryDocument {

@@ -1,7 +1,7 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 import { err, ok, type Result } from "../domain/error";
-import { MovieId, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
+import { MovieId, imdbIdOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
 import { rarityFromCode, type Rarity, type StoredRarity } from "../domain/rarity";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
@@ -53,6 +53,9 @@ export function parseMovie(fileName: string, text: string): ParsedMovie {
       title: title.title,
       year: year.year,
       posterUrl: typeof value.posterUrl === "string" ? value.posterUrl.trim() || undefined : undefined,
+      imdbId: typeof value.imdbId === "string" ? imdbIdOf(value.imdbId) : undefined,
+      alternativePosterUrl:
+        typeof value.alternativePosterUrl === "string" ? value.alternativePosterUrl.trim() || undefined : undefined,
       watched: watched.value ?? false,
       tags: tags.tags,
       rarity: rarity.rarity,
@@ -67,6 +70,12 @@ export function renderMovie(movie: Movie): string {
   }
   if (movie.posterUrl) {
     mapping.posterUrl = movie.posterUrl;
+  }
+  if (movie.imdbId) {
+    mapping.imdbId = movie.imdbId;
+  }
+  if (movie.alternativePosterUrl) {
+    mapping.alternativePosterUrl = movie.alternativePosterUrl;
   }
   mapping.watched = movie.watched;
   mapping.tags = movie.tags;
@@ -93,6 +102,50 @@ export function withPoster(text: string, movie: Movie, url: string): Result<stri
     return err({ kind: "io" });
   }
   document.set("posterUrl", url);
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+export function withImdbId(text: string, movie: Movie, imdbId: string): Result<string | null> {
+  const current = parseMovie(movie.id.asStr(), text);
+  if (!current.ok) {
+    return err({ kind: "io" });
+  }
+  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.imdbId) {
+    return ok(null);
+  }
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "io" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  document.set("imdbId", imdbId);
+  return ok(joinDocument(document.toString(), parts.body));
+}
+
+export function withAlternativePoster(text: string, movie: Movie, url: string): Result<string | null> {
+  const current = parseMovie(movie.id.asStr(), text);
+  if (!current.ok) {
+    return err({ kind: "io" });
+  }
+  if (
+    current.movie.title !== movie.title ||
+    current.movie.year !== movie.year ||
+    current.movie.alternativePosterUrl
+  ) {
+    return ok(null);
+  }
+  const parts = splitDocument(text);
+  if (parts === null) {
+    return err({ kind: "io" });
+  }
+  const document = parseDocument(parts.frontmatter);
+  if (document.errors.length > 0 || !isMap(document.contents)) {
+    return err({ kind: "io" });
+  }
+  document.set("alternativePosterUrl", url);
   return ok(joinDocument(document.toString(), parts.body));
 }
 
