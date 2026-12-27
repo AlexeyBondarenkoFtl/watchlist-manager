@@ -20,6 +20,7 @@
     onrevised,
     ondeleted,
     onrate,
+    alternativePosters = false,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
@@ -28,6 +29,7 @@
     onrevised: (movie: Movie) => void;
     ondeleted: (movie: Movie) => void;
     onrate?: (movie: Movie) => void;
+    alternativePosters?: boolean;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -827,7 +829,7 @@
       style:transform
       bind:this={flight}
     >
-      <MovieCard movie={held} flippable {flipped} {turns} />
+      <MovieCard movie={held} flippable {flipped} {turns} {alternativePosters} />
     </div>
   {/if}
 </dialog>

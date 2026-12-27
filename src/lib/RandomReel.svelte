@@ -13,6 +13,7 @@
     column,
     onstop,
     onopen,
+    alternativePosters = false,
   }: {
     movie: Movie;
     stamp: number;
@@ -23,6 +24,7 @@
     column: number;
     onstop: (stamp: number) => void;
     onopen: (event: MouseEvent) => void;
+    alternativePosters?: boolean;
   } = $props();
 
   // Cards above the result stay in view at the stop. The rest scroll through before it.
@@ -543,7 +545,7 @@
             onclick={cell.role === "land" ? onopen : undefined}
             ontransitionend={cell.role === "land" ? openedFace : undefined}
           >
-            <MovieCard movie={shown} flippable flipped={turns % 2 === 1} {turns} />
+            <MovieCard movie={shown} flippable flipped={turns % 2 === 1} {turns} {alternativePosters} />
             {#if cell.role === "land" && openable}
               <span class="card-title">{shown.title}</span>
             {/if}

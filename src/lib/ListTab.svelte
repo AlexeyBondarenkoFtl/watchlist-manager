@@ -38,6 +38,7 @@
     onrate,
     onplace,
     onleave,
+    alternativePosters = false,
   }: {
     generation: number;
     posterRevision: number;
@@ -48,6 +49,7 @@
     onrate: (movie: Movie) => void;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
+    alternativePosters?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -73,6 +75,7 @@
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
+  let dialogSuggestion = $state<{ title: string; year: number | null; imdbId?: string } | undefined>();
   let dialogWatched = $state(false);
   let dialogTags = $state("");
   let selected = $state<Movie | null>(null);
@@ -256,6 +259,7 @@
   $effect(() => {
     if (!dialogOpen) {
       dialogPoster = undefined;
+      dialogSuggestion = undefined;
     }
   });
 
@@ -502,6 +506,9 @@
     dialogTitle = suggestion?.title ?? finder.title;
     dialogYear = suggestion ? String(suggestion.year ?? "") : finder.year;
     dialogPoster = suggestion?.posterUrl;
+    dialogSuggestion = suggestion
+      ? { title: suggestion.title, year: suggestion.year, imdbId: suggestion.imdbId }
+      : undefined;
     dialogWatched = false;
     dialogTags = "";
     formError = null;
@@ -526,16 +533,20 @@
     }
     adding = true;
     try {
-      await api.addMovie({
-        title: draft.title,
-        year: parsedYear,
-        posterUrl: dialogPoster,
-        watched: draft.watched,
-        tags: draft.tags.split(","),
-      });
+      await api.addMovie(
+        {
+          title: draft.title,
+          year: parsedYear,
+          posterUrl: dialogPoster,
+          watched: draft.watched,
+          tags: draft.tags.split(","),
+        },
+        dialogSuggestion,
+      );
       query = "";
       menuOpen = false;
       dialogPoster = undefined;
+      dialogSuggestion = undefined;
       onleave();
       formError = null;
       saved = true;
@@ -555,6 +566,7 @@
       return;
     }
     dialogPoster = undefined;
+    dialogSuggestion = undefined;
     onleave();
   }
 </script>
@@ -762,6 +774,7 @@
       {onrate}
       {onplace}
       {onleave}
+      {alternativePosters}
     />
   </div>
   <CardDialog
@@ -772,6 +785,7 @@
     onrevised={adopt}
     ondeleted={forget}
     {onrate}
+    {alternativePosters}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

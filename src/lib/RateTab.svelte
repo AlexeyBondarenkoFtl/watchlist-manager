@@ -24,6 +24,7 @@
     rateStamp = 0,
     onplace,
     onleave,
+    alternativePosters = false,
   }: {
     generation: number;
     shown?: boolean;
@@ -32,6 +33,7 @@
     rateStamp?: number;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
+    alternativePosters?: boolean;
   } = $props();
 
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -865,12 +867,12 @@
             >
               {#if faceA}
                 <div class="rate-face" class:is-back={spin % 2 === 1}>
-                  <MovieCard movie={faceA} />
+                  <MovieCard movie={faceA} {alternativePosters} />
                 </div>
               {/if}
               {#if faceB}
                 <div class="rate-face rate-face-next" class:is-back={spin % 2 === 0}>
-                  <MovieCard movie={faceB} />
+                  <MovieCard movie={faceB} {alternativePosters} />
                 </div>
               {/if}
             </div>
@@ -924,5 +926,6 @@
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
+    {alternativePosters}
   />
 </section>

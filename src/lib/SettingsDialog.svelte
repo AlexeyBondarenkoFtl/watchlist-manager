@@ -15,11 +15,13 @@
     type ConflictChoice,
     type DropboxLink,
     type ExportKind,
+    type FanartStatus,
     type KinopoiskStatus,
     type LibraryChoice,
-    type PosterProgress,
   } from "$lib/api";
   import ImportWizard from "$lib/ImportWizard.svelte";
+  import IntegrationsPane from "$lib/IntegrationsPane.svelte";
+  import type { FillEvent, FillKind, FillResult, FillStage, FillView } from "$lib/fill";
   import { importPrompt } from "$lib/importPrompt";
   import { messageFor } from "$lib/messages";
   import type { Overlay, SettingsSection } from "$lib/place";
@@ -41,12 +43,20 @@
     overlay = null,
     kinopoisk = $bindable(),
     kinopoiskError = $bindable(),
+    fanart = $bindable(),
+    fanartError = $bindable(),
+    alternativePosters = $bindable(),
     importing = $bindable(false),
     filling,
-    progress,
-    posterNotice,
+    fillKind,
+    fillStage,
+    fillView,
+    fillResult,
+    fillEvents,
     generation = 0,
-    onposters,
+    onfill,
+    oncancel,
+    onretry,
     onlibrary,
     onplace,
     onswap,
@@ -60,12 +70,20 @@
     overlay?: Overlay | null;
     kinopoisk: KinopoiskStatus;
     kinopoiskError: string | null;
+    fanart: FanartStatus;
+    fanartError: string | null;
+    alternativePosters: boolean;
     importing?: boolean;
     filling: boolean;
-    progress: PosterProgress | null;
-    posterNotice: string;
+    fillKind: FillKind | null;
+    fillStage: FillStage | null;
+    fillView: FillView | null;
+    fillResult: FillResult | null;
+    fillEvents: FillEvent[];
     generation?: number;
-    onposters: () => void;
+    onfill: (kind: FillKind) => void;
+    oncancel: () => void;
+    onretry: () => void;
     onlibrary: () => void;
     onplace: (overlay: Overlay) => void;
     onswap: (overlay: Overlay) => void;
@@ -90,8 +108,6 @@
   let exporting = $state(false);
   let wiping = $state(false);
   let wipeWord = $state("");
-  let apiKey = $state("");
-  let checking = $state(false);
   let dropbox = $state<DropboxLink>({
     link: "off",
     choicePending: false,
@@ -103,9 +119,6 @@
   });
   let dropboxError = $state<string | null>(null);
   let dropboxBusy = $state(false);
-  let posterFilled = $state<number | null>(null);
-  let posterTotal = $state(0);
-  let posterCountRequest = 0;
   let narrow = $state(false);
   let shown = $state(false);
   // A narrow window cannot hold the section list beside the section.
@@ -115,24 +128,6 @@
   let motion = 0;
 
   const current = $derived(sections.find((item) => item.id === section) ?? sections[0]);
-
-  async function loadPosterCount() {
-    const current = ++posterCountRequest;
-    try {
-      const list = await api.listMovies("title", true);
-      if (current !== posterCountRequest) {
-        return;
-      }
-      posterTotal = list.total;
-      posterFilled = list.movies.filter((movie) => Boolean(movie.posterUrl)).length;
-    } catch {
-      if (current !== posterCountRequest) {
-        return;
-      }
-      posterFilled = null;
-      posterTotal = 0;
-    }
-  }
 
   async function loadDropbox() {
     try {
@@ -188,6 +183,8 @@
       }
       if (report.settingsChanged) {
         kinopoisk = await api.kinopoiskStatus();
+        fanart = await api.fanartStatus();
+        alternativePosters = fanart.alternativePosters;
       }
     } catch (caught) {
       dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
@@ -210,6 +207,8 @@
       }
       if (report.settingsChanged) {
         kinopoisk = await api.kinopoiskStatus();
+        fanart = await api.fanartStatus();
+        alternativePosters = fanart.alternativePosters;
       }
     } catch (caught) {
       dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
@@ -219,24 +218,7 @@
   }
 
   function conflictTitle(name: string): string {
-    return name === "settings.json" ? "Ключ Кинопоиска" : name;
-  }
-
-  async function saveKey(key: string | null) {
-    if (checking || filling || key === "") {
-      return;
-    }
-    checking = true;
-    kinopoiskError = null;
-    try {
-      await api.saveKinopoiskKey(key);
-      kinopoisk = key === null ? "off" : "connected";
-      apiKey = "";
-    } catch (caught) {
-      kinopoiskError = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      checking = false;
-    }
+    return name === "settings.json" ? "Настройки API" : name;
   }
 
   $effect(() => {
@@ -272,7 +254,6 @@
       return;
     }
     if (node.open && !closing) {
-      apiKey = "";
       closeWipe();
       void hide(node);
     }
@@ -284,17 +265,6 @@
     }
     section = startSection;
     showPane = narrow && preferPane;
-  });
-
-  $effect(() => {
-    const showing = open;
-    const stamp = generation;
-    const busy = filling;
-    if (!showing || busy) {
-      return;
-    }
-    void stamp;
-    void loadPosterCount();
   });
 
   $effect(() => {
@@ -580,62 +550,25 @@
       </nav>
       <div class="settings-pane" id="settings-pane">
         {#if section === "integrations"}
-          <div class="kinopoisk-heading">
-            <h3>
-              <a href="https://kinopoiskapiunofficial.tech/" target="_blank" rel="noreferrer">Kinopoisk Api Unofficial</a>
-            </h3>
-            <span role="status" class:is-on={kinopoisk === "connected" && !checking}>
-              {checking ? "Проверка…" : kinopoisk === "connected" ? "Подключено" : kinopoisk === "invalid" ? "Ключ недействителен" : "Не подключено"}
-            </span>
-          </div>
-          <p class="source-path">
-            Интеграция Kinopoisk Api Unofficial добавляется фильмам обложки и помогает при поиске.
-            Бесплатный тариф — 500 запросов в сутки.
-          </p>
-          <form class="kinopoisk-key" onsubmit={(event) => {
-            event.preventDefault();
-            void saveKey(apiKey.trim());
-          }}>
-            <input
-              type="password"
-              aria-label="API-ключ Кинопоиска"
-              autocomplete="off"
-              placeholder={kinopoisk === "off" ? "API-ключ" : "Новый API-ключ"}
-              bind:value={apiKey}
-              disabled={checking || filling}
-            />
-            <button class="primary" disabled={checking || filling || !apiKey.trim()}>Проверить и сохранить</button>
-            {#if kinopoisk !== "off"}
-              <button class="ghost" type="button" disabled={checking || filling} onclick={() => void saveKey(null)}>
-                Удалить ключ
-              </button>
-            {/if}
-          </form>
-          {#if kinopoiskError}
-            <p class="banner" role="alert">{kinopoiskError}</p>
-          {/if}
-          <button
-            class="ghost"
-            type="button"
-            disabled={kinopoisk !== "connected" || checking || filling || importing}
-            onclick={onposters}
-          >
-            Загрузить обложки
-          </button>
-          {#if posterFilled !== null}
-            <p class="source-path">Обложки: {posterFilled} из {posterTotal}</p>
-          {/if}
-          <div class="source-path" role="status">
-            {#if filling && progress}
-              {@const done = progress.added + progress.skipped + progress.failed}
-              <progress aria-label="Загрузка обложек" value={done} max={progress.total || 1}></progress>
-              Обработано {done} из {progress.total}
-            {:else if filling}
-              Читаем библиотеку…
-            {:else}
-              {posterNotice || "Только для фильмов без обложки во всей библиотеке."}
-            {/if}
-          </div>
+          <IntegrationsPane
+            {open}
+            bind:kinopoisk
+            bind:kinopoiskError
+            bind:fanart
+            bind:fanartError
+            bind:alternativePosters
+            {importing}
+            {filling}
+            {fillKind}
+            {fillStage}
+            {fillView}
+            {fillResult}
+            {fillEvents}
+            {generation}
+            {onfill}
+            {oncancel}
+            {onretry}
+          />
         {:else if section === "sync"}
           <div class="kinopoisk-heading">
             <h3>Dropbox</h3>

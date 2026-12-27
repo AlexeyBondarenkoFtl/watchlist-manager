@@ -11,7 +11,18 @@
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
   import { flushSync, onMount } from "svelte";
-  import { api, ApiError, type DropboxLink, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
+  import { api, ApiError, type DropboxLink, type FanartStatus, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
+  import {
+    fillDone,
+    fillKindLabel,
+    fillResultText,
+    fillResultTone,
+    type FillEvent,
+    type FillKind,
+    type FillResult,
+    type FillStage,
+    type FillView,
+  } from "$lib/fill";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -63,9 +74,18 @@
   let settingsPane = $state(false);
   let kinopoisk = $state<KinopoiskStatus>("off");
   let kinopoiskError = $state<string | null>(null);
+  let fanart = $state<FanartStatus>({ status: "off", alternativePosters: false });
+  let fanartError = $state<string | null>(null);
+  let alternativePosters = $state(false);
   let importing = $state(false);
   let filling = $state(false);
-  let progress = $state<PosterProgress | null>(null);
+  let fillKind = $state<FillKind | null>(null);
+  let fillStage = $state<FillStage | null>(null);
+  let fillView = $state<FillView | null>(null);
+  let fillResult = $state<FillResult | null>(null);
+  let fillEvents = $state<FillEvent[]>([]);
+  let fillAbort: AbortController | null = null;
+  let fillEventId = 0;
   let posterNotice = $state("");
   let showPosterNotice = $state(false);
   let dropbox = $state<DropboxLink>({
@@ -99,6 +119,7 @@
       }
       if (report.settingsChanged) {
         void refreshKinopoisk();
+        void refreshFanart();
       }
       void refreshDropbox();
     });
@@ -150,6 +171,7 @@
         await pullDropbox();
       }
       await refreshKinopoisk();
+      await refreshFanart();
       await refreshDropbox();
       if (dropbox.choicePending || dropbox.conflicts.length > 0) {
         openSettings("sync", true);
@@ -157,6 +179,7 @@
     } catch {
       await refreshDropbox();
       await refreshKinopoisk();
+      await refreshFanart();
     }
   }
 
@@ -168,6 +191,7 @@
       }
       if (report.settingsChanged) {
         await refreshKinopoisk();
+        await refreshFanart();
       }
       await refreshDropbox();
     } catch {
@@ -195,10 +219,20 @@
     }
   }
 
+  async function refreshFanart() {
+    try {
+      fanart = await api.fanartStatus();
+      alternativePosters = fanart.alternativePosters;
+    } catch (caught) {
+      fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
   function libraryChanged() {
     generation += 1;
     void refreshDropbox();
     void refreshKinopoisk();
+    void refreshFanart();
   }
 
   const quote = pickQuote();
@@ -405,40 +439,172 @@
     go(tabPlace("rate"));
   }
 
-  async function loadPosters() {
-    if (filling || importing || kinopoisk !== "connected") {
-      return;
-    }
-    filling = true;
-    kinopoiskError = null;
-    posterNotice = "";
-    progress = null;
-    let stopped = "";
-    try {
-      await api.fillMissingPosters((report) => (progress = report));
-    } catch (caught) {
-      const code = caught instanceof ApiError ? caught.code : "io";
-      if (code === "kinopoisk_key") {
-        kinopoisk = "invalid";
-      }
-      stopped = messageFor(code);
-    } finally {
-      filling = false;
-      finishPosters(progress, stopped);
-      showPosterNotice = !settingsOpen;
+  function startFill(kind: FillKind) {
+    void runFill(kind);
+  }
+
+  function cancelFill() {
+    fillAbort?.abort();
+  }
+
+  function retryFill() {
+    if (fillResult) {
+      void runFill(fillResult.kind);
     }
   }
 
-  function finishPosters(report: PosterProgress | null, stopped: string) {
-    if (report === null || report.total === 0) {
-      posterNotice = stopped || "Нет фильмов без обложек.";
+  function noteFill(tone: FillEvent["tone"], text: string, detail?: string) {
+    fillEventId += 1;
+    fillEvents = [{ id: fillEventId, at: Date.now(), tone, text, detail }, ...fillEvents];
+  }
+
+  function viewOf(report: PosterProgress): FillView {
+    return {
+      done: fillDone(report),
+      total: report.total,
+      added: report.added,
+      skipped: report.skipped,
+      failed: report.failed,
+    };
+  }
+
+  function addReports(left: PosterProgress, right: PosterProgress): PosterProgress {
+    return {
+      total: left.total + right.total,
+      added: left.added + right.added,
+      skipped: left.skipped + right.skipped,
+      failed: left.failed + right.failed,
+    };
+  }
+
+  function detailsOf(report: PosterProgress, stopped: string): string[] {
+    const lines = [
+      `Обновлено: ${report.added}.`,
+      `Не найдено: ${report.skipped}.`,
+      `Ошибок: ${report.failed}.`,
+    ];
+    if (stopped) {
+      lines.push(stopped);
+    }
+    if (report.skipped > 0) {
+      lines.push("Часть фильмов не удалось однозначно сопоставить или для них нет подходящей обложки.");
+    }
+    if (report.failed > 0) {
+      lines.push("Ошибки отдельных фильмов не остановили обработку остальных. Можно повторить попытку.");
+    }
+    return lines;
+  }
+
+  async function runFill(kind: FillKind) {
+    const kinopoiskReady = kinopoisk === "connected";
+    const fanartReady = kinopoiskReady && fanart.status === "connected";
+    if (filling || importing) {
       return;
     }
-    if (report.added > 0) {
-      posterRevision += 1;
+    if ((kind === "data" || kind === "all") && !kinopoiskReady) {
+      return;
     }
-    const status = stopped || (report.failed ? "Загрузка завершена с ошибками." : "Загрузка завершена.");
-    posterNotice = `${status} Добавлено: ${report.added}. Пропущено: ${report.skipped}. Ошибок: ${report.failed}.`;
+    if ((kind === "alternative" || kind === "all") && !fanartReady) {
+      return;
+    }
+    const controller = new AbortController();
+    fillAbort = controller;
+    filling = true;
+    fillKind = kind;
+    fillStage = null;
+    fillView = null;
+    fillResult = null;
+    kinopoiskError = null;
+    fanartError = null;
+    posterNotice = "";
+    noteFill("neutral", `Начато: ${fillKindLabel(kind).toLowerCase()}.`);
+    let report: PosterProgress = { total: 0, added: 0, skipped: 0, failed: 0 };
+    let live: PosterProgress = { total: 0, added: 0, skipped: 0, failed: 0 };
+    let stopped = "";
+    const showView = (view: FillView) => {
+      fillView = view;
+      live = {
+        total: view.total,
+        added: view.added,
+        skipped: view.skipped,
+        failed: view.failed,
+      };
+    };
+    try {
+      if (kind === "data" || kind === "all") {
+        fillStage = "imdb";
+        const imdb = await api.fillMissingImdbIds((step) => {
+          showView(viewOf(step));
+        }, controller.signal);
+        report = addReports(report, imdb);
+        live = report;
+        if (!controller.signal.aborted) {
+          fillStage = "posters";
+          const posters = await api.fillMissingPosters((step) => {
+            showView({
+              done: fillDone(imdb) + fillDone(step),
+              total: imdb.total + step.total,
+              added: imdb.added + step.added,
+              skipped: imdb.skipped + step.skipped,
+              failed: imdb.failed + step.failed,
+            });
+          }, controller.signal);
+          report = addReports(report, posters);
+          live = report;
+        }
+      }
+      if ((kind === "alternative" || kind === "all") && !controller.signal.aborted && !stopped) {
+        fillStage = "alternative";
+        const before = report;
+        const posters = await api.fillMissingAlternativePosters((step) => {
+          showView(kind === "all"
+            ? {
+                done: fillDone(before) + fillDone(step),
+                total: before.total + step.total,
+                added: before.added + step.added,
+                skipped: before.skipped + step.skipped,
+                failed: before.failed + step.failed,
+              }
+            : viewOf(step));
+        }, controller.signal);
+        report = addReports(report, posters);
+        live = report;
+      }
+    } catch (caught) {
+      if (controller.signal.aborted) {
+        report = live;
+      } else {
+        const code = caught instanceof ApiError ? caught.code : "io";
+        if (code === "kinopoisk_key") {
+          kinopoisk = "invalid";
+        }
+        if (code === "fanart_key") {
+          fanart = { ...fanart, status: "invalid" };
+        }
+        stopped = messageFor(code);
+      }
+    } finally {
+      filling = false;
+      fillAbort = null;
+      fillStage = null;
+      if (report.added > 0) {
+        posterRevision += 1;
+      }
+      const result: FillResult = {
+        kind,
+        cancelled: controller.signal.aborted,
+        added: report.added,
+        skipped: report.skipped,
+        failed: report.failed,
+        stopped,
+        details: detailsOf(report, stopped),
+      };
+      fillResult = result;
+      fillView = viewOf(report);
+      posterNotice = fillResultText(result);
+      noteFill(fillResultTone(result), posterNotice, result.details.join(" "));
+      showPosterNotice = !settingsOpen;
+    }
   }
 
   // A later layout pass can still drop the place `hidden` cleared. Restore it again after that pass.
@@ -505,6 +671,7 @@
         shown={tab === "list"}
         overlay={place.overlay}
         kinopoiskEnabled={kinopoisk === "connected" && !settingsOpen}
+        {alternativePosters}
         oninvalidkey={() => (kinopoisk = "invalid")}
         onrate={rateMovie}
         onplace={placeOverlay}
@@ -526,6 +693,7 @@
           onrate={rateMovie}
           onplace={placeOverlay}
           onleave={leave}
+          {alternativePosters}
         />
       </div>
     {/if}
@@ -542,6 +710,7 @@
           overlay={place.overlay}
           {ratePick}
           {rateStamp}
+          {alternativePosters}
           onplace={placeOverlay}
           onleave={leave}
         />
@@ -568,12 +737,20 @@
   preferPane={settingsPane}
   bind:kinopoisk
   bind:kinopoiskError
+  bind:fanart
+  bind:fanartError
+  bind:alternativePosters
   bind:importing
   {filling}
-  {progress}
-  {posterNotice}
+  {fillKind}
+  {fillStage}
+  {fillView}
+  {fillResult}
+  {fillEvents}
   generation={generation + posterRevision}
-  onposters={() => void loadPosters()}
+  onfill={startFill}
+  oncancel={cancelFill}
+  onretry={retryFill}
   overlay={place.overlay}
   onplace={placeOverlay}
   onswap={(overlay) => swap({ tab: place.tab, overlay })}

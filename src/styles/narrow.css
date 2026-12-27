@@ -45,8 +45,32 @@
   .settings-actions button,
   .export-row button,
   .library-block > .ghost,
-  .import-prompt-row .ghost {
+  .import-prompt-row .ghost,
+  .integration-actions .ghost,
+  .integration-form button,
+  .fill-card .ghost,
+  .fill-all,
+  .fill-process .ghost,
+  .fill-result .ghost,
+  .fill-events .ghost {
     min-height: 44px;
+  }
+
+  .integration-card-main,
+  .fill-card,
+  .fill-process-head,
+  .fill-events-head {
+    flex-wrap: wrap;
+  }
+
+  .integration-actions,
+  .fill-card > .ghost,
+  .fill-all {
+    width: 100%;
+  }
+
+  .fill-grid {
+    grid-template-columns: 1fr;
   }
 
   .import-help-button {

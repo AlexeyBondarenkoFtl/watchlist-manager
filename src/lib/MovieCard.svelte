@@ -7,18 +7,29 @@
     flippable = false,
     flipped = false,
     turns = 0,
+    alternativePosters = false,
   }: {
     movie: Movie;
     flippable?: boolean;
     flipped?: boolean;
     turns?: number;
+    alternativePosters?: boolean;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
   let shownId = "";
   let tiltFrame = 0;
   let pendingTilt: { node: HTMLElement; x: number; y: number } | null = null;
-  const poster = $derived(movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null);
+  const poster = $derived.by(() => {
+    const alternative =
+      alternativePosters && movie.alternativePosterUrl && /^https?:\/\//i.test(movie.alternativePosterUrl)
+        ? movie.alternativePosterUrl
+        : null;
+    if (alternative) {
+      return alternative;
+    }
+    return movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null;
+  });
 
   const labels: Record<Rarity, string> = {
     common: "Обычная",
