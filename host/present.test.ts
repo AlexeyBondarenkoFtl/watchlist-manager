@@ -64,10 +64,12 @@ it("keeps a chosen rarity and ignores the hash", () => {
     rarity: "secret_rare",
     posterUrl: "https://example.org/cover.jpg",
     imdbId: "tt0137523",
+    kinopoiskUrl: "https://www.kinopoisk.ru/film/301/",
     alternativePosterUrl: "https://assets.fanart.tv/fanart/movies/550/movieposter/fight-club.jpg",
   });
   expect(movie.posterUrl).toBe("https://example.org/cover.jpg");
   expect(movie.imdbId).toBe("tt0137523");
+  expect(movie.kinopoiskUrl).toBe("https://www.kinopoisk.ru/film/301/");
   expect(movie.alternativePosterUrl).toBe(
     "https://assets.fanart.tv/fanart/movies/550/movieposter/fight-club.jpg",
   );

@@ -21,6 +21,7 @@ import {
   DeleteMovie,
   FillMissingAlternativePosters,
   FillMissingImdbIds,
+  FillMissingKinopoiskUrls,
   FillMissingPosters,
   ImportLibrary,
   ListMovies,
@@ -47,6 +48,7 @@ import {
   type AlternativePosterLookup,
   type FanartSettings,
   type ImdbLookup,
+  type KinopoiskUrlLookup,
   type KinopoiskSettings,
 } from "../domain/index";
 import {
@@ -268,6 +270,30 @@ async function kinopoiskLookup(signal?: AbortSignal): Promise<Result<ImdbLookup>
   });
 }
 
+async function kinopoiskUrlLookup(signal?: AbortSignal): Promise<Result<KinopoiskUrlLookup>> {
+  const access = await settings.readAccess();
+  if (!access.ok) {
+    return access;
+  }
+  if (!access.value?.valid) {
+    return err({ kind: "kinopoisk_key" });
+  }
+  const key = access.value.key;
+  const kinopoisk = new Kinopoisk(key, signal);
+  return ok<KinopoiskUrlLookup>({
+    async findKinopoiskUrl(title, year) {
+      const found = await kinopoisk.findKinopoiskUrl(title, year);
+      if (!found.ok && found.error.kind === "kinopoisk_key") {
+        const saved = await settings.saveAccess({ key, valid: false });
+        if (!saved.ok) {
+          return saved;
+        }
+      }
+      return found;
+    },
+  });
+}
+
 async function fanartLookup(signal?: AbortSignal): Promise<Result<AlternativePosterLookup>> {
   const kinopoisk = await settings.readAccess();
   if (!kinopoisk.ok) {
@@ -314,6 +340,17 @@ export async function fillMissingImdbIds(
   return coded(await new FillMissingImdbIds(repository, lookup.value).execute(progress, signal));
 }
 
+export async function fillMissingKinopoiskUrls(
+  progress: (report: PosterProgress) => void,
+  signal?: AbortSignal,
+): Promise<Answer<PosterProgress>> {
+  const lookup = await kinopoiskUrlLookup(signal);
+  if (!lookup.ok) {
+    return coded(lookup);
+  }
+  return coded(await new FillMissingKinopoiskUrls(repository, lookup.value).execute(progress, signal));
+}
+
 export async function fillMissingAlternativePosters(
   progress: (report: PosterProgress) => void,
   signal?: AbortSignal,
@@ -355,18 +392,29 @@ export async function listMovies(
 
 export async function addMovie(
   draft: NewMovie,
-  suggestion?: { title: string; year: number | null; imdbId?: string },
+  suggestion?: { title: string; year: number | null; imdbId?: string; kinopoiskUrl?: string },
 ): Promise<Answer<MovieBody>> {
   let imdbId = draft.imdbId;
+  let kinopoiskUrl = draft.kinopoiskUrl;
   let alternativePosterUrl = draft.alternativePosterUrl;
   if (suggestion) {
     imdbId = suggestion.imdbId ?? imdbId;
+    kinopoiskUrl = suggestion.kinopoiskUrl ?? kinopoiskUrl;
     if (!imdbId) {
       const lookup = await kinopoiskLookup();
       if (lookup.ok) {
         const found = await lookup.value.findImdbId(suggestion.title, suggestion.year);
         if (found.ok && found.value) {
           imdbId = found.value;
+        }
+      }
+    }
+    if (!kinopoiskUrl) {
+      const lookup = await kinopoiskUrlLookup();
+      if (lookup.ok) {
+        const found = await lookup.value.findKinopoiskUrl(suggestion.title, suggestion.year);
+        if (found.ok && found.value) {
+          kinopoiskUrl = found.value;
         }
       }
     }
@@ -380,7 +428,7 @@ export async function addMovie(
       }
     }
   }
-  const saved = await new AddMovie(repository).execute({ ...draft, imdbId, alternativePosterUrl });
+  const saved = await new AddMovie(repository).execute({ ...draft, imdbId, kinopoiskUrl, alternativePosterUrl });
   if (!saved.ok) {
     return coded(saved);
   }

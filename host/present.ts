@@ -16,6 +16,7 @@ export type MovieBody = {
   year: number | null;
   posterUrl?: string;
   imdbId?: string;
+  kinopoiskUrl?: string;
   alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
@@ -70,6 +71,7 @@ export function presentMovie(movie: Movie): MovieBody {
     year: movie.year,
     posterUrl: movie.posterUrl,
     imdbId: movie.imdbId,
+    kinopoiskUrl: movie.kinopoiskUrl,
     alternativePosterUrl: movie.alternativePosterUrl,
     watched: movie.watched,
     tags: movie.tags,

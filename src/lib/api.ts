@@ -9,6 +9,7 @@ import {
   exportLibrary,
   fillMissingAlternativePosters,
   fillMissingImdbIds,
+  fillMissingKinopoiskUrls,
   fillMissingPosters,
   fanartStatus,
   finishDropboxConnect,
@@ -100,6 +101,8 @@ export const api = {
     unwrap(fillMissingPosters(progress, signal)),
   fillMissingImdbIds: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingImdbIds(progress, signal)),
+  fillMissingKinopoiskUrls: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
+    unwrap(fillMissingKinopoiskUrls(progress, signal)),
   fillMissingAlternativePosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingAlternativePosters(progress, signal)),
   fanartStatus: () => unwrap(fanartStatus()),
@@ -111,7 +114,7 @@ export const api = {
     unwrap(listMovies(key, ascending, filters)),
   addMovie: (
     movie: { title: string; year: number; watched: boolean; tags: string[]; posterUrl?: string },
-    suggestion?: { title: string; year: number | null; imdbId?: string },
+    suggestion?: { title: string; year: number | null; imdbId?: string; kinopoiskUrl?: string },
   ) => unwrap(addMovie(movie, suggestion)),
   deleteMovie: (id: string) => unwrap(deleteMovie(id)),
   reviseMovie: (id: string, revision: { title: string; year: number | null; tags: string[] }) =>
