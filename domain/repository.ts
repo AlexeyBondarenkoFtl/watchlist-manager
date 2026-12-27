@@ -19,4 +19,8 @@ export interface MovieRepository {
   setRarity(id: MovieId, rarity: Rarity | null): Promise<Result<Movie>>;
   /** False if the lookup no longer applies to the current document. */
   fillPoster(movie: Movie, url: string): Promise<Result<boolean>>;
+  /** False if the lookup no longer applies to the current document. */
+  fillImdbId(movie: Movie, imdbId: string): Promise<Result<boolean>>;
+  /** False if the lookup no longer applies to the current document. */
+  fillAlternativePoster(movie: Movie, url: string): Promise<Result<boolean>>;
 }

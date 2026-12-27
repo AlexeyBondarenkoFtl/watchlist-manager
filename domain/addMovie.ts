@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "./error";
-import { MAX_YEAR, MIN_YEAR, normalizeTags, ratingFirst, type Movie, type NewMovie } from "./movie";
+import { MAX_YEAR, MIN_YEAR, imdbIdOf, normalizeTags, ratingFirst, type Movie, type NewMovie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export class AddMovie {
@@ -18,6 +18,8 @@ export class AddMovie {
       title,
       year: draft.year,
       posterUrl: draft.posterUrl,
+      imdbId: draft.imdbId ? imdbIdOf(draft.imdbId) : undefined,
+      alternativePosterUrl: draft.alternativePosterUrl,
       watched: draft.watched,
       tags: normalizeTags(draft.tags),
     });

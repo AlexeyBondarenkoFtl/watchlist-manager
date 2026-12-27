@@ -22,6 +22,8 @@ export type Movie = {
   title: string;
   year: number | null;
   posterUrl?: string;
+  imdbId?: string;
+  alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
   /** Absent until a rarity is stored. `random` is a leftover key and shows as a plain card. */
@@ -37,9 +39,17 @@ export type NewMovie = {
   title: string;
   year: number;
   posterUrl?: string;
+  imdbId?: string;
+  alternativePosterUrl?: string;
   watched: boolean;
   tags: string[];
 };
+
+/** IMDb ids are `tt` plus digits. Anything else is not stored. */
+export function imdbIdOf(value: string): string | undefined {
+  const trimmed = value.trim();
+  return /^tt\d+$/i.test(trimmed) ? trimmed.toLowerCase() : undefined;
+}
 
 /** Title, year, and tags the user edited. The file name and the watched flag stay. */
 export type MovieRevision = {

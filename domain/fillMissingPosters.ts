@@ -16,7 +16,10 @@ function titleKey(title: string): string {
 export class FillMissingPosters {
   constructor(private readonly repo: MovieRepository, private readonly search: MovieSearch) {}
 
-  async execute(progress: (report: PosterProgress) => void): Promise<Result<PosterProgress>> {
+  async execute(
+    progress: (report: PosterProgress) => void,
+    signal?: AbortSignal,
+  ): Promise<Result<PosterProgress>> {
     const list = await this.repo.list();
     if (!list.ok) {
       return list;
@@ -25,7 +28,21 @@ export class FillMissingPosters {
     const report = { total: missing.length, added: 0, skipped: 0, failed: 0 };
     progress({ ...report });
     for (const movie of missing) {
-      const results = await this.search.search(movie.title, movie.year);
+      if (signal?.aborted) {
+        return ok(report);
+      }
+      let results;
+      try {
+        results = await this.search.search(movie.title, movie.year);
+      } catch (caught) {
+        if (signal?.aborted) {
+          return ok(report);
+        }
+        throw caught;
+      }
+      if (signal?.aborted) {
+        return ok(report);
+      }
       if (!results.ok) {
         report.failed++;
         progress({ ...report });
@@ -47,7 +64,7 @@ export class FillMissingPosters {
         if (!saved.ok) {
           report.failed++;
           progress({ ...report });
-          return saved;
+          continue;
         }
         if (saved.value) {
           report.added++;

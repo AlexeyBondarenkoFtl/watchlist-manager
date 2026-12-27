@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import {
   AddMovie,
   DeleteMovie,
+  FillMissingAlternativePosters,
+  FillMissingImdbIds,
   FillMissingPosters,
   cardFace,
   ClearLibrary,
@@ -70,6 +72,44 @@ it("fills only matching missing posters in result order, including notes without
   expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 0, skipped: 1, failed: 1 });
 });
 
+it("fills missing IMDb ids and skips a film the catalog does not identify", async () => {
+  const repo = new MemoryRepo([
+    film("Такси", 1998, false, []),
+    { ...film("Готово", 2022, false, []), imdbId: "tt0110912" },
+    film("Пропуск", 2001, true, []),
+  ]);
+  const fill = new FillMissingImdbIds(repo, {
+    async findImdbId(title) {
+      return ok(title === "Такси" ? "tt0118799" : null);
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 1, failed: 0 });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.imdbId)).toEqual([
+    "tt0118799",
+    "tt0110912",
+    undefined,
+  ]);
+});
+
+it("fills alternative posters only for films that already have an IMDb id", async () => {
+  const repo = new MemoryRepo([
+    { ...film("Такси", 1998, false, []), imdbId: "tt0118799" },
+    film("Без id", 2001, true, []),
+    { ...film("Готово", 2022, false, []), imdbId: "tt0110912", alternativePosterUrl: "https://example.org/keep" },
+  ]);
+  const fill = new FillMissingAlternativePosters(repo, {
+    async posterFor(imdbId) {
+      return ok(imdbId === "tt0118799" ? "https://example.org/alt" : null);
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 1, added: 1, skipped: 0, failed: 0 });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.alternativePosterUrl)).toEqual([
+    "https://example.org/alt",
+    undefined,
+    "https://example.org/keep",
+  ]);
+});
+
 it("stops on rejected credentials without rolling back a completed poster", async () => {
   const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
   const fill = new FillMissingPosters(repo, {
@@ -79,6 +119,45 @@ it("stops on rejected credentials without rolling back a completed poster", asyn
   });
   expect(await fill.execute(() => {})).toEqual(err({ kind: "kinopoisk_key" }));
   expect(unwrap(await repo.list()).movies[0].posterUrl).toBe("https://example.org/a");
+});
+
+it("keeps filling later posters after one document cannot be written", async () => {
+  const repo = new MemoryRepo([film("Сбой", 2000, false, []), film("Такси", 1998, true, [])]);
+  repo.failFillTitle = "Сбой";
+  const fill = new FillMissingPosters(repo, {
+    async search(title, year) {
+      return ok([{ title, year, posterUrl: `https://example.org/${title}` }]);
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}))).toEqual({ total: 2, added: 1, skipped: 0, failed: 1 });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.posterUrl)).toEqual([
+    undefined,
+    "https://example.org/Такси",
+  ]);
+});
+
+it("stops a poster fill on cancel without treating the abort as a catalog miss", async () => {
+  const repo = new MemoryRepo([film("А", 2000, false, []), film("Б", 2000, true, [])]);
+  const controller = new AbortController();
+  const fill = new FillMissingPosters(repo, {
+    async search(title, year) {
+      if (title === "Б") {
+        controller.abort();
+        throw new DOMException("Aborted", "AbortError");
+      }
+      return ok([{ title, year, posterUrl: "https://example.org/a" }]);
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}, controller.signal))).toEqual({
+    total: 2,
+    added: 1,
+    skipped: 0,
+    failed: 0,
+  });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.posterUrl)).toEqual([
+    "https://example.org/a",
+    undefined,
+  ]);
 });
 
 it("sorts the festival catalog by every column", async () => {
@@ -982,6 +1061,8 @@ function unwrap<T>(result: Result<T>): T {
 }
 
 class MemoryRepo implements MovieRepository {
+  failFillTitle: string | null = null;
+
   constructor(private readonly movies: Movie[]) {}
 
   async list(): Promise<Result<MovieList>> {
@@ -991,6 +1072,8 @@ class MemoryRepo implements MovieRepository {
   async add(movie: NewMovie): Promise<Result<Movie>> {
     const saved = film(movie.title, movie.year, movie.watched, [...movie.tags]);
     saved.posterUrl = movie.posterUrl;
+    saved.imdbId = movie.imdbId;
+    saved.alternativePosterUrl = movie.alternativePosterUrl;
     this.movies.push(saved);
     return ok(cloneMovie(saved));
   }
@@ -1025,11 +1108,32 @@ class MemoryRepo implements MovieRepository {
   }
 
   async fillPoster(expected: Movie, url: string): Promise<Result<boolean>> {
+    if (this.failFillTitle === expected.title) {
+      return err({ kind: "io" });
+    }
     const movie = this.movies.find((item) => item.id.asStr() === expected.id.asStr());
     if (!movie || movie.posterUrl || movie.title !== expected.title || movie.year !== expected.year) {
       return ok(false);
     }
     movie.posterUrl = url;
+    return ok(true);
+  }
+
+  async fillImdbId(expected: Movie, imdbId: string): Promise<Result<boolean>> {
+    const movie = this.movies.find((item) => item.id.asStr() === expected.id.asStr());
+    if (!movie || movie.imdbId || movie.title !== expected.title || movie.year !== expected.year) {
+      return ok(false);
+    }
+    movie.imdbId = imdbId;
+    return ok(true);
+  }
+
+  async fillAlternativePoster(expected: Movie, url: string): Promise<Result<boolean>> {
+    const movie = this.movies.find((item) => item.id.asStr() === expected.id.asStr());
+    if (!movie || movie.alternativePosterUrl || movie.title !== expected.title || movie.year !== expected.year) {
+      return ok(false);
+    }
+    movie.alternativePosterUrl = url;
     return ok(true);
   }
 
