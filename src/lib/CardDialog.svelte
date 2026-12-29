@@ -5,13 +5,13 @@
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import SquareStar from "@lucide/svelte/icons/square-star";
-  import TagsIcon from "@lucide/svelte/icons/tags";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import { api, ApiError, type Movie } from "$lib/api";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
+  import TagEditor from "$lib/TagEditor.svelte";
 
   let {
     movie,
@@ -55,12 +55,13 @@
   let motion = 0;
   let titleInput = $state<HTMLInputElement | null>(null);
   let yearInput = $state<HTMLInputElement | null>(null);
-  let tagsInput = $state<HTMLInputElement | null>(null);
   let title = $state("");
   let year = $state("");
-  let tags = $state("");
+  let catalogTags = $state<string[]>([]);
   let fieldError = $state<string | null>(null);
   let seenId = "";
+  let catalogFor = "";
+  let catalogRequest = 0;
   let tail: Promise<void> = Promise.resolve();
   let holding = $state(false);
   let removing = $state(false);
@@ -111,9 +112,34 @@
     if (yearInput !== document.activeElement) {
       year = shown.year === null ? "" : String(shown.year);
     }
-    if (tagsInput !== document.activeElement) {
-      tags = shown.tags.join(", ");
+  });
+
+  $effect(() => {
+    const shown = held;
+    if (!shown) {
+      catalogFor = "";
+      catalogTags = [];
+      return;
     }
+    if (shown.id === catalogFor) {
+      return;
+    }
+    catalogFor = shown.id;
+    const current = ++catalogRequest;
+    void api
+      .listMovies("title", true)
+      .then((list) => {
+        if (current !== catalogRequest || held?.id !== shown.id) {
+          return;
+        }
+        catalogTags = list.catalog_tags;
+      })
+      .catch(() => {
+        if (current !== catalogRequest) {
+          return;
+        }
+        catalogTags = [];
+      });
   });
 
   $effect(() => {
@@ -664,7 +690,7 @@
       fieldError = "Введите год.";
       return;
     }
-    if (nextTitle === shown.title && read.year === shown.year && tags === shown.tags.join(", ")) {
+    if (nextTitle === shown.title && read.year === shown.year) {
       fieldError = null;
       title = shown.title;
       year = shown.year === null ? "" : String(shown.year);
@@ -674,7 +700,7 @@
       const updated = await api.reviseMovie(shown.id, {
         title: nextTitle,
         year: read.year,
-        tags: tags.split(","),
+        tags: shown.tags,
       });
       if (held?.id === updated.id) {
         held = updated;
@@ -682,6 +708,48 @@
       fieldError = null;
       onrevised(updated);
     } catch (caught) {
+      fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
+  function saveTags(next: string[]) {
+    const run = tail.then(() => saveTagsNow(next));
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
+  async function saveTagsNow(next: string[]) {
+    const shown = held;
+    if (!shown) {
+      return;
+    }
+    if (next.length === shown.tags.length && next.every((tag, index) => tag === shown.tags[index])) {
+      return;
+    }
+    const previous = shown.tags;
+    held = { ...shown, tags: next };
+    try {
+      const updated = await api.reviseMovie(shown.id, {
+        title: shown.title,
+        year: shown.year,
+        tags: next,
+      });
+      if (held?.id === updated.id) {
+        held = updated;
+      }
+      for (const tag of updated.tags) {
+        if (!catalogTags.includes(tag)) {
+          catalogTags = [...catalogTags, tag];
+        }
+      }
+      fieldError = null;
+      onrevised(updated);
+    } catch (caught) {
+      if (held?.id === shown.id) {
+        held = { ...held, tags: previous };
+      }
       fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
@@ -818,23 +886,12 @@
               </span>
             </span>
           </label>
-          <label class="inspect-field">
-            <span>Теги</span>
-            <span class="inspect-box inspect-box-tags">
-              <TagsIcon class="icon" aria-hidden="true" />
-              <input
-                bind:this={tagsInput}
-                bind:value={tags}
-                type="text"
-                name="tags"
-                autocomplete="off"
-                placeholder="через запятую"
-                onfocus={keepTyping}
-                onblur={commit}
-                onkeydown={onFieldKey}
-              />
-            </span>
-          </label>
+          <div class="inspect-field">
+            <span id="inspect-tags">Теги</span>
+            {#key held.id}
+              <TagEditor tags={held.tags} {catalogTags} labelledBy="inspect-tags" onchange={saveTags} />
+            {/key}
+          </div>
           <div class="inspect-field">
             <span>Статус</span>
             <label class="check">
