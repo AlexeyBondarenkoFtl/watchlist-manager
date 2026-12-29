@@ -1,12 +1,14 @@
-import type { DomainError } from "../domain/error";
-import type { Movie, MovieCatalog } from "../domain/index";
-import { MovieId, scoreOf } from "../domain/movie";
 import {
+  MovieId,
+  scoreOf,
   shownFace,
+  type DomainError,
   type FaceSource,
+  type Movie,
+  type MovieCatalog,
   type Rarity,
   type StoredRarity,
-} from "../domain/rarity";
+} from "../domain/index";
 
 export type { FaceSource, Rarity, StoredRarity };
 

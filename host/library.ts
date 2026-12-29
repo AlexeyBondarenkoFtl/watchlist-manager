@@ -35,7 +35,6 @@ import {
   type IndexPicker,
   type LibraryDocument,
   type MovieRevision,
-  type MovieSearch,
   type MovieSuggestion,
   type NewMovie,
   type PosterProgress,
@@ -46,9 +45,6 @@ import {
   type StoredRarity,
   type AlternativePosterLookup,
   type FanartSettings,
-  type ImdbLookup,
-  type KinopoiskUrlLookup,
-  type MovieDataLookup,
   type KinopoiskSettings,
 } from "../domain/index";
 import {
@@ -148,7 +144,10 @@ export async function saveKinopoiskKey(key: string | null): Promise<Answer<void>
   return coded(await settings.saveAccess({ key, valid: true }));
 }
 
-async function kinopoiskSearch(signal?: AbortSignal): Promise<Result<MovieSearch>> {
+async function withKinopoisk<T>(
+  signal: AbortSignal | undefined,
+  run: (kinopoisk: Kinopoisk) => Promise<Result<T>>,
+): Promise<Result<T>> {
   const access = await settings.readAccess();
   if (!access.ok) {
     return access;
@@ -157,19 +156,14 @@ async function kinopoiskSearch(signal?: AbortSignal): Promise<Result<MovieSearch
     return err({ kind: "kinopoisk_key" });
   }
   const key = access.value.key;
-  const kinopoisk = new Kinopoisk(key, signal);
-  return ok<MovieSearch>({
-    async search(title, year) {
-      const found = await kinopoisk.search(title, year);
-      if (!found.ok && found.error.kind === "kinopoisk_key") {
-        const saved = await settings.saveAccess({ key, valid: false });
-        if (!saved.ok) {
-          return saved;
-        }
-      }
-      return found;
-    },
-  });
+  const found = await run(new Kinopoisk(key, signal));
+  if (!found.ok && found.error.kind === "kinopoisk_key") {
+    const saved = await settings.saveAccess({ key, valid: false });
+    if (!saved.ok) {
+      return saved;
+    }
+  }
+  return found;
 }
 
 export async function searchKinopoisk(
@@ -177,22 +171,26 @@ export async function searchKinopoisk(
   year: number | null,
   signal: AbortSignal,
 ): Promise<Answer<MovieSuggestion[]>> {
-  const search = await kinopoiskSearch(signal);
-  if (!search.ok) {
-    return coded(search);
-  }
-  return coded(await search.value.search(title, year));
+  return coded(await withKinopoisk(signal, (kinopoisk) => kinopoisk.search(title, year)));
 }
 
 export async function fillMissingMovieData(
   progress: (report: PosterProgress) => void,
   signal?: AbortSignal,
 ): Promise<Answer<PosterProgress>> {
-  const lookup = await kinopoiskDataLookup(signal);
+  const lookup = await settings.readAccess();
   if (!lookup.ok) {
     return coded(lookup);
   }
-  return coded(await new FillMissingMovieData(repository, lookup.value).execute(progress, signal));
+  if (!lookup.value?.valid) {
+    return coded(err({ kind: "kinopoisk_key" }));
+  }
+  return coded(
+    await new FillMissingMovieData(repository, {
+      findMovieData: (title, year, kinopoiskUrl) =>
+        withKinopoisk(signal, (kinopoisk) => kinopoisk.findMovieData(title, year, kinopoiskUrl)),
+    }).execute(progress, signal),
+  );
 }
 
 export async function fanartStatus(): Promise<Answer<FanartStatus>> {
@@ -244,78 +242,6 @@ export async function saveAlternativePosters(alternativePosters: boolean): Promi
     return coded(await fanartSettings.saveFanart(null));
   }
   return coded(await fanartSettings.saveFanart({ key, valid, alternativePosters }));
-}
-
-async function kinopoiskLookup(signal?: AbortSignal): Promise<Result<ImdbLookup>> {
-  const access = await settings.readAccess();
-  if (!access.ok) {
-    return access;
-  }
-  if (!access.value?.valid) {
-    return err({ kind: "kinopoisk_key" });
-  }
-  const key = access.value.key;
-  const kinopoisk = new Kinopoisk(key, signal);
-  return ok<ImdbLookup>({
-    async findImdbId(title, year) {
-      const found = await kinopoisk.findImdbId(title, year);
-      if (!found.ok && found.error.kind === "kinopoisk_key") {
-        const saved = await settings.saveAccess({ key, valid: false });
-        if (!saved.ok) {
-          return saved;
-        }
-      }
-      return found;
-    },
-  });
-}
-
-async function kinopoiskDataLookup(signal?: AbortSignal): Promise<Result<MovieDataLookup>> {
-  const access = await settings.readAccess();
-  if (!access.ok) {
-    return access;
-  }
-  if (!access.value?.valid) {
-    return err({ kind: "kinopoisk_key" });
-  }
-  const key = access.value.key;
-  const kinopoisk = new Kinopoisk(key, signal);
-  return ok<MovieDataLookup>({
-    async findMovieData(title, year, kinopoiskUrl) {
-      const found = await kinopoisk.findMovieData(title, year, kinopoiskUrl);
-      if (!found.ok && found.error.kind === "kinopoisk_key") {
-        const saved = await settings.saveAccess({ key, valid: false });
-        if (!saved.ok) {
-          return saved;
-        }
-      }
-      return found;
-    },
-  });
-}
-
-async function kinopoiskUrlLookup(signal?: AbortSignal): Promise<Result<KinopoiskUrlLookup>> {
-  const access = await settings.readAccess();
-  if (!access.ok) {
-    return access;
-  }
-  if (!access.value?.valid) {
-    return err({ kind: "kinopoisk_key" });
-  }
-  const key = access.value.key;
-  const kinopoisk = new Kinopoisk(key, signal);
-  return ok<KinopoiskUrlLookup>({
-    async findKinopoiskUrl(title, year) {
-      const found = await kinopoisk.findKinopoiskUrl(title, year);
-      if (!found.ok && found.error.kind === "kinopoisk_key") {
-        const saved = await settings.saveAccess({ key, valid: false });
-        if (!saved.ok) {
-          return saved;
-        }
-      }
-      return found;
-    },
-  });
 }
 
 async function fanartLookup(signal?: AbortSignal): Promise<Result<AlternativePosterLookup>> {
@@ -403,21 +329,19 @@ export async function addMovie(
     imdbId = suggestion.imdbId ?? imdbId;
     kinopoiskUrl = suggestion.kinopoiskUrl ?? kinopoiskUrl;
     if (!imdbId) {
-      const lookup = await kinopoiskLookup();
-      if (lookup.ok) {
-        const found = await lookup.value.findImdbId(suggestion.title, suggestion.year);
-        if (found.ok && found.value) {
-          imdbId = found.value;
-        }
+      const found = await withKinopoisk(undefined, (kinopoisk) =>
+        kinopoisk.findImdbId(suggestion.title, suggestion.year),
+      );
+      if (found.ok && found.value) {
+        imdbId = found.value;
       }
     }
     if (!kinopoiskUrl) {
-      const lookup = await kinopoiskUrlLookup();
-      if (lookup.ok) {
-        const found = await lookup.value.findKinopoiskUrl(suggestion.title, suggestion.year);
-        if (found.ok && found.value) {
-          kinopoiskUrl = found.value;
-        }
+      const found = await withKinopoisk(undefined, (kinopoisk) =>
+        kinopoisk.findKinopoiskUrl(suggestion.title, suggestion.year),
+      );
+      if (found.ok && found.value) {
+        kinopoiskUrl = found.value;
       }
     }
     if (imdbId && !alternativePosterUrl) {
