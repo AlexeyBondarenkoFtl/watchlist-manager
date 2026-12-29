@@ -8,12 +8,10 @@
   let {
     tags,
     catalogTags,
-    labelledBy,
     onchange,
   }: {
     tags: string[];
     catalogTags: string[];
-    labelledBy: string;
     onchange: (tags: string[]) => void;
   } = $props();
 
@@ -27,9 +25,10 @@
   let menuOpen = $state(false);
   let active = $state(0);
   let morphing = $state(false);
+  let armed = $state<string | null>(null);
 
   const typed = $derived(query.trim());
-  const addLabel = $derived(tags.some((tag) => !isScoreTag(tag)) ? "Добавить еще тег" : "Добавить тег");
+  const addLabel = "Добавить";
   const taken = $derived(new Set(tags));
   const matches = $derived(
     typed === ""
@@ -209,13 +208,38 @@
       return;
     }
     onchange([...tags, next]);
-    query = "";
-    menuOpen = false;
-    active = 0;
-    void tick().then(() => input?.focus());
+    void collapse();
   }
 
-  function remove(tag: string) {
+  function finePointer(): boolean {
+    return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  }
+
+  function arm(tag: string, event: MouseEvent) {
+    if (finePointer()) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest(".inspect-tag-remove")) {
+      return;
+    }
+    armed = armed === tag ? null : tag;
+  }
+
+  function remove(tag: string, event: MouseEvent) {
+    const source = event.currentTarget;
+    const chip = source instanceof Element ? source.closest(".inspect-tag") : null;
+    if (chip instanceof HTMLElement) {
+      chip.classList.add("is-leaving");
+      const name = chip.querySelector(".inspect-tag-name");
+      const button = chip.querySelector(".inspect-tag-remove");
+      if (name instanceof HTMLElement) {
+        name.style.opacity = "0";
+      }
+      if (button instanceof HTMLElement) {
+        button.style.opacity = "1";
+      }
+    }
+    armed = null;
     onchange(tags.filter((item) => item !== tag));
   }
 
@@ -275,7 +299,7 @@
   });
 
   $effect(() => {
-    if (!listOpen) {
+    if (!listOpen && armed === null) {
       return;
     }
     const node = root;
@@ -284,23 +308,23 @@
         return;
       }
       menuOpen = false;
+      armed = null;
     };
     window.addEventListener("pointerdown", close);
     return () => window.removeEventListener("pointerdown", close);
   });
 </script>
 
-<div class="inspect-tags" bind:this={root} role="group" aria-labelledby={labelledBy}>
+<div class="inspect-tags" bind:this={root} role="group" aria-label="Теги">
   <div class="inspect-tag-row">
     {#each tags as tag (tag)}
-      <span class={scoreClass(tag)} in:arrive out:depart>
-        <span class="inspect-tag-hole" aria-hidden="true"></span>
+      <span class={scoreClass(tag)} class:is-armed={armed === tag} in:arrive out:depart onclick={(event) => arm(tag, event)}>
         <span class="inspect-tag-name">{tag}</span>
         <button
           class="inspect-tag-remove"
           type="button"
           aria-label={`Удалить тег ${tag}`}
-          onclick={() => remove(tag)}
+          onclick={(event) => remove(tag, event)}
         >
           <X class="icon" aria-hidden="true" />
         </button>
@@ -329,7 +353,7 @@
           aria-controls="inspect-tag-list"
           aria-activedescendant={listOpen ? optionId(active) : undefined}
           aria-autocomplete="list"
-          aria-labelledby={labelledBy}
+          aria-label="Теги"
           autocomplete="off"
           placeholder="Поиск/Добавить"
           tabindex={editing ? 0 : -1}

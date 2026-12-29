@@ -217,6 +217,45 @@
     }
   }
 
+  async function resolveAllConflicts(choice: ConflictChoice) {
+    if (dropboxBusy) {
+      return;
+    }
+    dropboxBusy = true;
+    dropboxError = null;
+    const names = dropbox.conflicts.map((conflict) => conflict.name);
+    let libraryChanged = false;
+    let settingsChanged = false;
+    try {
+      for (const name of names) {
+        const report = await api.resolveDropboxConflict(name, choice);
+        libraryChanged = libraryChanged || report.libraryChanged;
+        settingsChanged = settingsChanged || report.settingsChanged;
+      }
+    } catch (caught) {
+      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+    const resolveError = dropboxError;
+    try {
+      await loadDropbox();
+      if (libraryChanged || settingsChanged) {
+        onlibrary();
+      }
+      if (settingsChanged) {
+        kinopoisk = await api.kinopoiskStatus();
+        fanart = await api.fanartStatus();
+        alternativePosters = fanart.alternativePosters;
+      }
+    } catch (caught) {
+      dropboxError = resolveError ?? messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      if (resolveError) {
+        dropboxError = resolveError;
+      }
+      dropboxBusy = false;
+    }
+  }
+
   function conflictTitle(name: string): string {
     return name === "settings.json" ? "Настройки API" : name;
   }
@@ -597,6 +636,22 @@
               <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("remote")}>
                 Взять библиотеку из Dropbox
               </button>
+            </div>
+          {/if}
+          {#if dropbox.conflicts.length > 1}
+            <p class="source-path">Несколько конфликтов. Можно выбрать сразу для всех.</p>
+            <div class="settings-actions">
+              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("local")}>
+                Оставить все версии этого браузера
+              </button>
+              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("remote")}>
+                Взять все из Dropbox
+              </button>
+              {#if dropbox.conflicts.every((conflict) => conflict.name !== "settings.json")}
+                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("both")}>
+                  Сохранить обе для всех
+                </button>
+              {/if}
             </div>
           {/if}
           {#each dropbox.conflicts as conflict (conflict.name)}
