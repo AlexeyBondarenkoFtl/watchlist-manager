@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Movie, Rarity } from "$lib/api";
+  import type { Movie } from "$lib/api";
+  import { rarityLabels } from "$lib/rarityLabels";
   import RarityMark from "$lib/RarityMark.svelte";
 
   export type PosterReport = {
@@ -53,14 +54,7 @@
     return kinopoiskPoster;
   });
 
-  const labels: Record<Rarity, string> = {
-    common: "Обычная",
-    uncommon: "Необычная",
-    rare: "Редкая",
-    holo_rare: "Голо",
-    ultra_rare: "Ультра",
-    secret_rare: "Секрет",
-  };
+  const labels = rarityLabels;
 
   const angles = [18, 48, 78, 108];
 

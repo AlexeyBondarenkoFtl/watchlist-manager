@@ -1,18 +1,19 @@
 <script lang="ts">
   import { api, ApiError, type Movie, type Rarity } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import { rarityLabels } from "$lib/rarityLabels";
   import RarityMark from "$lib/RarityMark.svelte";
 
   let { generation, shown = true }: { generation: number; shown?: boolean } = $props();
 
   const scores = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const;
   const rarities: { id: Rarity; label: string }[] = [
-    { id: "secret_rare", label: "Секрет" },
-    { id: "ultra_rare", label: "Ультра" },
-    { id: "holo_rare", label: "Голо" },
-    { id: "rare", label: "Редкая" },
-    { id: "uncommon", label: "Необычная" },
-    { id: "common", label: "Обычная" },
+    { id: "secret_rare", label: rarityLabels.secret_rare },
+    { id: "ultra_rare", label: rarityLabels.ultra_rare },
+    { id: "holo_rare", label: rarityLabels.holo_rare },
+    { id: "rare", label: rarityLabels.rare },
+    { id: "uncommon", label: rarityLabels.uncommon },
+    { id: "common", label: rarityLabels.common },
   ];
 
   let movies = $state<Movie[]>([]);

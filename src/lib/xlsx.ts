@@ -5,7 +5,7 @@ export function csvFromXlsx(bytes: Uint8Array): string {
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
 
-export function rowsFromXlsx(bytes: Uint8Array): string[][] {
+function rowsFromXlsx(bytes: Uint8Array): string[][] {
   const opened = unzipSync(bytes);
   const shared = sharedStrings(opened["xl/sharedStrings.xml"]);
   const sheetName = firstSheet(opened);
