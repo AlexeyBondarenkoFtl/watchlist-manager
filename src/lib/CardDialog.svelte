@@ -1,7 +1,6 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
-  import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import SquareStar from "@lucide/svelte/icons/square-star";
@@ -10,6 +9,7 @@
   import { tick } from "svelte";
   import { api, ApiError, type Movie } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import KinopoiskMark from "$lib/KinopoiskMark.svelte";
   import MovieCard from "$lib/MovieCard.svelte";
   import TagEditor from "$lib/TagEditor.svelte";
 
@@ -783,7 +783,7 @@
         {/if}
         {#if held.kinopoiskUrl}
           <a class="ghost inspect-kinopoisk" href={held.kinopoiskUrl} target="_blank" rel="noreferrer">
-            <Clapperboard class="icon" aria-hidden="true" />
+            <KinopoiskMark class="icon" />
             Кинопоиск
           </a>
         {/if}

@@ -8,6 +8,11 @@
   stroke-width: 2;
 }
 
+.kinopoisk-mark {
+  fill: currentColor;
+  stroke: none;
+}
+
 .icon-nav {
   width: 18px;
   height: 18px;

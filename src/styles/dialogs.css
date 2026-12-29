@@ -1517,17 +1517,12 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  color: #1a120f;
 }
 
-.integration-icon.is-kinopoisk {
-  background: #e08a3c;
-}
-
-.integration-icon.is-fanart {
-  background: #8b6ad6;
-  color: #f4efe6;
+.integration-icon img {
+  display: block;
+  width: 40px;
+  height: 40px;
 }
 
 .integration-copy,
