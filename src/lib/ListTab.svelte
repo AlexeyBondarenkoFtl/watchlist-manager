@@ -24,6 +24,7 @@
     type ActiveFilter,
     type AppliedFilters,
   } from "$lib/filters";
+  import { readYearSuffix } from "$lib/finder";
   import { messageFor } from "$lib/messages";
   import type { Overlay } from "$lib/place";
   import Tags from "$lib/Tags.svelte";
@@ -81,6 +82,13 @@
   let dialogWatched = $state(false);
   let dialogTags = $state("");
   let selected = $state<Movie | null>(null);
+  let origin = $state<HTMLElement | null>(null);
+  let collectionPatch = $state<{
+    movie?: Movie;
+    removedId?: string;
+    watched?: { id: string; watched: boolean };
+  } | null>(null);
+  let collectionPatchStamp = $state(0);
   let listPick = $state<string | null>(null);
   let listPickStamp = $state(0);
   let collectionPickId = $state<string | null>(null);
@@ -103,7 +111,6 @@
   // The catalog search uses the title in front of it, so "Взвод 1964"
   // still finds a movie named "Взвод". A bare year stays in the search text,
   // and the catalog ranks releases by distance from that year.
-  const yearSuffix = /^(.*\S)\s+(\d{4})$/;
 
   const finder = $derived(readFinder(query));
   const local = $derived(view === "collection" ? collectionMovies : movies);
@@ -151,16 +158,20 @@
 
   function readFinder(raw: string): { typed: string; title: string; year: string; search: string } {
     const typed = raw.trim().replace(headingPrefix, "").trim();
-    const matched = yearInParens.exec(typed) ?? yearSuffix.exec(typed);
+    const parens = yearInParens.exec(typed);
+    if (parens !== null) {
+      const title = parens[1] ?? "";
+      const year = parens[2] ?? "";
+      if (title === "") {
+        return { typed, title: typed, year: "", search: typed };
+      }
+      return { typed, title, year, search: title };
+    }
+    const matched = readYearSuffix(typed);
     if (matched === null) {
       return { typed, title: typed, year: "", search: typed };
     }
-    const title = matched[1] ?? "";
-    const year = matched[2] ?? "";
-    if (title === "") {
-      return { typed, title: typed, year: "", search: typed };
-    }
-    return { typed, title, year, search: title };
+    return { typed, title: matched.title, year: matched.year, search: matched.title };
   }
 
   function optionId(index: number): string {
@@ -246,15 +257,22 @@
   // A modal card stays in the top layer. Close it when its screen is hidden,
   // so it does not sit over the next one. The rest of the draft stays.
   $effect(() => {
-    if (!shown || view !== "list") {
+    if (!shown) {
       selected = null;
+      origin = null;
       return;
     }
-    if (overlay?.kind === "card" && overlay.source === "list") {
+    if (overlay?.kind === "card" && overlay.source === "list" && view === "list") {
       selected = movies.find((movie) => movie.id === overlay.movieId) ?? (ready ? null : selected);
+      origin = null;
+      return;
+    }
+    if (overlay?.kind === "card" && overlay.source === "collection") {
+      selected = collectionMovies.find((movie) => movie.id === overlay.movieId) ?? selected;
       return;
     }
     selected = null;
+    origin = null;
   });
 
   $effect(() => {
@@ -352,13 +370,30 @@
     if (target instanceof Element && target.closest("input, button, a, label")) {
       return;
     }
+    origin = null;
     selected = movie;
     onplace({ kind: "card", source: "list", movieId: movie.id });
   }
 
   function closeCard() {
     selected = null;
+    origin = null;
     onleave();
+  }
+
+  function openCollectionCard(movie: Movie, button: HTMLElement) {
+    origin = button;
+    selected = movie;
+    onplace({ kind: "card", source: "collection", movieId: movie.id });
+  }
+
+  function patchCollection(next: {
+    movie?: Movie;
+    removedId?: string;
+    watched?: { id: string; watched: boolean };
+  }) {
+    collectionPatch = next;
+    collectionPatchStamp += 1;
   }
 
   function chooseSort(key: SortKey) {
@@ -372,6 +407,7 @@
 
   function replace(id: string, watched: boolean) {
     movies = movies.map((item) => (item.id === id ? { ...item, watched } : item));
+    collectionMovies = collectionMovies.map((item) => (item.id === id ? { ...item, watched } : item));
     if (selected?.id === id) {
       selected = { ...selected, watched };
     }
@@ -379,31 +415,40 @@
 
   function adopt(updated: Movie) {
     movies = movies.map((item) => (item.id === updated.id ? updated : item));
+    collectionMovies = collectionMovies.map((item) => (item.id === updated.id ? updated : item));
     if (selected?.id === updated.id) {
       selected = updated;
     }
+    patchCollection({ movie: updated });
   }
 
   function forget(movie: Movie) {
     movies = movies.filter((item) => item.id !== movie.id);
+    collectionMovies = collectionMovies.filter((item) => item.id !== movie.id);
     if (selected?.id === movie.id) {
       selected = null;
+      origin = null;
       onleave();
     }
+    patchCollection({ removedId: movie.id });
   }
 
   async function toggle(movie: Movie, watched: boolean) {
     const previous = movie.watched;
     replace(movie.id, watched);
+    patchCollection({ watched: { id: movie.id, watched } });
     try {
       const updated = await api.setWatched(movie.id, watched);
       movies = movies.map((item) => (item.id === updated.id ? updated : item));
+      collectionMovies = collectionMovies.map((item) => (item.id === updated.id ? updated : item));
       if (selected?.id === updated.id) {
         selected = updated;
       }
+      patchCollection({ movie: updated });
       error = null;
     } catch (caught) {
       replace(movie.id, previous);
+      patchCollection({ watched: { id: movie.id, watched: previous } });
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
@@ -529,7 +574,7 @@
     }
     saved = false;
     if (draft.title.trim() === "") {
-      formError = "Введите название.";
+      formError = messageFor("empty_title");
       return;
     }
     const yearText = draft.year.trim();
@@ -774,20 +819,19 @@
       tags={catalogTags}
       pickedId={collectionPickId}
       pickStamp={collectionPick}
+      patch={collectionPatch}
+      patchStamp={collectionPatchStamp}
       onmovies={takeCollection}
       onchange={(next) => (filters = next)}
+      onopen={openCollectionCard}
       active={shown && view === "collection"}
-      {overlay}
-      {onrate}
-      {onplace}
-      {onleave}
       {alternativePosters}
       {posterSourceReady}
     />
   </div>
   <CardDialog
     movie={selected}
-    origin={null}
+    {origin}
     onclose={closeCard}
     onwatched={(movie, watched) => void toggle(movie, watched)}
     onrevised={adopt}

@@ -5,7 +5,6 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import type { LucideIcon } from "@lucide/svelte";
   import { api, ApiError, type Movie, type SortKey } from "$lib/api";
-  import CardDialog from "$lib/CardDialog.svelte";
   import FilterBar from "$lib/FilterBar.svelte";
   import {
     appliedFilters,
@@ -16,7 +15,6 @@
   } from "$lib/filters";
   import { messageFor } from "$lib/messages";
   import MovieCard from "$lib/MovieCard.svelte";
-  import type { Overlay } from "$lib/place";
 
   let {
     generation,
@@ -26,12 +24,11 @@
     tags,
     pickedId,
     pickStamp,
-    overlay = null,
+    patch = null,
+    patchStamp = 0,
     onmovies,
     onchange,
-    onrate,
-    onplace,
-    onleave,
+    onopen,
     active = true,
     alternativePosters = false,
     posterSourceReady = true,
@@ -43,12 +40,11 @@
     tags: string[];
     pickedId: string | null;
     pickStamp: number;
-    overlay?: Overlay | null;
+    patch?: { movie?: Movie; removedId?: string; watched?: { id: string; watched: boolean } } | null;
+    patchStamp?: number;
     onmovies: (movies: Movie[]) => void;
     onchange: (filters: ActiveFilter[]) => void;
-    onrate: (movie: Movie) => void;
-    onplace: (overlay: Overlay) => void;
-    onleave: () => void;
+    onopen: (movie: Movie, origin: HTMLElement) => void;
     active?: boolean;
     alternativePosters?: boolean;
     posterSourceReady?: boolean;
@@ -61,11 +57,10 @@
   let ready = $state(false);
   let sortKey = $state<SortKey>("rarity");
   let ascending = $state(false);
-  let selected = $state<Movie | null>(null);
-  let origin = $state<HTMLElement | null>(null);
   let grid = $state<HTMLDivElement | null>(null);
   let request = 0;
   let openedPick = 0;
+  let seenPatch = 0;
   let showed = false;
 
   const sorts: { key: SortKey; label: string; icon: LucideIcon }[] = [
@@ -119,18 +114,30 @@
   }
 
   $effect(() => {
-    if (!active) {
-      selected = null;
-      origin = null;
+    const stamp = patchStamp;
+    const next = patch;
+    if (stamp === 0 || stamp === seenPatch || next === null) {
       return;
     }
-    if (overlay?.kind === "card" && overlay.source === "collection") {
-      const movie = movies.find((item) => item.id === overlay.movieId) ?? null;
-      selected = movie;
+    seenPatch = stamp;
+    if (next.removedId !== undefined) {
+      movies = movies.filter((item) => item.id !== next.removedId);
+      onmovies(movies);
+      reload();
       return;
     }
-    selected = null;
-    origin = null;
+    if (next.watched !== undefined) {
+      const watched = next.watched;
+      movies = movies.map((item) => (item.id === watched.id ? { ...item, watched: watched.watched } : item));
+      onmovies(movies);
+      return;
+    }
+    if (next.movie !== undefined) {
+      const updated = next.movie;
+      movies = movies.map((item) => (item.id === updated.id ? updated : item));
+      onmovies(movies);
+      reload();
+    }
   });
 
   $effect(() => {
@@ -163,9 +170,7 @@
     }
     openedPick = stamp;
     button.scrollIntoView({ block: "nearest" });
-    origin = button;
-    selected = movie;
-    onplace({ kind: "card", source: "collection", movieId: movie.id });
+    onopen(movie, button);
   });
 
   function chooseSort(key: SortKey) {
@@ -182,60 +187,11 @@
     if (!(button instanceof HTMLElement)) {
       return;
     }
-    origin = button;
-    selected = movie;
-    onplace({ kind: "card", source: "collection", movieId: movie.id });
-  }
-
-  function close() {
-    selected = null;
-    origin = null;
-    onleave();
-  }
-
-  function replace(id: string, watched: boolean) {
-    movies = movies.map((item) => (item.id === id ? { ...item, watched } : item));
-    if (selected?.id === id) {
-      selected = { ...selected, watched };
-    }
-  }
-
-  function forget(movie: Movie) {
-    movies = movies.filter((item) => item.id !== movie.id);
-    if (selected?.id === movie.id) {
-      selected = null;
-      onleave();
-    }
-    reload();
-  }
-
-  function adopt(updated: Movie) {
-    movies = movies.map((item) => (item.id === updated.id ? updated : item));
-    if (selected?.id === updated.id) {
-      selected = updated;
-    }
-    reload();
+    onopen(movie, button);
   }
 
   function reload() {
     void load(generation, sortKey, ascending, appliedFilters(filters), titleQuery, revision);
-  }
-
-  async function toggle(movie: Movie, watched: boolean) {
-    const previous = movie.watched;
-    replace(movie.id, watched);
-    try {
-      const updated = await api.setWatched(movie.id, watched);
-      movies = movies.map((item) => (item.id === updated.id ? updated : item));
-      if (selected?.id === updated.id) {
-        selected = updated;
-      }
-      error = null;
-      reload();
-    } catch (caught) {
-      replace(movie.id, previous);
-      error = messageFor(caught instanceof ApiError ? caught.code : "io");
-    }
   }
 </script>
 
@@ -290,14 +246,3 @@
     {/if}
   {/if}
 </div>
-
-<CardDialog
-  movie={selected}
-  {origin}
-  onclose={close}
-  onwatched={(movie, watched) => void toggle(movie, watched)}
-  onrevised={adopt}
-  ondeleted={forget}
-  {onrate}
-  {alternativePosters}
-/>
