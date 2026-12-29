@@ -9,10 +9,11 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
+  import { fade } from "svelte/transition";
   import { api, ApiError, type Movie } from "$lib/api";
   import { messageFor } from "$lib/messages";
   import KinopoiskMark from "$lib/KinopoiskMark.svelte";
-  import MovieCard from "$lib/MovieCard.svelte";
+  import MovieCard, { type PosterReport } from "$lib/MovieCard.svelte";
   import TagEditor from "$lib/TagEditor.svelte";
 
   let {
@@ -77,23 +78,51 @@
   const holdMs = 1000;
 
   const parsedYear = $derived(readYear(year));
-  const posterApi = $derived.by(() => {
-    const shown = held;
-    if (!shown) {
-      return null;
+  let posterReport = $state<PosterReport | null>(null);
+  const posterCaption = $derived(captionFor(posterReport));
+
+  function captionFor(report: PosterReport | null): string {
+    if (!report) {
+      return "Проверяется обложка";
     }
-    if (
-      alternativePosters &&
-      shown.alternativePosterUrl &&
-      /^https?:\/\//i.test(shown.alternativePosterUrl)
-    ) {
-      return "Fanart";
+    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "loading") {
+      return "Fanart не загрузился, загружается обложка Кинопоиска";
     }
-    if (shown.posterUrl && /^https?:\/\//i.test(shown.posterUrl)) {
-      return "Кинопоиск";
+    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "shown") {
+      return "Fanart не загрузился, показана обложка Кинопоиска";
     }
-    return null;
-  });
+    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "failed") {
+      return "Fanart и Кинопоиск не загрузились";
+    }
+    if (report.fanart === "failed" && report.phase === "failed") {
+      return "Обложка Fanart не загрузилась";
+    }
+    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "loading") {
+      return "Обложки Fanart нет, загружается обложка Кинопоиска";
+    }
+    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "shown") {
+      return "Обложки Fanart нет, показана обложка Кинопоиска";
+    }
+    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "failed") {
+      return "Обложки Fanart нет, обложка Кинопоиска не загрузилась";
+    }
+    if (report.source === "fanart" && report.phase === "loading") {
+      return "Загружается обложка Fanart";
+    }
+    if (report.source === "fanart" && report.phase === "shown") {
+      return "Обложка Fanart";
+    }
+    if (report.source === "kinopoisk" && report.phase === "loading") {
+      return "Загружается обложка Кинопоиска";
+    }
+    if (report.source === "kinopoisk" && report.phase === "shown") {
+      return "Обложка Кинопоиска";
+    }
+    if (report.source === "kinopoisk" && report.phase === "failed") {
+      return "Обложка Кинопоиска не загрузилась";
+    }
+    return "Обложки нет";
+  }
 
   $effect(() => {
     if (movie) {
@@ -936,9 +965,13 @@
             {/if}
             {flipped ? "Лицевая сторона" : "Оборот"}
           </button>
-          {#if posterApi}
-            <p class="inspect-poster-source">Постер by {posterApi}</p>
-          {/if}
+          <p class="inspect-poster-source">
+            {#key posterCaption}
+              <span in:fade={{ duration: reducedMotion() ? 0 : 140 }} out:fade={{ duration: reducedMotion() ? 0 : 100 }}>
+                {posterCaption}
+              </span>
+            {/key}
+          </p>
         </div>
         <div class="inspect-copy">
           <div class="inspect-heading">
@@ -1092,7 +1125,16 @@
       style:transform
       bind:this={flight}
     >
-      <MovieCard movie={held} flippable {flipped} {turns} {alternativePosters} />
+      {#key held.id}
+        <MovieCard
+          movie={held}
+          flippable
+          {flipped}
+          {turns}
+          {alternativePosters}
+          onposter={(report) => (posterReport = report)}
+        />
+      {/key}
     </div>
   {/if}
 </dialog>

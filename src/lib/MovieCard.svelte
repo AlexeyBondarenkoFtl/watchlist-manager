@@ -2,6 +2,12 @@
   import type { Movie, Rarity } from "$lib/api";
   import RarityMark from "$lib/RarityMark.svelte";
 
+  export type PosterReport = {
+    phase: "none" | "loading" | "shown" | "failed";
+    source: "fanart" | "kinopoisk" | null;
+    fanart: "off" | "missing" | "pending" | "shown" | "failed";
+  };
+
   let {
     movie,
     flippable = false,
@@ -9,6 +15,7 @@
     turns = 0,
     alternativePosters = false,
     eager = false,
+    onposter,
   }: {
     movie: Movie;
     flippable?: boolean;
@@ -16,6 +23,7 @@
     turns?: number;
     alternativePosters?: boolean;
     eager?: boolean;
+    onposter?: (report: PosterReport) => void;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
@@ -23,6 +31,8 @@
   let tiltFrame = 0;
   let pendingTilt: { node: HTMLElement; x: number; y: number } | null = null;
   let failedAlternative = $state(false);
+  let loadedSrc = $state<string | null>(null);
+  let failedSrc = $state<string | null>(null);
   const alternativePoster = $derived.by(() => {
     if (
       alternativePosters &&
@@ -62,6 +72,15 @@
   function revealPoster(node: HTMLImageElement): void {
     if (node.complete && node.naturalWidth > 0) {
       node.classList.add("is-loaded");
+      loadedSrc = node.getAttribute("src");
+    }
+  }
+
+  function posterShown(event: Event): void {
+    const node = event.currentTarget;
+    if (node instanceof HTMLImageElement) {
+      node.classList.add("is-loaded");
+      loadedSrc = node.getAttribute("src");
     }
   }
 
@@ -82,11 +101,39 @@
     const node = event.currentTarget;
     if (node instanceof HTMLImageElement) {
       node.classList.remove("is-loaded");
+      failedSrc = node.getAttribute("src");
     }
     if (alternativePoster && poster === alternativePoster && kinopoiskPoster && kinopoiskPoster !== alternativePoster) {
       failedAlternative = true;
     }
   }
+
+  const posterReport = $derived.by((): PosterReport => {
+    const fanart = !alternativePosters
+      ? "off"
+      : failedAlternative
+        ? "failed"
+        : alternativePoster
+          ? poster === alternativePoster && loadedSrc === alternativePoster
+            ? "shown"
+            : "pending"
+          : "missing";
+    if (!poster) {
+      return {
+        phase: alternativePoster && failedSrc === alternativePoster ? "failed" : "none",
+        source: alternativePoster && failedSrc === alternativePoster ? "fanart" : null,
+        fanart: alternativePoster && failedSrc === alternativePoster ? "failed" : fanart,
+      };
+    }
+    const source = poster === alternativePoster ? "fanart" : "kinopoisk";
+    if (failedSrc === poster) {
+      return { phase: "failed", source, fanart: source === "fanart" ? "failed" : fanart };
+    }
+    if (loadedSrc === poster) {
+      return { phase: "shown", source, fanart: source === "fanart" ? "shown" : fanart };
+    }
+    return { phase: "loading", source, fanart };
+  });
 
   // The angle is written on the stage so the tilt and the foil share it without rerendering the card.
   // The rect is the stage, not the card: the card's box moves as it turns.
@@ -223,6 +270,10 @@
     alternativePosters;
     failedAlternative = false;
   });
+
+  $effect(() => {
+    onposter?.(posterReport);
+  });
 </script>
 
 <div
@@ -273,7 +324,7 @@
                         draggable="false"
                         use:bindPoster={poster}
                         use:revealPoster
-                        onload={(event) => event.currentTarget.classList.add("is-loaded")}
+                        onload={posterShown}
                         onerror={posterFailed}
                       />
                     {/key}

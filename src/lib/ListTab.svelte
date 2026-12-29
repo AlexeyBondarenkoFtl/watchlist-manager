@@ -39,6 +39,7 @@
     onplace,
     onleave,
     alternativePosters = false,
+    posterSourceReady = true,
   }: {
     generation: number;
     posterRevision: number;
@@ -50,6 +51,7 @@
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
     alternativePosters?: boolean;
+    posterSourceReady?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -780,6 +782,7 @@
       {onplace}
       {onleave}
       {alternativePosters}
+      {posterSourceReady}
     />
   </div>
   <CardDialog
