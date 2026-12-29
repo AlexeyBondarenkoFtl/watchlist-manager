@@ -22,15 +22,25 @@
   let shownId = "";
   let tiltFrame = 0;
   let pendingTilt: { node: HTMLElement; x: number; y: number } | null = null;
-  const poster = $derived.by(() => {
-    const alternative =
-      alternativePosters && movie.alternativePosterUrl && /^https?:\/\//i.test(movie.alternativePosterUrl)
-        ? movie.alternativePosterUrl
-        : null;
-    if (alternative) {
-      return alternative;
+  let failedAlternative = $state(false);
+  const alternativePoster = $derived.by(() => {
+    if (
+      alternativePosters &&
+      movie.alternativePosterUrl &&
+      /^https?:\/\//i.test(movie.alternativePosterUrl)
+    ) {
+      return movie.alternativePosterUrl;
     }
-    return movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null;
+    return null;
+  });
+  const kinopoiskPoster = $derived(
+    movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null,
+  );
+  const poster = $derived.by(() => {
+    if (alternativePoster && !failedAlternative) {
+      return alternativePoster;
+    }
+    return kinopoiskPoster;
   });
 
   const labels: Record<Rarity, string> = {
@@ -52,6 +62,29 @@
   function revealPoster(node: HTMLImageElement): void {
     if (node.complete && node.naturalWidth > 0) {
       node.classList.add("is-loaded");
+    }
+  }
+
+  // Svelte rewrites every dynamic attribute of this img together. Putting src
+  // there reloads the file when loading flips, and Fanart then drops the burst.
+  function bindPoster(node: HTMLImageElement, src: string) {
+    node.setAttribute("src", src);
+    return {
+      update(next: string) {
+        if (node.getAttribute("src") !== next) {
+          node.setAttribute("src", next);
+        }
+      },
+    };
+  }
+
+  function posterFailed(event: Event): void {
+    const node = event.currentTarget;
+    if (node instanceof HTMLImageElement) {
+      node.classList.remove("is-loaded");
+    }
+    if (alternativePoster && poster === alternativePoster && kinopoiskPoster && kinopoiskPoster !== alternativePoster) {
+      failedAlternative = true;
     }
   }
 
@@ -183,6 +216,13 @@
   $effect(() => {
     return () => cancelTilt();
   });
+
+  $effect(() => {
+    movie.id;
+    alternativePoster;
+    alternativePosters;
+    failedAlternative = false;
+  });
 </script>
 
 <div
@@ -226,15 +266,15 @@
                     {#key `${movie.id}:${poster}`}
                       <img
                         class="card-poster"
-                        src={poster}
                         alt=""
                         loading={eager ? "eager" : "lazy"}
                         fetchpriority={eager ? "low" : "auto"}
                         referrerpolicy="no-referrer"
                         draggable="false"
+                        use:bindPoster={poster}
                         use:revealPoster
                         onload={(event) => event.currentTarget.classList.add("is-loaded")}
-                        onerror={(event) => event.currentTarget.classList.remove("is-loaded")}
+                        onerror={posterFailed}
                       />
                     {/key}
                   {/if}
