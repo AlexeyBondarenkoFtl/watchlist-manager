@@ -8,12 +8,14 @@
     flipped = false,
     turns = 0,
     alternativePosters = false,
+    eager = false,
   }: {
     movie: Movie;
     flippable?: boolean;
     flipped?: boolean;
     turns?: number;
     alternativePosters?: boolean;
+    eager?: boolean;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
@@ -226,7 +228,8 @@
                         class="card-poster"
                         src={poster}
                         alt=""
-                        loading="lazy"
+                        loading={eager ? "eager" : "lazy"}
+                        fetchpriority={eager ? "low" : "auto"}
                         referrerpolicy="no-referrer"
                         draggable="false"
                         use:revealPoster

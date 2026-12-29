@@ -272,7 +272,8 @@
             data-id={movie.id}
             onclick={(event) => open(movie, event)}
           >
-            <MovieCard {movie} {alternativePosters} />
+            <!-- The list keeps this grid hidden, and a lazy poster in a hidden pane never starts. -->
+            <MovieCard {movie} {alternativePosters} eager={!active} />
             <span class="card-title">{movie.title}</span>
           </button>
         {/each}

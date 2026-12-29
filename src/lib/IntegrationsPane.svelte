@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import Film from "@lucide/svelte/icons/film";
   import Image from "@lucide/svelte/icons/image";
-  import Images from "@lucide/svelte/icons/images";
   import { api, ApiError, type FanartStatus, type KinopoiskStatus } from "$lib/api";
+  import fanartLogo from "$lib/icons/fanart.svg";
+  import kinopoiskLogo from "$lib/icons/kinopoisk.svg";
   import {
     eventTime,
     fillKindLabel,
@@ -234,8 +234,8 @@
 
   <article class="integration-card">
     <div class="integration-card-main">
-      <span class="integration-icon is-kinopoisk" aria-hidden="true">
-        <Clapperboard class="icon" />
+      <span class="integration-icon" aria-hidden="true">
+        <img src={kinopoiskLogo} alt="" width="40" height="40" />
       </span>
       <div class="integration-copy">
         <div class="integration-title">
@@ -320,8 +320,8 @@
 
   <article class="integration-card" class:is-blocked={!kinopoiskReady}>
     <div class="integration-card-main">
-      <span class="integration-icon is-fanart" aria-hidden="true">
-        <Images class="icon" />
+      <span class="integration-icon" aria-hidden="true">
+        <img src={fanartLogo} alt="" width="40" height="40" />
       </span>
       <div class="integration-copy">
         <div class="integration-title">

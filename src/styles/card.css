@@ -144,7 +144,8 @@
   aspect-ratio: 2 / 3;
   margin: 0;
   padding: 7px;
-  overflow: hidden;
+  /* Clip, not hidden: hidden makes a scroll container, and middle-click autoscroll then sticks to the card. */
+  overflow: clip;
   border: 1px solid var(--edge);
   border-radius: 18px;
   background: var(--face);
@@ -308,7 +309,8 @@
   min-height: 72px;
   margin: 0;
   padding: 16px;
-  overflow: hidden;
+  /* Clip, not hidden: the poster ignores pointers, so a hidden scroll container here steals autoscroll from the list. */
+  overflow: clip;
   border: 1px solid var(--frame-edge);
   border-radius: 10px;
   background: var(--well);
