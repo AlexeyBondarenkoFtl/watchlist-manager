@@ -34,6 +34,7 @@
     onleave,
     active = true,
     alternativePosters = false,
+    posterSourceReady = true,
   }: {
     generation: number;
     revision: number;
@@ -50,6 +51,7 @@
     onleave: () => void;
     active?: boolean;
     alternativePosters?: boolean;
+    posterSourceReady?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -251,7 +253,7 @@
       </button>
     {/each}
   </div>
-  {#if !ready}
+  {#if !ready || !posterSourceReady}
     <p class="muted">Загрузка…</p>
   {:else}
     {#if error}

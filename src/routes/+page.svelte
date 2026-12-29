@@ -77,6 +77,8 @@
   let fanart = $state<FanartStatus>({ status: "off", alternativePosters: false });
   let fanartError = $state<string | null>(null);
   let alternativePosters = $state(false);
+  // Cards wait for this: the first paint must already know which poster URL to use.
+  let posterSourceReady = $state(false);
   let importing = $state(false);
   let filling = $state(false);
   let fillKind = $state<FillKind | null>(null);
@@ -145,6 +147,7 @@
     window.addEventListener("online", onVisible);
     window.addEventListener("pagehide", onHidden);
     document.addEventListener("visibilitychange", onVisibility);
+    void refreshFanart();
     void startDropbox();
     return () => {
       stop();
@@ -225,6 +228,8 @@
       alternativePosters = fanart.alternativePosters;
     } catch (caught) {
       fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    } finally {
+      posterSourceReady = true;
     }
   }
 
@@ -658,6 +663,7 @@
         overlay={place.overlay}
         kinopoiskEnabled={kinopoisk === "connected" && !settingsOpen}
         {alternativePosters}
+        {posterSourceReady}
         oninvalidkey={() => (kinopoisk = "invalid")}
         onrate={rateMovie}
         onplace={placeOverlay}
