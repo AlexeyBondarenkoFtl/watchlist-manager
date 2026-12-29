@@ -373,7 +373,9 @@
 }
 
 .inspect-tag-name {
-  min-width: 0;
+  flex: none;
+  /* Keep the name on one line while the chip width animates, so letters do not stack. */
+  white-space: nowrap;
 }
 
 .inspect-tag-remove {

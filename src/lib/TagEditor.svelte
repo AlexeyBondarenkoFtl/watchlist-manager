@@ -69,7 +69,7 @@
     return {
       duration,
       css: (t) =>
-        `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;transform:translateX(${(1 - t) * -8}px);`,
+        `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;white-space:nowrap;overflow-wrap:normal;transform:translateX(${(1 - t) * -8}px);`,
     };
   }
 
@@ -78,7 +78,8 @@
     const width = node instanceof HTMLElement ? node.offsetWidth : 0;
     return {
       duration,
-      css: (t) => `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;`,
+      css: (t) =>
+        `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;white-space:nowrap;overflow-wrap:normal;`,
     };
   }
 
