@@ -1,7 +1,9 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import SquareStar from "@lucide/svelte/icons/square-star";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -57,6 +59,8 @@
   let yearInput = $state<HTMLInputElement | null>(null);
   let title = $state("");
   let year = $state("");
+  let editingTitle = $state(false);
+  let editingYear = $state(false);
   let catalogTags = $state<string[]>([]);
   let fieldError = $state<string | null>(null);
   let seenId = "";
@@ -105,11 +109,13 @@
     if (shown.id !== seenId) {
       seenId = shown.id;
       fieldError = null;
+      editingTitle = false;
+      editingYear = false;
     }
-    if (titleInput !== document.activeElement) {
+    if (!editingTitle) {
       title = shown.title;
     }
-    if (yearInput !== document.activeElement) {
+    if (!editingYear) {
       year = shown.year === null ? "" : String(shown.year);
     }
   });
@@ -450,6 +456,8 @@
     held = null;
     seenId = "";
     fieldError = null;
+    editingTitle = false;
+    editingYear = false;
     releaseHold();
     removing = false;
     closing = false;
@@ -642,14 +650,73 @@
     }
   }
 
-  function onFieldKey(event: KeyboardEvent) {
-    if (event.key !== "Enter") {
+  function keepEditFocus(event: MouseEvent) {
+    event.preventDefault();
+  }
+
+  async function startTitleEdit() {
+    const shown = held;
+    if (!shown) {
       return;
     }
-    event.preventDefault();
-    const target = event.currentTarget;
-    if (target instanceof HTMLElement) {
-      target.blur();
+    title = shown.title;
+    fieldError = null;
+    editingTitle = true;
+    await tick();
+    titleInput?.focus();
+    titleInput?.select();
+  }
+
+  async function startYearEdit() {
+    const shown = held;
+    if (!shown) {
+      return;
+    }
+    year = shown.year === null ? "" : String(shown.year);
+    fieldError = null;
+    editingYear = true;
+    await tick();
+    yearInput?.focus();
+    yearInput?.select();
+  }
+
+  function cancelTitle() {
+    const shown = held;
+    title = shown?.title ?? "";
+    editingTitle = false;
+    fieldError = null;
+  }
+
+  function cancelYear() {
+    const shown = held;
+    year = shown?.year === null || shown?.year === undefined ? "" : String(shown.year);
+    editingYear = false;
+    fieldError = null;
+  }
+
+  function onTitleKey(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveTitle();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelTitle();
+    }
+  }
+
+  function onYearKey(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveYear();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelYear();
     }
   }
 
@@ -663,26 +730,61 @@
       return;
     }
     year = String(parsedYear.year + direction);
-    commit();
   }
 
-  function commit() {
-    const run = tail.then(() => commitNow());
+  function saveTitle() {
+    const run = tail.then(() => saveTitleNow());
     tail = run.then(
       () => undefined,
       () => undefined,
     );
   }
 
-  async function commitNow() {
+  function saveYear() {
+    const run = tail.then(() => saveYearNow());
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
+  async function saveTitleNow() {
     const shown = held;
-    if (!shown) {
+    if (!shown || !editingTitle) {
       return;
     }
     const nextTitle = title.trim();
     if (nextTitle.length === 0) {
       fieldError = "Введите название.";
+      return;
+    }
+    if (nextTitle === shown.title) {
+      fieldError = null;
       title = shown.title;
+      editingTitle = false;
+      return;
+    }
+    try {
+      const updated = await api.reviseMovie(shown.id, {
+        title: nextTitle,
+        year: shown.year,
+        tags: shown.tags,
+      });
+      if (held?.id === updated.id) {
+        held = updated;
+        title = updated.title;
+      }
+      fieldError = null;
+      editingTitle = false;
+      onrevised(updated);
+    } catch (caught) {
+      fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
+    }
+  }
+
+  async function saveYearNow() {
+    const shown = held;
+    if (!shown || !editingYear) {
       return;
     }
     const read = readYear(year);
@@ -690,22 +792,24 @@
       fieldError = "Введите год.";
       return;
     }
-    if (nextTitle === shown.title && read.year === shown.year) {
+    if (read.year === shown.year) {
       fieldError = null;
-      title = shown.title;
       year = shown.year === null ? "" : String(shown.year);
+      editingYear = false;
       return;
     }
     try {
       const updated = await api.reviseMovie(shown.id, {
-        title: nextTitle,
+        title: shown.title,
         year: read.year,
         tags: shown.tags,
       });
       if (held?.id === updated.id) {
         held = updated;
+        year = updated.year === null ? "" : String(updated.year);
       }
       fieldError = null;
+      editingYear = false;
       onrevised(updated);
     } catch (caught) {
       fieldError = messageFor(caught instanceof ApiError ? caught.code : "io");
@@ -762,6 +866,14 @@
   aria-label={held?.title ?? "Карточка"}
   oncancel={(event) => {
     event.preventDefault();
+    if (editingTitle) {
+      cancelTitle();
+      return;
+    }
+    if (editingYear) {
+      cancelYear();
+      return;
+    }
     void runClose();
   }}
   onpointerdown={onDialogPointerDown}
@@ -770,21 +882,26 @@
 >
   {#if held}
     <div class="inspect-panel" bind:this={panel}>
-      <button class="ghost inspect-close" type="button" onclick={() => void runClose()}>
+      <button
+        class="ghost icon-button inspect-close"
+        type="button"
+        aria-label="Закрыть"
+        onclick={() => void runClose()}
+      >
         <X class="icon" aria-hidden="true" />
-        Закрыть
       </button>
       <div class="inspect-actions">
         {#if onrate}
           <button class="ghost inspect-rate" type="button" disabled={removing} onclick={rate}>
             <SquareStar class="icon" aria-hidden="true" />
-            {held.watched ? "Оценить" : "Отметить просмотренным и оценить"}
+            <span class="inspect-rate-long">{held.watched ? "Оценить" : "Отметить просмотренным и оценить"}</span>
+            <span class="inspect-rate-short">{held.watched ? "Оценить" : "Посмотрел · Оценить"}</span>
           </button>
         {/if}
         {#if held.kinopoiskUrl}
           <a class="ghost inspect-kinopoisk" href={held.kinopoiskUrl} target="_blank" rel="noreferrer">
             <KinopoiskMark class="icon" />
-            Кинопоиск
+            <span>Кинопоиск</span>
           </a>
         {/if}
         <button
@@ -824,81 +941,139 @@
           {/if}
         </div>
         <div class="inspect-copy">
-          <label class="inspect-field">
-            <span>Название</span>
-            <span class="inspect-box">
-              <input
-                bind:this={titleInput}
-                bind:value={title}
-                type="text"
-                name="title"
-                autocomplete="off"
-                onfocus={keepTyping}
-                onblur={commit}
-                onkeydown={onFieldKey}
-              />
-              <button
-                class="inspect-clear"
-                type="button"
-                aria-label="Очистить название"
-                onmousedown={(event) => event.preventDefault()}
-                onclick={clearTitle}
-              >
-                <X class="icon" aria-hidden="true" />
-              </button>
-            </span>
-          </label>
-          <label class="inspect-field">
-            <span>Год</span>
-            <span class="inspect-box inspect-box-year">
-              <input
-                bind:this={yearInput}
-                value={year}
-                type="text"
-                inputmode="numeric"
-                name="year"
-                maxlength="4"
-                autocomplete="off"
-                oninput={(event) => (year = yearText(event))}
-                onfocus={keepTyping}
-                onblur={commit}
-                onkeydown={onFieldKey}
-              />
-              <span class="inspect-spin">
+          <div class="inspect-heading">
+            {#if editingTitle}
+              <div class="inspect-box inspect-box-title">
+                <input
+                  bind:this={titleInput}
+                  bind:value={title}
+                  type="text"
+                  name="title"
+                  aria-label="Название"
+                  autocomplete="off"
+                  onfocus={keepTyping}
+                  onkeydown={onTitleKey}
+                />
                 <button
+                  class="inspect-clear"
                   type="button"
-                  aria-label="Следующий год"
-                  disabled={!parsedYear.ok || parsedYear.year === null}
-                  onmousedown={(event) => event.preventDefault()}
-                  onclick={() => stepYear(1)}
+                  aria-label="Очистить название"
+                  onmousedown={keepEditFocus}
+                  onclick={clearTitle}
                 >
-                  <ChevronUp class="icon" aria-hidden="true" />
+                  <X class="icon" aria-hidden="true" />
                 </button>
                 <button
+                  class="inspect-edit-ok"
                   type="button"
-                  aria-label="Предыдущий год"
-                  disabled={!parsedYear.ok || parsedYear.year === null}
-                  onmousedown={(event) => event.preventDefault()}
-                  onclick={() => stepYear(-1)}
+                  aria-label="Сохранить название"
+                  onmousedown={keepEditFocus}
+                  onclick={saveTitle}
                 >
-                  <ChevronDown class="icon" aria-hidden="true" />
+                  <Check class="icon" aria-hidden="true" />
                 </button>
-              </span>
-            </span>
+                <button
+                  class="inspect-edit-cancel"
+                  type="button"
+                  aria-label="Отменить правку названия"
+                  onmousedown={keepEditFocus}
+                  onclick={cancelTitle}
+                >
+                  <X class="icon" aria-hidden="true" />
+                </button>
+              </div>
+            {:else}
+              <div class="inspect-view">
+                <h2 class="inspect-title">{held.title}</h2>
+                <button
+                  class="inspect-pencil"
+                  type="button"
+                  aria-label="Изменить название"
+                  onclick={() => void startTitleEdit()}
+                >
+                  <Pencil class="icon" aria-hidden="true" />
+                </button>
+              </div>
+            {/if}
+          </div>
+          <div class="inspect-year-row">
+            {#if editingYear}
+              <div class="inspect-box inspect-box-year">
+                <input
+                  bind:this={yearInput}
+                  value={year}
+                  type="text"
+                  inputmode="numeric"
+                  name="year"
+                  maxlength="4"
+                  aria-label="Год"
+                  autocomplete="off"
+                  oninput={(event) => (year = yearText(event))}
+                  onfocus={keepTyping}
+                  onkeydown={onYearKey}
+                />
+                <span class="inspect-spin">
+                  <button
+                    type="button"
+                    aria-label="Следующий год"
+                    disabled={!parsedYear.ok || parsedYear.year === null}
+                    onmousedown={keepEditFocus}
+                    onclick={() => stepYear(1)}
+                  >
+                    <ChevronUp class="icon" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Предыдущий год"
+                    disabled={!parsedYear.ok || parsedYear.year === null}
+                    onmousedown={keepEditFocus}
+                    onclick={() => stepYear(-1)}
+                  >
+                    <ChevronDown class="icon" aria-hidden="true" />
+                  </button>
+                </span>
+                <button
+                  class="inspect-edit-ok"
+                  type="button"
+                  aria-label="Сохранить год"
+                  onmousedown={keepEditFocus}
+                  onclick={saveYear}
+                >
+                  <Check class="icon" aria-hidden="true" />
+                </button>
+                <button
+                  class="inspect-edit-cancel"
+                  type="button"
+                  aria-label="Отменить правку года"
+                  onmousedown={keepEditFocus}
+                  onclick={cancelYear}
+                >
+                  <X class="icon" aria-hidden="true" />
+                </button>
+              </div>
+            {:else}
+              <div class="inspect-view">
+                <p class="inspect-year" class:is-empty={held.year === null}>
+                  {held.year === null ? "Год не указан" : held.year}
+                </p>
+                <button
+                  class="inspect-pencil"
+                  type="button"
+                  aria-label="Изменить год"
+                  onclick={() => void startYearEdit()}
+                >
+                  <Pencil class="icon" aria-hidden="true" />
+                </button>
+              </div>
+            {/if}
+          </div>
+          <label class="check inspect-watched">
+            <input type="checkbox" checked={held.watched} onchange={watch} />
+            Просмотрен
           </label>
-          <div class="inspect-field">
-            <span id="inspect-tags">Теги</span>
-            {#key held.id}
-              <TagEditor tags={held.tags} {catalogTags} labelledBy="inspect-tags" onchange={saveTags} />
-            {/key}
-          </div>
-          <div class="inspect-field">
-            <span>Статус</span>
-            <label class="check">
-              <input type="checkbox" checked={held.watched} onchange={watch} />
-              Просмотрен
-            </label>
-          </div>
+          {#key held.id}
+            <TagEditor tags={held.tags} {catalogTags} onchange={saveTags} />
+          {/key}
           {#if fieldError}
             <p class="banner">{fieldError}</p>
           {/if}
