@@ -44,7 +44,7 @@ export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup, M
         continue;
       }
       const released = yearOf(item.year);
-      if (year !== null && released !== year) {
+      if (!yearsClose(year, released)) {
         continue;
       }
       const suggestion: MovieSuggestion = {
@@ -140,7 +140,9 @@ export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup, M
     if (!Array.isArray(items)) {
       return err({ kind: "kinopoisk_unavailable" });
     }
-    const wanted = titleKey(title);
+    let best: Record<string, unknown> | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let tied = false;
     for (const item of items) {
       if (!isRecord(item)) {
         continue;
@@ -153,15 +155,23 @@ export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup, M
         continue;
       }
       const released = yearOf(item.year);
-      if (year !== null && released !== year) {
+      if (!yearsClose(year, released) || !titlesMatch(title, titleRu, titleEn, original)) {
         continue;
       }
-      if (titleKey(name) !== wanted && titleKey(titleEn) !== wanted && titleKey(original) !== wanted) {
+      const distance = yearDistance(year, released);
+      const filmId = filmIdOf(item.kinopoiskId);
+      if (best === null || distance < bestDistance) {
+        best = item;
+        bestDistance = distance;
+        tied = false;
         continue;
       }
-      return ok(item);
+      if (distance === bestDistance && (filmId === null || filmId !== filmIdOf(best.kinopoiskId))) {
+        tied = true;
+      }
     }
-    return ok(null);
+    // Two equally close titles would make a guessed page worse than an empty field.
+    return ok(tied ? null : best);
   }
 
   private async imdbFromFilm(filmId: number): Promise<Result<string | null>> {
@@ -247,8 +257,57 @@ function posterOf(value: unknown): string | undefined {
   return upgraded;
 }
 
+function yearsClose(wanted: number | null, released: number | null): boolean {
+  if (wanted === null) {
+    return true;
+  }
+  return released !== null && Math.abs(released - wanted) <= 1;
+}
+
+function yearDistance(wanted: number | null, released: number | null): number {
+  if (wanted === null || released === null) {
+    return 0;
+  }
+  return Math.abs(released - wanted);
+}
+
+function titlesMatch(wanted: string, ...candidates: string[]): boolean {
+  return candidates.some((candidate) => candidate !== "" && titleKeysMatch(wanted, candidate));
+}
+
+function titleKeysMatch(left: string, right: string): boolean {
+  const wanted = titleKey(left);
+  const found = titleKey(right);
+  if (wanted === "" || found === "") {
+    return false;
+  }
+  if (wanted === found || compactTitle(wanted) === compactTitle(found)) {
+    return true;
+  }
+  const wantedBare = stripArticle(wanted);
+  const foundBare = stripArticle(found);
+  return wantedBare === foundBare || compactTitle(wantedBare) === compactTitle(foundBare);
+}
+
+/** Fold case, ё, articles, and punctuation so "Человек-паук" and "The Matrix" still hit. */
 function titleKey(title: string): string {
-  return title.trim().toLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ");
+  return title
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll("ё", "е")
+    .replaceAll("&", " and ")
+    .replace(/['’‘`´ʹʼ]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function compactTitle(title: string): string {
+  return title.replaceAll(" ", "");
+}
+
+function stripArticle(title: string): string {
+  return title.replace(/^(the|a|an) /, "");
 }
 
 function filmIdOf(value: unknown): number | null {
