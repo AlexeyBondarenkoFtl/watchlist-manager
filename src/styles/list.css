@@ -83,7 +83,8 @@ h2 {
 .table-wrap {
   /* A flex item otherwise keeps the table's minimum width and the list jumps. */
   min-width: 0;
-  overflow: auto;
+  /* Clip, not auto: a scroll container here takes middle-click autoscroll and the movie list stays put. */
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card);
