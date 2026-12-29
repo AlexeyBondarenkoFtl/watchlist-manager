@@ -11,18 +11,22 @@
   import Videotape from "@lucide/svelte/icons/videotape";
   import type { LucideIcon } from "@lucide/svelte";
   import { flushSync, onMount } from "svelte";
-  import { api, ApiError, type DropboxLink, type FanartStatus, type KinopoiskStatus, type Movie, type PosterProgress } from "$lib/api";
+  import { api, ApiError, type DropboxLink, type FanartStatus, type KinopoiskStatus, type Movie } from "$lib/api";
   import {
-    fillDone,
+    finishDropboxReturn,
+    pullDropbox,
+    readDropbox,
+    watchDropboxPage,
+  } from "$lib/dropboxPage";
+  import {
     fillKindLabel,
-    fillResultText,
-    fillResultTone,
     type FillEvent,
     type FillKind,
     type FillResult,
     type FillStage,
     type FillView,
   } from "$lib/fill";
+  import { canStartFill, runFillJob, viewOf } from "$lib/fillJob";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
   import RandomTab from "$lib/RandomTab.svelte";
@@ -115,49 +119,35 @@
     bootPlace();
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
-    const stop = api.watchDropbox((report) => {
-      if (report.libraryChanged) {
-        generation += 1;
-      }
-      if (report.settingsChanged) {
-        void refreshKinopoisk();
-        void refreshFanart();
-      }
-      void refreshDropbox();
+    const stopWatch = watchDropboxPage({
+      onReport: (report) => {
+        if (report.libraryChanged) {
+          generation += 1;
+        }
+        if (report.settingsChanged) {
+          void refreshKinopoisk();
+          void refreshFanart();
+        }
+        void refreshDropbox();
+      },
+      onStatus: () => {
+        void refreshDropbox();
+      },
+      onVisible: () => {
+        if (document.visibilityState === "visible") {
+          void pullDropboxNow();
+        }
+      },
+      onHidden: () => {
+        void pullDropboxNow();
+      },
     });
-    const stopStatus = api.watchDropboxStatus(() => {
-      void refreshDropbox();
-    });
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void pullDropbox();
-      }
-    };
-    const onHidden = () => {
-      void pullDropbox();
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        onHidden();
-        return;
-      }
-      onVisible();
-    };
-    window.addEventListener("focus", onVisible);
-    window.addEventListener("online", onVisible);
-    window.addEventListener("pagehide", onHidden);
-    document.addEventListener("visibilitychange", onVisibility);
     void refreshFanart();
     void startDropbox();
     return () => {
-      stop();
-      stopStatus();
+      stopWatch();
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("hashchange", onHash);
-      window.removeEventListener("focus", onVisible);
-      window.removeEventListener("online", onVisible);
-      window.removeEventListener("pagehide", onHidden);
-      document.removeEventListener("visibilitychange", onVisibility);
     };
   });
 
@@ -165,13 +155,11 @@
     const params = new URLSearchParams(window.location.search);
     try {
       if (params.has("code") || params.has("error")) {
-        dropbox = await api.finishDropboxConnect(window.location.search);
-        const clean = hrefForTab(place.tab, window.location.pathname, "");
-        window.history.replaceState(writeState(stamp, window.history.state), "", clean);
+        dropbox = await finishDropboxReturn(window.location.search, stamp, place.tab);
         generation += 1;
         openSettings("sync", true);
       } else {
-        await pullDropbox();
+        await pullDropboxNow();
       }
       await refreshKinopoisk();
       await refreshFanart();
@@ -186,27 +174,26 @@
     }
   }
 
-  async function pullDropbox() {
-    try {
-      const report = await api.syncDropbox();
-      if (report.libraryChanged) {
-        generation += 1;
-      }
-      if (report.settingsChanged) {
-        await refreshKinopoisk();
-        await refreshFanart();
-      }
+  async function pullDropboxNow() {
+    const report = await pullDropbox();
+    if (report === null) {
       await refreshDropbox();
-    } catch {
-      await refreshDropbox();
+      return;
     }
+    if (report.libraryChanged) {
+      generation += 1;
+    }
+    if (report.settingsChanged) {
+      await refreshKinopoisk();
+      await refreshFanart();
+    }
+    await refreshDropbox();
   }
 
   async function refreshDropbox() {
-    try {
-      dropbox = await api.dropboxStatus();
-    } catch {
-      // The widget keeps the last known Dropbox status if this read fails.
+    const next = await readDropbox();
+    if (next !== null) {
+      dropbox = next;
     }
   }
 
@@ -463,53 +450,8 @@
     fillEvents = [{ id: fillEventId, at: Date.now(), tone, text, detail }, ...fillEvents];
   }
 
-  function viewOf(report: PosterProgress): FillView {
-    return {
-      done: fillDone(report),
-      total: report.total,
-      added: report.added,
-      skipped: report.skipped,
-      failed: report.failed,
-    };
-  }
-
-  function addReports(left: PosterProgress, right: PosterProgress): PosterProgress {
-    return {
-      total: left.total + right.total,
-      added: left.added + right.added,
-      skipped: left.skipped + right.skipped,
-      failed: left.failed + right.failed,
-    };
-  }
-
-  function detailsOf(report: PosterProgress, stopped: string): string[] {
-    const lines = [
-      `Обновлено: ${report.added}.`,
-      `Не найдено: ${report.skipped}.`,
-      `Ошибок: ${report.failed}.`,
-    ];
-    if (stopped) {
-      lines.push(stopped);
-    }
-    if (report.skipped > 0) {
-      lines.push("Часть фильмов не удалось однозначно сопоставить или для них нет подходящей обложки.");
-    }
-    if (report.failed > 0) {
-      lines.push("Ошибки отдельных фильмов не остановили обработку остальных. Можно повторить попытку.");
-    }
-    return lines;
-  }
-
   async function runFill(kind: FillKind) {
-    const kinopoiskReady = kinopoisk === "connected";
-    const fanartReady = kinopoiskReady && fanart.status === "connected";
-    if (filling || importing) {
-      return;
-    }
-    if ((kind === "data" || kind === "all") && !kinopoiskReady) {
-      return;
-    }
-    if ((kind === "alternative" || kind === "all") && !fanartReady) {
+    if (!canStartFill(kind, kinopoisk, fanart, filling, importing)) {
       return;
     }
     const controller = new AbortController();
@@ -523,78 +465,37 @@
     fanartError = null;
     posterNotice = "";
     noteFill("neutral", `Начато: ${fillKindLabel(kind).toLowerCase()}.`);
-    let report: PosterProgress = { total: 0, added: 0, skipped: 0, failed: 0 };
-    let live: PosterProgress = { total: 0, added: 0, skipped: 0, failed: 0 };
-    let stopped = "";
-    const showView = (view: FillView) => {
-      fillView = view;
-      live = {
-        total: view.total,
-        added: view.added,
-        skipped: view.skipped,
-        failed: view.failed,
-      };
-    };
     try {
-      if (kind === "data" || kind === "all") {
-        fillStage = "data";
-        const data = await api.fillMissingMovieData((step) => {
-          showView(viewOf(step));
-        }, controller.signal);
-        report = addReports(report, data);
-        live = report;
-      }
-      if ((kind === "alternative" || kind === "all") && !controller.signal.aborted && !stopped) {
-        fillStage = "alternative";
-        const before = report;
-        const posters = await api.fillMissingAlternativePosters((step) => {
-          showView(kind === "all"
-            ? {
-                done: fillDone(before) + fillDone(step),
-                total: before.total + step.total,
-                added: before.added + step.added,
-                skipped: before.skipped + step.skipped,
-                failed: before.failed + step.failed,
-              }
-            : viewOf(step));
-        }, controller.signal);
-        report = addReports(report, posters);
-        live = report;
-      }
-    } catch (caught) {
-      if (controller.signal.aborted) {
-        report = live;
-      } else {
-        const code = caught instanceof ApiError ? caught.code : "io";
-        if (code === "kinopoisk_key") {
-          kinopoisk = "invalid";
-        }
-        if (code === "fanart_key") {
+      const done = await runFillJob(kind, {
+        signal: controller.signal,
+        onStage: (stage) => {
+          fillStage = stage;
+        },
+        onView: (view) => {
+          fillView = view;
+        },
+        onKinopoisk: (status) => {
+          kinopoisk = status;
+        },
+        onFanartInvalid: () => {
           fanart = { ...fanart, status: "invalid" };
-        }
-        stopped = messageFor(code);
+        },
+      });
+      filling = false;
+      fillAbort = null;
+      fillStage = null;
+      if (done.report.added > 0) {
+        posterRevision += 1;
       }
+      fillResult = done.result;
+      fillView = viewOf(done.report);
+      posterNotice = done.notice;
+      noteFill(done.tone, posterNotice, done.result.details.join(" "));
+      showPosterNotice = !settingsOpen;
     } finally {
       filling = false;
       fillAbort = null;
       fillStage = null;
-      if (report.added > 0) {
-        posterRevision += 1;
-      }
-      const result: FillResult = {
-        kind,
-        cancelled: controller.signal.aborted,
-        added: report.added,
-        skipped: report.skipped,
-        failed: report.failed,
-        stopped,
-        details: detailsOf(report, stopped),
-      };
-      fillResult = result;
-      fillView = viewOf(report);
-      posterNotice = fillResultText(result);
-      noteFill(fillResultTone(result), posterNotice, result.details.join(" "));
-      showPosterNotice = !settingsOpen;
     }
   }
 
@@ -697,7 +598,8 @@
         bind:this={rateScreen}
       >
         <RateTab
-          generation={generation + posterRevision}
+          {generation}
+          {posterRevision}
           shown={tab === "rate"}
           overlay={place.overlay}
           {ratePick}
@@ -721,7 +623,7 @@
   </main>
 </div>
 {#if showPosterNotice && !settingsOpen && posterNotice}
-  <p class="poster-notice" role="status">{posterNotice}</p>
+  <p class="poster-notice" role="status" aria-live="polite">{posterNotice}</p>
 {/if}
 <SettingsDialog
   open={settingsOpen}
@@ -739,7 +641,8 @@
   {fillView}
   {fillResult}
   {fillEvents}
-  generation={generation + posterRevision}
+  {generation}
+  {posterRevision}
   onfill={startFill}
   oncancel={cancelFill}
   onretry={retryFill}

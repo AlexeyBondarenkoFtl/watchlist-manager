@@ -1,32 +1,25 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import CloudSync from "@lucide/svelte/icons/cloud-sync";
-  import Copy from "@lucide/svelte/icons/copy";
-  import FileDown from "@lucide/svelte/icons/file-down";
   import Library from "@lucide/svelte/icons/library";
   import Plug from "@lucide/svelte/icons/plug";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
   import { tick } from "svelte";
   import {
     api,
     ApiError,
-    type ConflictChoice,
     type DropboxLink,
-    type ExportKind,
     type FanartStatus,
     type KinopoiskStatus,
-    type LibraryChoice,
   } from "$lib/api";
   import ImportWizard from "$lib/ImportWizard.svelte";
   import IntegrationsPane from "$lib/IntegrationsPane.svelte";
+  import LibraryPane from "$lib/LibraryPane.svelte";
+  import SyncPane from "$lib/SyncPane.svelte";
   import type { FillEvent, FillKind, FillResult, FillStage, FillView } from "$lib/fill";
-  import { importPrompt } from "$lib/importPrompt";
   import { messageFor } from "$lib/messages";
   import type { Overlay, SettingsSection } from "$lib/place";
-  import { saveArchive, saveText, saveXlsx, saveZip, textBytes } from "$lib/transfer";
-  import { xlsxFromRows } from "$lib/xlsx";
 
   type SectionId = SettingsSection;
 
@@ -54,6 +47,7 @@
     fillResult,
     fillEvents,
     generation = 0,
+    posterRevision = 0,
     onfill,
     oncancel,
     onretry,
@@ -81,6 +75,7 @@
     fillResult: FillResult | null;
     fillEvents: FillEvent[];
     generation?: number;
+    posterRevision?: number;
     onfill: (kind: FillKind) => void;
     oncancel: () => void;
     onretry: () => void;
@@ -98,14 +93,11 @@
   let backButton = $state<HTMLButtonElement | null>(null);
   let wipeDialog = $state<HTMLDialogElement | null>(null);
   let wipeInput = $state<HTMLInputElement | null>(null);
-  let promptHelp = $state<HTMLSpanElement | null>(null);
   let section = $state<SectionId>("library");
   const wizardOpen = $derived(overlay?.kind === "import");
   const wizardStep = $derived(overlay?.kind === "import" ? overlay.step : 1);
   const wipeOpen = $derived(overlay?.kind === "wipe");
   let libraryNotice = $state<string | null>(null);
-  let promptTipOpen = $state(false);
-  let exporting = $state(false);
   let wiping = $state(false);
   let wipeWord = $state("");
   let dropbox = $state<DropboxLink>({
@@ -136,128 +128,6 @@
     } catch (caught) {
       dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
-  }
-
-  async function connectDropbox() {
-    if (dropboxBusy) {
-      return;
-    }
-    dropboxBusy = true;
-    dropboxError = null;
-    try {
-      window.location.assign(await api.beginDropboxConnect(window.location.origin));
-    } catch (caught) {
-      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
-      dropboxBusy = false;
-    }
-  }
-
-  async function disconnectDropbox() {
-    if (dropboxBusy) {
-      return;
-    }
-    dropboxBusy = true;
-    dropboxError = null;
-    try {
-      await api.disconnectDropbox();
-      await loadDropbox();
-      onlibrary();
-    } catch (caught) {
-      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      dropboxBusy = false;
-    }
-  }
-
-  async function chooseLibrary(choice: LibraryChoice) {
-    if (dropboxBusy) {
-      return;
-    }
-    dropboxBusy = true;
-    dropboxError = null;
-    try {
-      const report = await api.chooseDropboxLibrary(choice);
-      await loadDropbox();
-      if (report.libraryChanged || report.settingsChanged) {
-        onlibrary();
-      }
-      if (report.settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
-      }
-    } catch (caught) {
-      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      dropboxBusy = false;
-    }
-  }
-
-  async function resolveConflict(name: string, choice: ConflictChoice) {
-    if (dropboxBusy) {
-      return;
-    }
-    dropboxBusy = true;
-    dropboxError = null;
-    try {
-      const report = await api.resolveDropboxConflict(name, choice);
-      await loadDropbox();
-      if (report.libraryChanged || report.settingsChanged) {
-        onlibrary();
-      }
-      if (report.settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
-      }
-    } catch (caught) {
-      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      dropboxBusy = false;
-    }
-  }
-
-  async function resolveAllConflicts(choice: ConflictChoice) {
-    if (dropboxBusy) {
-      return;
-    }
-    dropboxBusy = true;
-    dropboxError = null;
-    const names = dropbox.conflicts.map((conflict) => conflict.name);
-    let libraryChanged = false;
-    let settingsChanged = false;
-    try {
-      for (const name of names) {
-        const report = await api.resolveDropboxConflict(name, choice);
-        libraryChanged = libraryChanged || report.libraryChanged;
-        settingsChanged = settingsChanged || report.settingsChanged;
-      }
-    } catch (caught) {
-      dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
-    }
-    const resolveError = dropboxError;
-    try {
-      await loadDropbox();
-      if (libraryChanged || settingsChanged) {
-        onlibrary();
-      }
-      if (settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
-      }
-    } catch (caught) {
-      dropboxError = resolveError ?? messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      if (resolveError) {
-        dropboxError = resolveError;
-      }
-      dropboxBusy = false;
-    }
-  }
-
-  function conflictTitle(name: string): string {
-    return name === "settings.json" ? "Настройки API" : name;
   }
 
   $effect(() => {
@@ -431,86 +301,6 @@
     onclosetab();
   }
 
-  $effect(() => {
-    if (!promptTipOpen) {
-      return;
-    }
-    const root = promptHelp;
-    const close = (event: PointerEvent) => {
-      if (root && event.target instanceof Node && root.contains(event.target)) {
-        return;
-      }
-      promptTipOpen = false;
-    };
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  });
-
-  async function copyImportPrompt() {
-    libraryNotice = null;
-    try {
-      await navigator.clipboard.writeText(importPrompt);
-      libraryNotice = "Промт скопирован.";
-    } catch {
-      libraryNotice = "Не удалось скопировать промт.";
-    }
-  }
-
-  async function exportKind(kind: ExportKind, mode: "file" | "archive" | "clipboard") {
-    if (exporting || importing || filling) {
-      return;
-    }
-    exporting = true;
-    libraryNotice = null;
-    try {
-      const payload = await api.exportLibrary(kind);
-      if (kind === "folder") {
-        saveZip(payload.documents, "watchlist.zip");
-      } else if (kind === "list") {
-        if (mode === "clipboard") {
-          await navigator.clipboard.writeText(payload.text);
-          libraryNotice = "Список скопирован.";
-        } else if (mode === "archive") {
-          saveArchive([{ name: "watchlist.md", bytes: textBytes(payload.text) }]);
-        } else {
-          saveText(payload.text, "watchlist.md", "text/markdown");
-        }
-      } else if (mode === "archive") {
-        saveArchive([{ name: "watchlist.csv", bytes: textBytes(payload.text) }]);
-      } else {
-        saveText(payload.text, "watchlist.csv", "text/csv");
-      }
-    } catch (caught) {
-      libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      exporting = false;
-    }
-  }
-
-  async function exportTableXlsx(mode: "file" | "archive") {
-    if (exporting || importing || filling) {
-      return;
-    }
-    exporting = true;
-    libraryNotice = null;
-    try {
-      const payload = await api.exportLibrary("table");
-      if (mode === "archive") {
-        saveArchive([{ name: "watchlist.xlsx", bytes: xlsxFromRows(payload.rows) }]);
-      } else {
-        saveXlsx(payload.rows);
-      }
-    } catch (caught) {
-      libraryNotice = messageFor(caught instanceof ApiError ? caught.code : "io");
-    } finally {
-      exporting = false;
-    }
-  }
-
-  function openWipe() {
-    onplace({ kind: "wipe" });
-  }
-
   function closeWipe() {
     wipeWord = "";
     if (wipeDialog?.open) {
@@ -604,174 +394,23 @@
             {fillResult}
             {fillEvents}
             {generation}
+            {posterRevision}
             {onfill}
             {oncancel}
             {onretry}
           />
         {:else if section === "sync"}
-          <div class="kinopoisk-heading">
-            <h3>Dropbox</h3>
-            <span role="status" class:is-on={dropbox.link === "on"}>
-              {dropbox.link === "on" ? "Подключено" : "Не подключено"}
-            </span>
-          </div>
-          {#if dropbox.link === "off"}
-            <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
-              Подключить Dropbox
-            </button>
-          {:else}
-            <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void disconnectDropbox()}>
-              Отключить Dropbox
-            </button>
-          {/if}
-          {#if dropbox.choicePending}
-            <p class="source-path">В этом браузере и в Dropbox уже есть фильмы. Выберите, как объединить библиотеки.</p>
-            <div class="settings-actions">
-              <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("merge")}>
-                Объединить
-              </button>
-              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("local")}>
-                Оставить библиотеку этого браузера
-              </button>
-              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void chooseLibrary("remote")}>
-                Взять библиотеку из Dropbox
-              </button>
-            </div>
-          {/if}
-          {#if dropbox.conflicts.length > 1}
-            <p class="source-path">Несколько конфликтов. Можно выбрать сразу для всех.</p>
-            <div class="settings-actions">
-              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("local")}>
-                Оставить все версии этого браузера
-              </button>
-              <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("remote")}>
-                Взять все из Dropbox
-              </button>
-              {#if dropbox.conflicts.every((conflict) => conflict.name !== "settings.json")}
-                <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveAllConflicts("both")}>
-                  Сохранить обе для всех
-                </button>
-              {/if}
-            </div>
-          {/if}
-          {#each dropbox.conflicts as conflict (conflict.name)}
-            <div class="sync-conflict">
-              <p class="source-path">Конфликт: {conflictTitle(conflict.name)}</p>
-              <div class="sync-versions">
-                <div class="sync-version">
-                  <p class="sync-version-label">Этот браузер</p>
-                  <pre>{conflict.localText ?? "Удалено в этом браузере"}</pre>
-                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "local")}>
-                    Оставить эту версию
-                  </button>
-                </div>
-                <div class="sync-version">
-                  <p class="sync-version-label">Dropbox</p>
-                  <pre>{conflict.remoteText ?? "Удалено в Dropbox"}</pre>
-                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "remote")}>
-                    Взять из Dropbox
-                  </button>
-                </div>
-              </div>
-              {#if conflict.name !== "settings.json"}
-                <div class="settings-actions">
-                  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void resolveConflict(conflict.name, "both")}>
-                    Сохранить обе
-                  </button>
-                </div>
-              {/if}
-            </div>
-          {/each}
-          {#if dropboxError}
-            <p class="banner" role="alert">{dropboxError}</p>
-          {/if}
+          <SyncPane
+            bind:dropbox
+            bind:dropboxError
+            bind:dropboxBusy
+            bind:kinopoisk
+            bind:fanart
+            bind:alternativePosters
+            {onlibrary}
+          />
         {:else if section === "library"}
-          {#if libraryNotice}
-            <p class="banner">{libraryNotice}</p>
-          {/if}
-          <section class="library-block">
-            <h3>Импорт</h3>
-            <p class="source-path">Импорт заменяет библиотеку.</p>
-            <button class="primary" type="button" disabled={importing || filling || wiping} onclick={() => onplace({ kind: "import", step: 1 })}>
-              Импортировать
-            </button>
-            <div class="import-prompt-row">
-              <button class="ghost" type="button" onclick={() => void copyImportPrompt()}>
-                <Copy class="icon" aria-hidden="true" />
-                Скопировать промт
-              </button>
-              <span class="import-help" class:is-open={promptTipOpen} bind:this={promptHelp}>
-                <button
-                  class="import-help-button"
-                  type="button"
-                  aria-expanded={promptTipOpen}
-                  aria-label="Что копирует эта кнопка"
-                  onclick={() => (promptTipOpen = !promptTipOpen)}
-                >?</button>
-                <span class="import-tip" role="tooltip">
-                  Копирует промт который поможет преобразовать ваши данные в подходящий формат
-                </span>
-              </span>
-            </div>
-          </section>
-          <section class="library-block">
-            <h3>Экспорт</h3>
-            <div class="export-group">
-              <p class="export-label">Список в одном <code>.md</code> файле</p>
-              <div class="export-row">
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "file")}>
-                  <FileDown class="icon" aria-hidden="true" />
-                  Скачать <code>.md</code>
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "archive")}>
-                  Скачать <code>.zip</code>
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("list", "clipboard")}>
-                  <Copy class="icon" aria-hidden="true" />
-                  Скопировать
-                </button>
-              </div>
-            </div>
-            <div class="export-group">
-              <p class="export-label">Папка с <code>.md</code> файлами</p>
-              <div class="export-row">
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("folder", "archive")}>
-                  <FileDown class="icon" aria-hidden="true" />
-                  Скачать <code>.zip</code>
-                </button>
-              </div>
-            </div>
-            <div class="export-group">
-              <p class="export-label">Таблица <code>.csv</code></p>
-              <div class="export-row">
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "file")}>
-                  Скачать <code>.csv</code>
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportKind("table", "archive")}>
-                  Скачать <code>.zip</code>
-                </button>
-              </div>
-            </div>
-            <div class="export-group">
-              <p class="export-label">Таблица <code>.xlsx</code></p>
-              <div class="export-row">
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("file")}>
-                  Скачать <code>.xlsx</code>
-                </button>
-                <button class="ghost" type="button" disabled={exporting || importing} onclick={() => void exportTableXlsx("archive")}>
-                  Скачать <code>.zip</code>
-                </button>
-              </div>
-            </div>
-          </section>
-          <section class="library-block">
-            <h3>Удаление данных</h3>
-            <p class="source-path">Стирает все фильмы, и в браузере, и в облаке, назад пути не будет.</p>
-            <button class="ghost wipe-open" type="button" disabled={importing || filling || wiping} onclick={openWipe}>
-              <Trash2 class="icon" aria-hidden="true" />
-              Стереть все данные
-            </button>
-          </section>
+          <LibraryPane {importing} {filling} {wiping} bind:libraryNotice {onplace} />
         {/if}
       </div>
     </div>
