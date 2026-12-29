@@ -567,7 +567,9 @@
 
 .rarity-key[data-rarity="holo_rare"][aria-pressed="true"] {
   border-color: transparent;
-  background: linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5));
+  background:
+    linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5)) padding-box,
+    linear-gradient(120deg, var(--foil-1), var(--foil-3), var(--foil-4), var(--foil-5)) border-box;
   color: var(--card);
 }
 
