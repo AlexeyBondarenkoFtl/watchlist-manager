@@ -132,9 +132,9 @@
       bind:value={query}
       type="text"
       role="combobox"
-      aria-expanded={menuOpen}
+      aria-expanded={menuOpen && suggestions.length > 0}
       aria-controls="rate-list"
-      aria-activedescendant={menuOpen ? optionId(active) : undefined}
+      aria-activedescendant={menuOpen && suggestions.length > 0 ? optionId(active) : undefined}
       aria-autocomplete="list"
       aria-label="Поиск"
       autocomplete="off"
@@ -155,7 +155,7 @@
       </button>
     {/if}
   </div>
-  {#if menuOpen && finder.typed !== ""}
+  {#if menuOpen && finder.typed !== "" && suggestions.length > 0}
     <div class="finder-list" id="rate-list" role="listbox">
       {#each suggestions as movie, index (movie.id)}
         <button
