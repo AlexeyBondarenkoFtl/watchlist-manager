@@ -569,8 +569,12 @@
     if (!onrate) {
       return;
     }
+    const next = shown.watched ? shown : { ...shown, watched: true };
+    if (!shown.watched) {
+      onwatched(shown, true);
+    }
     finish(node, false);
-    onrate(shown);
+    onrate(next);
   }
 
   function watch(event: Event) {
@@ -706,7 +710,7 @@
         {#if onrate}
           <button class="ghost inspect-rate" type="button" disabled={removing} onclick={rate}>
             <SquareStar class="icon" aria-hidden="true" />
-            Оценить
+            {held.watched ? "Оценить" : "Отметить просмотренным и оценить"}
           </button>
         {/if}
         {#if held.kinopoiskUrl}
