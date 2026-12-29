@@ -656,44 +656,46 @@
       {/if}
     </div>
     {#if menuOpen && finder.typed !== ""}
-      <div class="finder-list" id="finder-list" role="listbox">
-        <button
-          id={optionId(0)}
-          type="button"
-          role="option"
-          tabindex={-1}
-          aria-selected={active === 0}
-          class:is-active={active === 0}
-          onmousedown={(event) => event.preventDefault()}
-          onclick={() => choose(0)}
-        >
-          <Plus class="icon" aria-hidden="true" />
-          <span class="finder-title">Добавить фильм «{finder.year === "" ? finder.title : `${finder.title} ${finder.year}`}»?</span>
-        </button>
-        {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
+      <div class="finder-drop">
+        <div class="finder-list" id="finder-list" role="listbox">
           <button
-            id={optionId(index + 1)}
+            id={optionId(0)}
             type="button"
             role="option"
             tabindex={-1}
-            aria-selected={active === index + 1}
-            class:is-active={active === index + 1}
+            aria-selected={active === 0}
+            class:is-active={active === 0}
             onmousedown={(event) => event.preventDefault()}
-            onclick={() => choose(index + 1)}
+            onclick={() => choose(0)}
           >
-            {#if !("id" in movie)}
-              <span class="finder-kinopoisk">Кинопоиск</span>
-            {/if}
-            <span class="finder-title">{movie.title}</span>
-            {#if movie.year !== null}
-              <span class="finder-year">{movie.year}</span>
-            {/if}
+            <Plus class="icon" aria-hidden="true" />
+            <span class="finder-title">Добавить фильм «{finder.year === "" ? finder.title : `${finder.title} ${finder.year}`}»?</span>
           </button>
-        {/each}
+          {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
+            <button
+              id={optionId(index + 1)}
+              type="button"
+              role="option"
+              tabindex={-1}
+              aria-selected={active === index + 1}
+              class:is-active={active === index + 1}
+              onmousedown={(event) => event.preventDefault()}
+              onclick={() => choose(index + 1)}
+            >
+              {#if !("id" in movie)}
+                <span class="finder-kinopoisk">Кинопоиск</span>
+              {/if}
+              <span class="finder-title">{movie.title}</span>
+              {#if movie.year !== null}
+                <span class="finder-year">{movie.year}</span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+        {#if searchError}
+          <p class="source-path" role="status">{searchError}</p>
+        {/if}
       </div>
-      {#if searchError}
-        <p class="source-path" role="status">{searchError}</p>
-      {/if}
     {/if}
   </div>
   {#if saved}
