@@ -92,6 +92,11 @@
   // svelte-ignore state_referenced_locally
   let seenShown = shown;
 
+  // Kinopoisk copies a film heading as "# Title (Year)". Strip that mark
+  // so the add dialog gets the title and the year, not the raw paste.
+  const headingPrefix = /^#\s+/;
+  // A trailing year in parentheses is the same release year as a bare token.
+  const yearInParens = /^(.*\S)\s+\((\d{4})\)$/;
   // A trailing four-digit token is the release year for the add dialog.
   // The catalog search uses the title in front of it, so "Взвод 1964"
   // still finds a movie named "Взвод". A bare year stays in the search text,
@@ -143,8 +148,8 @@
   ];
 
   function readFinder(raw: string): { typed: string; title: string; year: string; search: string } {
-    const typed = raw.trim();
-    const matched = yearSuffix.exec(typed);
+    const typed = raw.trim().replace(headingPrefix, "").trim();
+    const matched = yearInParens.exec(typed) ?? yearSuffix.exec(typed);
     if (matched === null) {
       return { typed, title: typed, year: "", search: typed };
     }
@@ -616,7 +621,7 @@
           onclick={() => choose(0)}
         >
           <Plus class="icon" aria-hidden="true" />
-          <span class="finder-title">Добавить фильм «{finder.typed}»?</span>
+          <span class="finder-title">Добавить фильм «{finder.year === "" ? finder.title : `${finder.title} ${finder.year}`}»?</span>
         </button>
         {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
           <button
