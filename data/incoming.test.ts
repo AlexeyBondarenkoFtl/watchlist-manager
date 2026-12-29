@@ -1,12 +1,11 @@
 import { expect, it } from "vitest";
 
+import { MovieId, type LibraryDocument } from "../domain/index";
 import { renderMovie } from "./markdown";
-import { MovieId } from "../domain/movie";
 import { readIncoming } from "./incoming";
 import { parseMovieList, renderMovieList } from "./listFile";
 import { writeOutgoing } from "./outgoing";
 import { parseCsv, parseMovieTable, renderMovieTable } from "./tableFile";
-import type { LibraryDocument } from "../domain/archive";
 
 const dune = movieDoc("Дюна.md", "Дюна", 2021, false, ["фантастика"]);
 const arrival = movieDoc("Прибытие.md", "Прибытие", 2016, true, ["драма", "8/10"]);

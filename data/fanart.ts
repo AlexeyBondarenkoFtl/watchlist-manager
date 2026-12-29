@@ -1,4 +1,5 @@
 import { err, ok, type AlternativePosterLookup, type Result } from "../domain/index";
+import { isRecord } from "./record";
 
 export class Fanart implements AlternativePosterLookup {
   constructor(private readonly key: string, private readonly signal?: AbortSignal) {}
@@ -114,6 +115,3 @@ function likesOf(value: unknown): number {
   return 0;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}

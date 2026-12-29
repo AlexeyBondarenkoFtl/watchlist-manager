@@ -1,4 +1,5 @@
 import type { FanartAccess, KinopoiskAccess } from "../domain/index";
+import { isRecord } from "./record";
 
 export type SettingsDocument = {
   fields: Record<string, unknown>;
@@ -91,6 +92,3 @@ function fanartField(value: unknown): FanartAccess | null {
   return { key, valid: key !== "" && value.valid !== false, alternativePosters };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}

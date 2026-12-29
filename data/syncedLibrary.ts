@@ -1,10 +1,21 @@
-import { err, ok, type Result } from "../domain/error";
-import type { LibraryArchive, LibraryDocument } from "../domain/archive";
-import type { FanartAccess, FanartSettings, KinopoiskAccess, KinopoiskSettings } from "../domain/index";
-import type { Movie, MovieId, MovieRevision, NewMovie } from "../domain/movie";
-import type { Rarity } from "../domain/rarity";
-import type { MovieList, MovieRepository } from "../domain/repository";
-import { contentHash } from "./contentHash";
+import {
+  err,
+  ok,
+  type FanartAccess,
+  type FanartSettings,
+  type KinopoiskAccess,
+  type KinopoiskSettings,
+  type LibraryArchive,
+  type LibraryDocument,
+  type Movie,
+  type MovieId,
+  type MovieList,
+  type MovieRepository,
+  type MovieRevision,
+  type NewMovie,
+  type Rarity,
+  type Result,
+} from "../domain/index";
 import {
   DropboxClient,
   SETTINGS_FILE,
@@ -16,21 +27,30 @@ import {
   refreshDropboxToken,
   type DropboxRemote,
   type RemoteFile,
-  type UploadMode,
 } from "./dropbox";
 import { IndexedDbMovieRepository } from "./indexedDb";
-import { allocateFileName } from "./markdown";
 import {
-  parseSettingsDocument,
-  renderSettingsDocument,
-  sameSettings,
-} from "./settingsDocument";
+  forceLocalMovie,
+  keepBothMovies,
+  movieMap,
+  reconcileMovies,
+  replaceLocalFromRemote,
+  replaceRemoteFromLocal,
+  writeLocalMovie,
+  type MovieSync,
+} from "./syncMovies";
+import {
+  localSettings,
+  reconcileSettings,
+  resolveSettingsConflict,
+} from "./syncSettings";
 import {
   SyncStore,
   emptySyncState,
-  type FileConflict,
   type SyncState,
 } from "./syncStore";
+import { linkOf, sameMovieSets } from "./syncView";
+import { flushLocal, watchLoop } from "./syncWatch";
 
 export type LibraryChoice = "merge" | "local" | "remote";
 export type ConflictChoice = "local" | "remote" | "both";
@@ -61,7 +81,6 @@ export type SyncReport = {
 
 export class SyncedMovieRepository implements MovieRepository, LibraryArchive, KinopoiskSettings, FanartSettings {
   private tail: Promise<void> = Promise.resolve();
-  private applyingRemote = false;
   private watchStop: AbortController | null = null;
   private work = 0;
   private flushTimer: ReturnType<typeof setTimeout> | 0 = 0;
@@ -71,6 +90,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   private problem: DropboxProblem | null = null;
   private readonly statusListeners = new Set<() => void>();
   private readonly remote: DropboxRemote;
+  private readonly movies: MovieSync;
 
   constructor(
     private readonly local = new IndexedDbMovieRepository(),
@@ -78,6 +98,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     remote?: DropboxRemote,
   ) {
     this.remote = remote ?? new DropboxClient(() => this.accessToken());
+    this.movies = { local: this.local, remote: this.remote, applyingRemote: false };
   }
 
   list(): Promise<Result<MovieList>> {
@@ -246,7 +267,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     this.watchStop?.abort();
     const stop = new AbortController();
     this.watchStop = stop;
-    void this.watchLoop(stop.signal, onChange);
+    void watchLoop(stop.signal, onChange, this.store, this.remote, () => this.sync(), () => this.notifyStatus());
     return () => {
       stop.abort();
       if (this.watchStop === stop) {
@@ -372,7 +393,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async decideFirstSync(state: SyncState): Promise<Result<SyncState>> {
-    const local = await this.movieMap();
+    const local = await movieMap(this.local);
     if (!local.ok) {
       return local;
     }
@@ -409,12 +430,12 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
         return before;
       }
       if (choice === "remote") {
-        const pulled = await this.replaceLocalFromRemote();
+        const pulled = await replaceLocalFromRemote(this.movies);
         if (!pulled.ok) {
           return pulled;
         }
       } else if (choice === "local") {
-        const pushed = await this.replaceRemoteFromLocal();
+        const pushed = await replaceRemoteFromLocal(this.movies);
         if (!pushed.ok) {
           return pushed;
         }
@@ -451,12 +472,17 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
         return before;
       }
       if (name === SETTINGS_FILE) {
-        const resolved = await this.resolveSettingsConflict(state.value, conflict, choice);
+        const resolved = await resolveSettingsConflict(
+          { local: this.local, remote: this.remote },
+          state.value,
+          conflict,
+          choice,
+        );
         if (!resolved.ok) {
           return resolved;
         }
       } else if (choice === "remote") {
-        const applied = await this.writeLocalMovie(name, conflict.remoteText);
+        const applied = await writeLocalMovie(this.local, name, conflict.remoteText);
         if (!applied.ok) {
           return applied;
         }
@@ -466,13 +492,13 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
           delete state.value.files[name];
         }
       } else if (choice === "local") {
-        const pushed = await this.forceLocalMovie(name, conflict);
+        const pushed = await forceLocalMovie(this.remote, name, conflict);
         if (!pushed.ok) {
           return pushed;
         }
         Object.assign(state.value.files, pushed.value);
       } else {
-        const kept = await this.keepBothMovies(name, conflict);
+        const kept = await keepBothMovies(this.movies, name, conflict);
         if (!kept.ok) {
           return kept;
         }
@@ -519,11 +545,15 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
         remoteSettings = file;
       }
     }
-    const movies = await this.reconcileMovies(state.value, remoteMovies);
+    const movies = await reconcileMovies(this.movies, state.value, remoteMovies);
     if (!movies.ok) {
       return movies;
     }
-    const settings = await this.reconcileSettings(state.value, remoteSettings);
+    const settings = await reconcileSettings(
+      { local: this.local, remote: this.remote },
+      state.value,
+      remoteSettings,
+    );
     if (!settings.ok) {
       return settings;
     }
@@ -537,339 +567,21 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     return this.reportSince(before.value);
   }
 
-  private async reconcileMovies(
-    state: SyncState,
-    remoteMovies: Map<string, RemoteFile>,
-  ): Promise<Result<void>> {
-    const local = await this.movieMap();
-    if (!local.ok) {
-      return local;
-    }
-    const names = new Set([...local.value.keys(), ...remoteMovies.keys(), ...Object.keys(state.files)]);
-    this.applyingRemote = true;
-    try {
-      for (const name of names) {
-        if (state.conflicts[name] !== undefined) {
-          continue;
-        }
-        const localText = local.value.get(name) ?? null;
-        const remote = remoteMovies.get(name) ?? null;
-        const synced = state.files[name];
-        if (localText !== null && remote !== null) {
-          const localHash = await contentHash(localText);
-          if (localHash === remote.contentHash) {
-            state.files[name] = { rev: remote.rev, contentHash: remote.contentHash };
-            state.dirty = state.dirty.filter((item) => item !== name);
-            continue;
-          }
-          if (synced === undefined) {
-            await this.recordMovieConflict(state, name, localText, remote);
-            continue;
-          }
-          const localDirty = localHash !== synced.contentHash;
-          const remoteDirty = remote.rev !== synced.rev;
-          if (localDirty && remoteDirty) {
-            await this.recordMovieConflict(state, name, localText, remote);
-            continue;
-          }
-          if (remoteDirty) {
-            const downloaded = await this.remote.download(name);
-            if (!downloaded.ok) {
-              return downloaded;
-            }
-            if (downloaded.value !== null) {
-              const written = await this.writeLocalMovie(name, downloaded.value.text);
-              if (!written.ok) {
-                return written;
-              }
-              state.files[name] = {
-                rev: downloaded.value.file.rev,
-                contentHash: downloaded.value.file.contentHash,
-              };
-              local.value.set(name, downloaded.value.text);
-            }
-            continue;
-          }
-          const uploaded = await this.pushMovie(name, localText, { kind: "update", rev: synced.rev });
-          if (!uploaded.ok) {
-            return uploaded;
-          }
-          if (uploaded.value === "conflict") {
-            await this.recordMovieConflict(state, name, localText, remote);
-          } else {
-            state.files[name] = uploaded.value;
-            state.dirty = state.dirty.filter((item) => item !== name);
-          }
-          continue;
-        }
-        if (localText !== null && remote === null) {
-          const localHash = await contentHash(localText);
-          if (synced !== undefined && localHash === synced.contentHash) {
-            const dropped = await this.writeLocalMovie(name, null);
-            if (!dropped.ok) {
-              return dropped;
-            }
-            delete state.files[name];
-            local.value.delete(name);
-            continue;
-          }
-          if (synced !== undefined && localHash !== synced.contentHash) {
-            await this.recordMovieConflict(state, name, localText, null);
-            continue;
-          }
-          const uploaded = await this.pushMovie(name, localText, { kind: "add" });
-          if (!uploaded.ok) {
-            return uploaded;
-          }
-          if (uploaded.value === "conflict") {
-            const current = await this.remote.download(name);
-            if (!current.ok) {
-              return current;
-            }
-            await this.recordMovieConflict(state, name, localText, current.value?.file ?? null);
-          } else {
-            state.files[name] = uploaded.value;
-            state.dirty = state.dirty.filter((item) => item !== name);
-          }
-          continue;
-        }
-        if (localText === null && remote !== null) {
-          if (state.removed[name] !== undefined) {
-            const expected = state.removed[name];
-            if (expected === null || expected === remote.rev) {
-              const removed = await this.remote.remove(name, remote.rev);
-              if (!removed.ok) {
-                return removed;
-              }
-              if (removed.value.kind === "conflict") {
-                await this.recordMovieConflict(state, name, null, remote);
-              } else {
-                delete state.removed[name];
-                delete state.files[name];
-              }
-            } else {
-              await this.recordMovieConflict(state, name, null, remote);
-            }
-            continue;
-          }
-          const downloaded = await this.remote.download(name);
-          if (!downloaded.ok) {
-            return downloaded;
-          }
-          if (downloaded.value !== null) {
-            const written = await this.writeLocalMovie(name, downloaded.value.text);
-            if (!written.ok) {
-              return written;
-            }
-            state.files[name] = {
-              rev: downloaded.value.file.rev,
-              contentHash: downloaded.value.file.contentHash,
-            };
-            local.value.set(name, downloaded.value.text);
-          }
-        }
-      }
-    } finally {
-      this.applyingRemote = false;
-    }
-    return ok(undefined);
-  }
-
-  private async reconcileSettings(
-    state: SyncState,
-    remote: RemoteFile | null,
-  ): Promise<Result<void>> {
-    if (state.conflicts[SETTINGS_FILE] !== undefined) {
-      return ok(undefined);
-    }
-    const local = await this.localSettings();
-    if (!local.ok) {
-      return local;
-    }
-    const localText = renderSettingsDocument(null, local.value.kinopoisk, local.value.fanart);
-    const localEmpty = local.value.kinopoisk === null && local.value.fanart === null;
-    const synced = state.files[SETTINGS_FILE];
-    if (remote === null) {
-      if (localEmpty) {
-        delete state.files[SETTINGS_FILE];
-        return ok(undefined);
-      }
-      const uploaded = await this.pushSettings(localText, synced === undefined ? { kind: "add" } : { kind: "update", rev: synced.rev });
-      if (!uploaded.ok) {
-        return uploaded;
-      }
-      if (uploaded.value === "conflict") {
-        const downloaded = await this.remote.download(SETTINGS_FILE);
-        if (!downloaded.ok) {
-          return downloaded;
-        }
-        this.recordSettingsConflict(state, localText, downloaded.value);
-      } else {
-        state.files[SETTINGS_FILE] = uploaded.value;
-        state.dirty = state.dirty.filter((item) => item !== SETTINGS_FILE);
-      }
-      return ok(undefined);
-    }
-    const downloaded = await this.remote.download(SETTINGS_FILE);
-    if (!downloaded.ok) {
-      return downloaded;
-    }
-    if (downloaded.value === null) {
-      return ok(undefined);
-    }
-    const remoteDoc = parseSettingsDocument(downloaded.value.text);
-    if (remoteDoc === null) {
-      return ok(undefined);
-    }
-    const remoteEmpty = remoteDoc.kinopoisk === null && remoteDoc.fanart === null;
-    if (sameSettings(local.value, remoteDoc) && (localEmpty ? downloaded.value.text.trim() === "{}" || remoteEmpty : true)) {
-      if (sameSettings(local.value, remoteDoc)) {
-        state.files[SETTINGS_FILE] = {
-          rev: downloaded.value.file.rev,
-          contentHash: downloaded.value.file.contentHash,
-        };
-        state.dirty = state.dirty.filter((item) => item !== SETTINGS_FILE);
-        if (!localEmpty || remoteEmpty) {
-          return ok(undefined);
-        }
-      }
-    }
-    if (sameSettings(local.value, remoteDoc)) {
-      state.files[SETTINGS_FILE] = {
-        rev: downloaded.value.file.rev,
-        contentHash: downloaded.value.file.contentHash,
-      };
-      return ok(undefined);
-    }
-    if (localEmpty && !remoteEmpty) {
-      const saved = await this.saveLocalSettings(remoteDoc.kinopoisk, remoteDoc.fanart);
-      if (!saved.ok) {
-        return saved;
-      }
-      state.files[SETTINGS_FILE] = {
-        rev: downloaded.value.file.rev,
-        contentHash: downloaded.value.file.contentHash,
-      };
-      return ok(undefined);
-    }
-    if (!localEmpty && remoteEmpty && synced === undefined) {
-      const uploaded = await this.pushSettings(
-        renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart),
-        { kind: "update", rev: downloaded.value.file.rev },
-      );
-      if (!uploaded.ok) {
-        return uploaded;
-      }
-      if (uploaded.value !== "conflict") {
-        state.files[SETTINGS_FILE] = uploaded.value;
-      }
-      return ok(undefined);
-    }
-    const localHash = await contentHash(localText);
-    const localDirty = synced === undefined ? !localEmpty : localHash !== synced.contentHash && !sameSettings(local.value, remoteDoc);
-    const remoteDirty = synced === undefined ? true : downloaded.value.file.rev !== synced.rev;
-    if ((synced !== undefined && localDirty && remoteDirty) || (synced === undefined && !localEmpty && !remoteEmpty)) {
-      this.recordSettingsConflict(state, localText, downloaded.value);
-      return ok(undefined);
-    }
-    if (remoteDirty || synced === undefined) {
-      const saved = await this.saveLocalSettings(remoteDoc.kinopoisk, remoteDoc.fanart);
-      if (!saved.ok) {
-        return saved;
-      }
-      state.files[SETTINGS_FILE] = {
-        rev: downloaded.value.file.rev,
-        contentHash: downloaded.value.file.contentHash,
-      };
-      return ok(undefined);
-    }
-    const uploaded = await this.pushSettings(
-      renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart),
-      { kind: "update", rev: downloaded.value.file.rev },
-    );
-    if (!uploaded.ok) {
-      return uploaded;
-    }
-    if (uploaded.value === "conflict") {
-      this.recordSettingsConflict(state, localText, downloaded.value);
-    } else {
-      state.files[SETTINGS_FILE] = uploaded.value;
-      state.dirty = state.dirty.filter((item) => item !== SETTINGS_FILE);
-    }
-    return ok(undefined);
-  }
-
-  private async flushLocal(): Promise<Result<void>> {
-    return this.duringWork(async () => {
-      const state = await this.store.read();
-      if (!state.ok) {
-        return state;
-      }
-      const local = await this.movieMap();
-      if (!local.ok) {
-        return local;
-      }
-      for (const name of [...state.value.dirty]) {
-        if (name === SETTINGS_FILE) {
-          continue;
-        }
-        const text = local.value.get(name);
-        if (text === undefined) {
-          continue;
-        }
-        const synced = state.value.files[name];
-        const mode: UploadMode = synced === undefined ? { kind: "add" } : { kind: "update", rev: synced.rev };
-        const uploaded = await this.pushMovie(name, text, mode);
-        if (!uploaded.ok) {
-          if (uploaded.error.kind === "dropbox_unavailable") {
-            this.problem = "dropbox_unavailable";
-            this.notifyStatus();
-            return ok(undefined);
-          }
-          return uploaded;
-        }
-        if (uploaded.value === "conflict") {
-          const remote = await this.remote.download(name);
-          if (!remote.ok) {
-            return remote;
-          }
-          await this.recordMovieConflict(state.value, name, text, remote.value?.file ?? null);
-        } else {
-          state.value.files[name] = uploaded.value;
-          state.value.dirty = state.value.dirty.filter((item) => item !== name);
-        }
-      }
-      for (const [name, rev] of Object.entries(state.value.removed)) {
-        const removed = await this.remote.remove(name, rev);
-        if (!removed.ok) {
-          if (removed.error.kind === "dropbox_unavailable") {
-            this.problem = "dropbox_unavailable";
-            this.notifyStatus();
-            return ok(undefined);
-          }
-          return removed;
-        }
-        if (removed.value.kind === "conflict") {
-          const remote = await this.remote.download(name);
-          if (!remote.ok) {
-            return remote;
-          }
-          await this.recordMovieConflict(state.value, name, null, remote.value?.file ?? null);
-        } else {
-          delete state.value.removed[name];
-          delete state.value.files[name];
-        }
-      }
-      const written = await this.store.write(state.value);
-      if (written.ok) {
-        this.notifyStatus();
-      }
-      return written;
+  private flushLocal(): Promise<Result<void>> {
+    return flushLocal({
+      local: this.local,
+      remote: this.remote,
+      store: this.store,
+      duringWork: (work) => this.duringWork(work),
+      notifyStatus: () => this.notifyStatus(),
+      markUnavailable: () => {
+        this.problem = "dropbox_unavailable";
+      },
     });
   }
 
   private async noteDirty(name: string): Promise<void> {
-    if (this.applyingRemote) {
+    if (this.movies.applyingRemote) {
       return;
     }
     const state = await this.store.read();
@@ -897,7 +609,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
   }
 
   private async noteRemoved(name: string, _previous: string | null): Promise<void> {
-    if (this.applyingRemote) {
+    if (this.movies.applyingRemote) {
       return;
     }
     const state = await this.store.read();
@@ -929,230 +641,6 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     this.flushTimer = 0;
   }
 
-  private async pushMovie(
-    name: string,
-    text: string,
-    mode: UploadMode,
-  ): Promise<Result<RemoteFile | "conflict">> {
-    const uploaded = await this.remote.upload(name, text, mode);
-    if (!uploaded.ok) {
-      return uploaded;
-    }
-    if (uploaded.value.kind === "conflict") {
-      return ok("conflict");
-    }
-    return ok(uploaded.value.file);
-  }
-
-  private async pushSettings(
-    text: string,
-    mode: UploadMode,
-  ): Promise<Result<RemoteFile | "conflict">> {
-    return this.pushMovie(SETTINGS_FILE, text, mode);
-  }
-
-  private async recordMovieConflict(
-    state: SyncState,
-    name: string,
-    localText: string | null,
-    remote: RemoteFile | null,
-  ): Promise<void> {
-    let remoteText: string | null = null;
-    let remoteRev: string | null = remote?.rev ?? null;
-    let remoteHash: string | null = remote?.contentHash ?? null;
-    if (remote !== null) {
-      const downloaded = await this.remote.download(name);
-      if (downloaded.ok && downloaded.value !== null) {
-        remoteText = downloaded.value.text;
-        remoteRev = downloaded.value.file.rev;
-        remoteHash = downloaded.value.file.contentHash;
-      }
-    }
-    state.conflicts[name] = { name, localText, remoteText, remoteRev, remoteHash };
-  }
-
-  private recordSettingsConflict(
-    state: SyncState,
-    localText: string,
-    remote: { text: string; file: RemoteFile } | null,
-  ): void {
-    state.conflicts[SETTINGS_FILE] = {
-      name: SETTINGS_FILE,
-      localText,
-      remoteText: remote?.text ?? null,
-      remoteRev: remote?.file.rev ?? null,
-      remoteHash: remote?.file.contentHash ?? null,
-    };
-  }
-
-  private async resolveSettingsConflict(
-    state: SyncState,
-    conflict: FileConflict,
-    choice: ConflictChoice,
-  ): Promise<Result<void>> {
-    if (choice === "remote") {
-      const parsed = conflict.remoteText === null ? null : parseSettingsDocument(conflict.remoteText);
-      const saved = await this.saveLocalSettings(parsed?.kinopoisk ?? null, parsed?.fanart ?? null);
-      if (!saved.ok) {
-        return saved;
-      }
-      if (conflict.remoteRev !== null && conflict.remoteHash !== null) {
-        state.files[SETTINGS_FILE] = { rev: conflict.remoteRev, contentHash: conflict.remoteHash };
-      }
-      return ok(undefined);
-    }
-    const local = await this.localSettings();
-    if (!local.ok) {
-      return local;
-    }
-    const remoteDoc = conflict.remoteText === null ? null : parseSettingsDocument(conflict.remoteText);
-    const text = renderSettingsDocument(remoteDoc, local.value.kinopoisk, local.value.fanart);
-    const mode: UploadMode =
-      conflict.remoteRev === null ? { kind: "add" } : { kind: "overwrite" };
-    const uploaded = await this.pushSettings(text, mode);
-    if (!uploaded.ok) {
-      return uploaded;
-    }
-    if (uploaded.value !== "conflict") {
-      state.files[SETTINGS_FILE] = uploaded.value;
-    }
-    return ok(undefined);
-  }
-
-  private async forceLocalMovie(
-    name: string,
-    conflict: FileConflict,
-  ): Promise<Result<Record<string, { rev: string; contentHash: string }>>> {
-    if (conflict.localText === null) {
-      const removed = await this.remote.remove(name, conflict.remoteRev);
-      if (!removed.ok) {
-        return removed;
-      }
-      return ok({});
-    }
-    const mode: UploadMode = conflict.remoteRev === null ? { kind: "add" } : { kind: "overwrite" };
-    const uploaded = await this.pushMovie(name, conflict.localText, mode);
-    if (!uploaded.ok) {
-      return uploaded;
-    }
-    if (uploaded.value === "conflict") {
-      return err({ kind: "dropbox_unavailable" });
-    }
-    return ok({ [name]: uploaded.value });
-  }
-
-  private async keepBothMovies(name: string, conflict: FileConflict): Promise<Result<void>> {
-    if (conflict.localText === null || conflict.remoteText === null) {
-      const kept = conflict.localText ?? conflict.remoteText;
-      const applied = await this.writeLocalMovie(name, kept);
-      if (!applied.ok) {
-        return applied;
-      }
-      if (kept !== null) {
-        const uploaded = await this.pushMovie(name, kept, { kind: "overwrite" });
-        if (!uploaded.ok) {
-          return uploaded;
-        }
-      }
-      return ok(undefined);
-    }
-    const local = await this.movieMap();
-    if (!local.ok) {
-      return local;
-    }
-    const names = new Set(local.value.keys());
-    const copy = allocateFileName(names, name.endsWith(".md") ? name.slice(0, -3) : name);
-    const written = await this.writeLocalMovie(copy, conflict.remoteText);
-    if (!written.ok) {
-      return written;
-    }
-    const uploadedCopy = await this.pushMovie(copy, conflict.remoteText, { kind: "add" });
-    if (!uploadedCopy.ok) {
-      return uploadedCopy;
-    }
-    const uploadedLocal = await this.pushMovie(name, conflict.localText, { kind: "overwrite" });
-    if (!uploadedLocal.ok) {
-      return uploadedLocal;
-    }
-    return ok(undefined);
-  }
-
-  private async replaceLocalFromRemote(): Promise<Result<void>> {
-    const listed = await this.remote.list();
-    if (!listed.ok) {
-      return listed;
-    }
-    const documents: LibraryDocument[] = [];
-    this.applyingRemote = true;
-    try {
-      for (const file of listed.value.files) {
-        if (!movieRootName(file.name)) {
-          continue;
-        }
-        const downloaded = await this.remote.download(file.name);
-        if (!downloaded.ok) {
-          return downloaded;
-        }
-        if (downloaded.value !== null) {
-          documents.push({ name: file.name, text: downloaded.value.text });
-        }
-      }
-      return this.local.replace(documents);
-    } finally {
-      this.applyingRemote = false;
-    }
-  }
-
-  private async replaceRemoteFromLocal(): Promise<Result<void>> {
-    const listed = await this.remote.list();
-    if (!listed.ok) {
-      return listed;
-    }
-    const local = await this.movieMap();
-    if (!local.ok) {
-      return local;
-    }
-    for (const file of listed.value.files) {
-      if (movieRootName(file.name) && !local.value.has(file.name)) {
-        const removed = await this.remote.remove(file.name, file.rev);
-        if (!removed.ok) {
-          return removed;
-        }
-      }
-    }
-    for (const [name, text] of local.value) {
-      const uploaded = await this.pushMovie(name, text, { kind: "overwrite" });
-      if (!uploaded.ok) {
-        return uploaded;
-      }
-    }
-    return ok(undefined);
-  }
-
-  private async writeLocalMovie(name: string, text: string | null): Promise<Result<void>> {
-    const current = await this.local.readAll();
-    if (!current.ok) {
-      return current;
-    }
-    const next = current.value.filter((document) => document.name !== name);
-    if (text !== null) {
-      next.push({ name, text });
-    }
-    return this.local.replace(next);
-  }
-
-  private async movieMap(): Promise<Result<Map<string, string>>> {
-    const documents = await this.local.readAll();
-    if (!documents.ok) {
-      return documents;
-    }
-    const movies = new Map<string, string>();
-    for (const document of documents.value) {
-      movies.set(document.name, document.text);
-    }
-    return ok(movies);
-  }
-
   private async documentText(name: string): Promise<string | null> {
     const documents = await this.local.readAll();
     if (!documents.ok) {
@@ -1166,7 +654,7 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     if (!movies.ok) {
       return movies;
     }
-    const settings = await this.localSettings();
+    const settings = await localSettings(this.local);
     if (!settings.ok) {
       return settings;
     }
@@ -1174,31 +662,6 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       movies: JSON.stringify(movies.value.map((document) => [document.name, document.text]).sort()),
       settings: JSON.stringify(settings.value),
     });
-  }
-
-  private async localSettings(): Promise<
-    Result<{ kinopoisk: KinopoiskAccess | null; fanart: FanartAccess | null }>
-  > {
-    const kinopoisk = await this.local.readAccess();
-    if (!kinopoisk.ok) {
-      return kinopoisk;
-    }
-    const fanart = await this.local.readFanart();
-    if (!fanart.ok) {
-      return fanart;
-    }
-    return ok({ kinopoisk: kinopoisk.value, fanart: fanart.value });
-  }
-
-  private async saveLocalSettings(
-    kinopoisk: KinopoiskAccess | null,
-    fanart: FanartAccess | null,
-  ): Promise<Result<void>> {
-    const savedKey = await this.local.saveAccess(kinopoisk);
-    if (!savedKey.ok) {
-      return savedKey;
-    }
-    return this.local.saveFanart(fanart);
   }
 
   private async reportSince(before: { movies: string; settings: string }): Promise<Result<SyncReport>> {
@@ -1244,44 +707,6 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
     return ok(refreshed.value.accessToken);
   }
 
-  private async watchLoop(signal: AbortSignal, onChange: (report: SyncReport) => void): Promise<void> {
-    while (!signal.aborted) {
-      const state = await this.store.read();
-      if (!state.ok || state.value.tokens === null || state.value.cursor === null || state.value.cursor === "") {
-        await wait(2000, signal);
-        continue;
-      }
-      const waited = await this.remote.longpoll(state.value.cursor, signal);
-      if (signal.aborted) {
-        return;
-      }
-      if (!waited.ok) {
-        await wait(5000, signal);
-        continue;
-      }
-      if (waited.value.backoff !== null) {
-        await wait(waited.value.backoff * 1000, signal);
-      }
-      if (!waited.value.changes) {
-        continue;
-      }
-      const continued = await this.remote.continueList(state.value.cursor);
-      if (!continued.ok) {
-        await wait(5000, signal);
-        continue;
-      }
-      const synced = await this.sync();
-      if (!synced.ok) {
-        this.notifyStatus();
-        await wait(5000, signal);
-        continue;
-      }
-      if (synced.value.libraryChanged || synced.value.settingsChanged) {
-        onChange(synced.value);
-      }
-    }
-  }
-
   private async duringWork<T>(work: () => Promise<Result<T>>): Promise<Result<T>> {
     this.work += 1;
     if (this.work === 1) {
@@ -1314,87 +739,4 @@ export class SyncedMovieRepository implements MovieRepository, LibraryArchive, K
       listener();
     }
   }
-}
-
-function pendingCount(state: SyncState): number {
-  let pending = 0;
-  for (const name of state.dirty) {
-    if (state.conflicts[name] === undefined) {
-      pending += 1;
-    }
-  }
-  for (const name of Object.keys(state.removed)) {
-    if (state.conflicts[name] === undefined) {
-      pending += 1;
-    }
-  }
-  return pending;
-}
-
-function linkOf(
-  state: SyncState,
-  activity: DropboxActivity,
-  problem: DropboxProblem | null,
-): DropboxLink {
-  if (state.tokens === null) {
-    return {
-      link: "off",
-      choicePending: false,
-      conflicts: [],
-      activity: "idle",
-      pending: 0,
-      lastSyncedAt: null,
-      problem: null,
-    };
-  }
-  return {
-    link: "on",
-    choicePending: state.choicePending,
-    conflicts: Object.values(state.conflicts).map((conflict) => ({
-      name: conflict.name,
-      localText: conflict.localText,
-      remoteText: conflict.remoteText,
-    })),
-    activity,
-    pending: pendingCount(state),
-    lastSyncedAt: state.lastSyncedAt,
-    problem,
-  };
-}
-
-async function sameMovieSets(
-  local: Map<string, string>,
-  remote: RemoteFile[],
-  client: DropboxRemote,
-): Promise<boolean> {
-  if (local.size !== remote.length) {
-    return false;
-  }
-  for (const file of remote) {
-    const text = local.get(file.name);
-    if (text === undefined) {
-      return false;
-    }
-    if ((await contentHash(text)) !== file.contentHash) {
-      const downloaded = await client.download(file.name);
-      if (!downloaded.ok || downloaded.value === null || downloaded.value.text !== text) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
 }

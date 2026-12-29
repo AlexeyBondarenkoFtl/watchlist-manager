@@ -1,9 +1,21 @@
-import { err, ok, type Result } from "../domain/error";
-import type { LibraryArchive, LibraryDocument } from "../domain/archive";
-import type { FanartAccess, FanartSettings, KinopoiskAccess, KinopoiskSettings } from "../domain/index";
-import { MovieId, type Movie, type MovieRevision, type NewMovie } from "../domain/movie";
-import type { Rarity } from "../domain/rarity";
-import type { MovieList, MovieRepository } from "../domain/repository";
+import {
+  MovieId,
+  err,
+  ok,
+  type FanartAccess,
+  type FanartSettings,
+  type KinopoiskAccess,
+  type KinopoiskSettings,
+  type LibraryArchive,
+  type LibraryDocument,
+  type Movie,
+  type MovieList,
+  type MovieRepository,
+  type MovieRevision,
+  type NewMovie,
+  type Rarity,
+  type Result,
+} from "../domain/index";
 import {
   allocateFileName,
   parseMovie,
@@ -17,6 +29,7 @@ import {
   withRevision,
   withWatched,
 } from "./markdown";
+import { ioResult, requestToPromise, transactionDone } from "./idb";
 
 const DATABASE = "watchlist";
 const STORE = "documents";
@@ -493,22 +506,3 @@ function openDatabase(name: string): Promise<IDBDatabase> {
   });
 }
 
-function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("indexeddb"));
-  });
-}
-
-function transactionDone(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("indexeddb"));
-    tx.onabort = () => reject(tx.error ?? new Error("indexeddb"));
-  });
-}
-
-// The browser message stays here. The page only receives the code `io`.
-function ioResult<T>(_caught: unknown): Result<T> {
-  return err({ kind: "io" });
-}

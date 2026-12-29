@@ -1,5 +1,4 @@
-import type { LibraryDocument } from "../domain/archive";
-import { MovieId, type Movie } from "../domain/movie";
+import { MovieId, type LibraryDocument, type Movie } from "../domain/index";
 import { parseMovieList, type ListedMovie } from "./listFile";
 import { allocateFileName, parseMovie, renderMovie } from "./markdown";
 import { parseMovieTable } from "./tableFile";

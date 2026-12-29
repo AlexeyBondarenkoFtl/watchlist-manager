@@ -1,5 +1,5 @@
-import { rarityFromCode } from "../domain/rarity";
-import { lineProblem, parseWatched, splitTags, type ListedMovie } from "./listFile";
+import { rarityFromCode } from "../domain/index";
+import { lineProblem, parseWatched, splitTags, stripBom, type ListedMovie } from "./listFile";
 
 export type TableRead = {
   movies: ListedMovie[];
@@ -232,6 +232,3 @@ function csvCell(value: string): string {
   return value;
 }
 
-function stripBom(text: string): string {
-  return text.startsWith("\uFEFF") ? text.slice(1) : text;
-}

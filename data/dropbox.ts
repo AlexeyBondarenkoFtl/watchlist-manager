@@ -1,4 +1,5 @@
-import { err, ok, type Result } from "../domain/error";
+import { err, ok, type Result } from "../domain/index";
+import { isRecord } from "./record";
 import type { DropboxTokens } from "./syncStore";
 
 export const DROPBOX_CLIENT_ID = "rfhptr5fyykh2qd";
@@ -568,8 +569,4 @@ function base64Url(bytes: Uint8Array): string {
     binary += String.fromCharCode(byte);
   }
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -1,4 +1,4 @@
-import type { LibraryDocument } from "../domain/archive";
+import type { LibraryDocument } from "../domain/index";
 import { moviesFromDocuments } from "./incoming";
 import { renderMovieList, type ListedMovie } from "./listFile";
 import { renderMovieTable } from "./tableFile";
