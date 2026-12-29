@@ -1,4 +1,4 @@
-import { rarityFromCode, type StoredRarity } from "../domain/rarity";
+import { rarityFromCode, type StoredRarity } from "../domain/index";
 
 export type ListedMovie = {
   title: string;
@@ -206,6 +206,6 @@ export function lineProblem(lineNumber: number, line: string, reason: string): s
   return `строка ${lineNumber}: ${shown} — ${reason}`;
 }
 
-function stripBom(text: string): string {
+export function stripBom(text: string): string {
   return text.startsWith("\uFEFF") ? text.slice(1) : text;
 }

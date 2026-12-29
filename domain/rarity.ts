@@ -36,7 +36,7 @@ export type ShownFace = {
   source: FaceSource;
 };
 
-export function rarityRank(rarity: Rarity): number {
+function rarityRank(rarity: Rarity): number {
   return RANK.indexOf(rarity);
 }
 

@@ -2,9 +2,21 @@ import "fake-indexeddb/auto";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
 
-import { AddMovie, ClearLibrary, ClearRating, DeleteMovie, MovieId, RateMovie, ReviseMovie, SetRarity, SetWatched, type Result } from "../domain/index";
-import type { LibraryDocument } from "../domain/archive";
+import {
+  AddMovie,
+  ClearLibrary,
+  ClearRating,
+  DeleteMovie,
+  MovieId,
+  RateMovie,
+  ReviseMovie,
+  SetRarity,
+  SetWatched,
+  type LibraryDocument,
+  type Result,
+} from "../domain/index";
 import { IndexedDbMovieRepository } from "./indexedDb";
+import { isRecord } from "./record";
 
 const catalog: LibraryDocument[] = [
   doc(
@@ -721,10 +733,6 @@ async function libraryFromCatalog(): Promise<IndexedDbMovieRepository> {
 
 function databaseName(): string {
   return `watchlist-${crypto.randomUUID()}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function unwrap<T>(result: Result<T>): T {

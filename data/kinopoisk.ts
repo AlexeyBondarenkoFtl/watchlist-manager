@@ -11,6 +11,7 @@ import {
   type MovieSuggestion,
   type Result,
 } from "../domain/index";
+import { isRecord } from "./record";
 
 export class Kinopoisk implements MovieSearch, ImdbLookup, KinopoiskUrlLookup, MovieDataLookup {
   constructor(private readonly key: string, private readonly signal?: AbortSignal) {}
@@ -352,6 +353,3 @@ function hasMovieData(data: MovieData): boolean {
   return Boolean(data.imdbId || data.posterUrl || data.kinopoiskUrl);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}

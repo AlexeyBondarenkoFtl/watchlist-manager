@@ -869,7 +869,6 @@
   .card-arrive,
   .rate-turn,
   .rate-face,
-  .rate-tip,
   .import-tip,
   .inspect-flight,
   .inspect-panel::before,
@@ -956,8 +955,7 @@
   color: var(--muted);
 }
 
-.add-dialog,
-.picker {
+.add-dialog {
   width: min(440px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 32px));
   margin: auto;
@@ -1028,40 +1026,8 @@
   }
 }
 
-.add-dialog::backdrop,
-.picker::backdrop {
+.add-dialog::backdrop {
   background: rgb(20 16 12 / 45%);
-}
-
-.picker-path {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-caption-size);
-  font-weight: var(--text-caption-weight);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.dir-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 120px;
-  max-height: 320px;
-  margin: 12px 0;
-  overflow: auto;
-}
-
-.dir-list button {
-  border: 0;
-  border-radius: 8px;
-  padding: 8px 10px;
-  text-align: left;
-  background: transparent;
-}
-
-.dir-list button:hover:not(:disabled) {
-  background: var(--accent-soft);
 }
 
 .picker-actions {
@@ -1236,18 +1202,13 @@
   width: min(100%, 280px);
 }
 
-.kinopoisk-heading,
-.kinopoisk-key {
+.kinopoisk-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.kinopoisk-heading {
   justify-content: space-between;
   align-items: baseline;
+  gap: 8px;
+  width: 100%;
 }
 
 .kinopoisk-heading > span {
@@ -1257,15 +1218,6 @@
 
 .kinopoisk-heading > span.is-on {
   color: #9dcc8a;
-}
-
-.kinopoisk-key input {
-  width: 100%;
-  min-width: 0;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--card);
 }
 
 .fanart-toggle {

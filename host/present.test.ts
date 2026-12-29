@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { MovieId, cardFace } from "../domain/index";
-import { errorCode, presentMovie } from "./present";
+import { errorCode, presentList, presentMovie } from "./present";
 
 it("maps each domain refusal to its code", () => {
   expect(errorCode({ kind: "empty_title" })).toBe("empty_title");
@@ -76,6 +76,41 @@ it("keeps a chosen rarity and ignores the hash", () => {
   expect(movie.rarity).toBe("secret_rare");
   expect(movie.source).toBe("chosen");
   expect(movie.pattern).toBe(cardFace("Белый", 2000).pattern);
+});
+
+it("maps catalog counts and tags to the list body", () => {
+  const movie = presentMovie({
+    id: MovieId.new("Белый.md"),
+    title: "Белый",
+    year: 2000,
+    watched: true,
+    tags: ["3/10"],
+    rarity: null,
+  });
+  expect(
+    presentList({
+      movies: [
+        {
+          id: MovieId.new("Белый.md"),
+          title: "Белый",
+          year: 2000,
+          watched: true,
+          tags: ["3/10"],
+          rarity: null,
+        },
+      ],
+      warnings: ["битый.md: нет шапки"],
+      total: 4,
+      watchedCount: 2,
+      catalogTags: ["быт", "3/10"],
+    }),
+  ).toEqual({
+    movies: [movie],
+    warnings: ["битый.md: нет шапки"],
+    total: 4,
+    watched_count: 2,
+    catalog_tags: ["быт", "3/10"],
+  });
 });
 
 it("shows a stored rarity when the movie has no score", () => {

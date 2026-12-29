@@ -46,6 +46,36 @@ it("asks for a choice when both sides already have movies", async () => {
   expect(listed.ok && listed.value.movies.map((movie) => movie.title)).toEqual(["Местный"]);
 });
 
+it("keeps the local library when the first choice is local", async () => {
+  const { library, remote } = await pendingChoice();
+  expect((await library.chooseLibrary("local")).ok).toBe(true);
+  const listed = await library.list();
+  expect(listed.ok && listed.value.movies.map((movie) => movie.title)).toEqual(["Местный"]);
+  expect(remote.names()).toEqual(["Местный.md"]);
+  const status = await library.status();
+  expect(status.ok && status.value.choicePending).toBe(false);
+});
+
+it("replaces the local library when the first choice is remote", async () => {
+  const { library, remote } = await pendingChoice();
+  expect((await library.chooseLibrary("remote")).ok).toBe(true);
+  const listed = await library.list();
+  expect(listed.ok && listed.value.movies.map((movie) => movie.title)).toEqual(["Из облака"]);
+  expect(remote.names()).toEqual(["Из облака.md"]);
+  const status = await library.status();
+  expect(status.ok && status.value.choicePending).toBe(false);
+});
+
+it("keeps movies from both sides when the first choice is merge", async () => {
+  const { library, remote } = await pendingChoice();
+  expect((await library.chooseLibrary("merge")).ok).toBe(true);
+  const listed = await library.list();
+  expect(listed.ok && listed.value.movies.map((movie) => movie.title).sort()).toEqual(["Из облака", "Местный"]);
+  expect(remote.names()).toEqual(["Из облака.md", "Местный.md"]);
+  const status = await library.status();
+  expect(status.ok && status.value.choicePending).toBe(false);
+});
+
 it("keeps both movie texts when the same file changed on two sides", async () => {
   const remote = new MemoryDropbox();
   const library = await connectedLibrary(remote);
@@ -60,6 +90,38 @@ it("keeps both movie texts when the same file changed on two sides", async () =>
   const local = await library.readAll();
   expect(local.ok && local.value[0]?.text.includes("watched: true")).toBe(true);
   expect(remote.text("Белый.md")?.includes("Облачный")).toBe(true);
+});
+
+it("writes the local movie to Dropbox when a file conflict is kept local", async () => {
+  const { library, remote } = await movieConflict();
+  expect((await library.resolveConflict("Белый.md", "local")).ok).toBe(true);
+  const local = await library.readAll();
+  expect(local.ok && local.value[0]?.text.includes("watched: true")).toBe(true);
+  expect(remote.text("Белый.md")?.includes("watched: true")).toBe(true);
+  const status = await library.status();
+  expect(status.ok && status.value.conflicts).toEqual([]);
+});
+
+it("writes the remote movie locally when a file conflict is kept remote", async () => {
+  const { library, remote } = await movieConflict();
+  expect((await library.resolveConflict("Белый.md", "remote")).ok).toBe(true);
+  const local = await library.readAll();
+  expect(local.ok && local.value[0]?.text.includes("Облачный")).toBe(true);
+  expect(remote.text("Белый.md")?.includes("Облачный")).toBe(true);
+  const status = await library.status();
+  expect(status.ok && status.value.conflicts).toEqual([]);
+});
+
+it("keeps both movie texts when a file conflict is kept on both sides", async () => {
+  const { library, remote } = await movieConflict();
+  expect((await library.resolveConflict("Белый.md", "both")).ok).toBe(true);
+  const local = await library.readAll();
+  const texts = local.ok ? local.value.map((document) => document.text) : [];
+  expect(texts.some((text) => text.includes("watched: true"))).toBe(true);
+  expect(texts.some((text) => text.includes("Облачный"))).toBe(true);
+  expect(remote.names().filter((name) => name.endsWith(".md")).length).toBe(2);
+  const status = await library.status();
+  expect(status.ok && status.value.conflicts).toEqual([]);
 });
 
 it("pulls a movie file dropped into the app folder and removes a deleted remote file", async () => {
@@ -160,6 +222,26 @@ it("does not overwrite a different Kinopoisk key without a conflict", async () =
   expect(await second.readAccess()).toEqual({ ok: true, value: { key: "two", valid: true } });
   expect(remote.text(SETTINGS_FILE)?.includes("one")).toBe(true);
 });
+
+async function pendingChoice(): Promise<{ library: SyncedMovieRepository; remote: MemoryDropbox }> {
+  const remote = new MemoryDropbox();
+  await remote.upload("Из облака.md", movieText("Из облака"), { kind: "add" });
+  const local = new IndexedDbMovieRepository(id());
+  await local.add({ title: "Местный", year: 2001, watched: false, tags: [] });
+  const library = await connectedLibrary(remote, "choice", local);
+  return { library, remote };
+}
+
+async function movieConflict(): Promise<{ library: SyncedMovieRepository; remote: MemoryDropbox }> {
+  const remote = new MemoryDropbox();
+  const library = await connectedLibrary(remote, "conflict");
+  await library.add({ title: "Белый", year: 2000, watched: false, tags: [] });
+  expect((await library.sync()).ok).toBe(true);
+  await remote.upload("Белый.md", movieText("Облачный"), { kind: "overwrite" });
+  await library.setWatched(MovieId.new("Белый.md"), true);
+  expect((await library.sync()).ok).toBe(true);
+  return { library, remote };
+}
 
 async function connectedLibrary(
   remote: MemoryDropbox,

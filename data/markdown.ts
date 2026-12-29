@@ -1,8 +1,21 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
-import { err, ok, type Result } from "../domain/error";
-import { MovieId, dropScore, imdbIdOf, kinopoiskUrlOf, replaceScore, type Movie, type MovieRevision } from "../domain/movie";
-import { rarityFromCode, type Rarity, type StoredRarity } from "../domain/rarity";
+import {
+  MovieId,
+  dropScore,
+  err,
+  imdbIdOf,
+  kinopoiskUrlOf,
+  ok,
+  rarityFromCode,
+  replaceScore,
+  type Movie,
+  type MovieRevision,
+  type Rarity,
+  type Result,
+  type StoredRarity,
+} from "../domain/index";
+import { isRecord } from "./record";
 
 type ParsedMovie = { ok: true; movie: Movie } | { ok: false; reason: string };
 
@@ -90,75 +103,32 @@ export function renderMovie(movie: Movie): string {
 }
 
 export function withPoster(text: string, movie: Movie, url: string): Result<string | null> {
-  const current = parseMovie(movie.id.asStr(), text);
-  if (!current.ok) {
-    return err({ kind: "io" });
-  }
-  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.posterUrl) {
-    return ok(null);
-  }
-  const parts = splitDocument(text);
-  if (parts === null) {
-    return err({ kind: "io" });
-  }
-  const document = parseDocument(parts.frontmatter);
-  if (document.errors.length > 0 || !isMap(document.contents)) {
-    return err({ kind: "io" });
-  }
-  document.set("posterUrl", url);
-  return ok(joinDocument(document.toString(), parts.body));
+  return withEmptyField(text, movie, "posterUrl", url);
 }
 
 export function withImdbId(text: string, movie: Movie, imdbId: string): Result<string | null> {
-  const current = parseMovie(movie.id.asStr(), text);
-  if (!current.ok) {
-    return err({ kind: "io" });
-  }
-  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.imdbId) {
-    return ok(null);
-  }
-  const parts = splitDocument(text);
-  if (parts === null) {
-    return err({ kind: "io" });
-  }
-  const document = parseDocument(parts.frontmatter);
-  if (document.errors.length > 0 || !isMap(document.contents)) {
-    return err({ kind: "io" });
-  }
-  document.set("imdbId", imdbId);
-  return ok(joinDocument(document.toString(), parts.body));
+  return withEmptyField(text, movie, "imdbId", imdbId);
 }
 
 export function withKinopoiskUrl(text: string, movie: Movie, url: string): Result<string | null> {
-  const current = parseMovie(movie.id.asStr(), text);
-  if (!current.ok) {
-    return err({ kind: "io" });
-  }
-  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie.kinopoiskUrl) {
-    return ok(null);
-  }
-  const parts = splitDocument(text);
-  if (parts === null) {
-    return err({ kind: "io" });
-  }
-  const document = parseDocument(parts.frontmatter);
-  if (document.errors.length > 0 || !isMap(document.contents)) {
-    return err({ kind: "io" });
-  }
-  document.set("kinopoiskUrl", url);
-  return ok(joinDocument(document.toString(), parts.body));
+  return withEmptyField(text, movie, "kinopoiskUrl", url);
 }
 
 export function withAlternativePoster(text: string, movie: Movie, url: string): Result<string | null> {
+  return withEmptyField(text, movie, "alternativePosterUrl", url);
+}
+
+function withEmptyField(
+  text: string,
+  movie: Movie,
+  field: "posterUrl" | "imdbId" | "kinopoiskUrl" | "alternativePosterUrl",
+  value: string,
+): Result<string | null> {
   const current = parseMovie(movie.id.asStr(), text);
   if (!current.ok) {
     return err({ kind: "io" });
   }
-  if (
-    current.movie.title !== movie.title ||
-    current.movie.year !== movie.year ||
-    current.movie.alternativePosterUrl
-  ) {
+  if (current.movie.title !== movie.title || current.movie.year !== movie.year || current.movie[field]) {
     return ok(null);
   }
   const parts = splitDocument(text);
@@ -169,7 +139,7 @@ export function withAlternativePoster(text: string, movie: Movie, url: string): 
   if (document.errors.length > 0 || !isMap(document.contents)) {
     return err({ kind: "io" });
   }
-  document.set("alternativePosterUrl", url);
+  document.set(field, value);
   return ok(joinDocument(document.toString(), parts.body));
 }
 
@@ -304,10 +274,6 @@ function sanitizeFileStem(title: string): string {
 
 function isControl(code: number): boolean {
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function titleField(

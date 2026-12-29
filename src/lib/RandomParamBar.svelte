@@ -8,9 +8,10 @@
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import type { TransitionConfig } from "svelte/transition";
   import { scale } from "svelte/transition";
+  import { arrive, depart, motion } from "$lib/chipMotion";
   import { isScoreTag, scores } from "$lib/filters";
+  import { yearText } from "$lib/yearField";
   import {
     defaultRandomParamValue,
     randomParamKinds,
@@ -56,33 +57,6 @@
   );
 
   const menuId = "random-param-menu";
-
-  function motion(ms: number): number {
-    if (typeof window === "undefined") {
-      return 0;
-    }
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
-  }
-
-  // Width, not a transform, so the next button is pushed for the whole move.
-  function arrive(node: Element): TransitionConfig {
-    const duration = motion(280);
-    const width = node instanceof HTMLElement ? node.offsetWidth : 0;
-    return {
-      duration,
-      css: (t) =>
-        `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;transform:translateX(${(1 - t) * -8}px);`,
-    };
-  }
-
-  function depart(node: Element): TransitionConfig {
-    const duration = motion(220);
-    const width = node instanceof HTMLElement ? node.offsetWidth : 0;
-    return {
-      duration,
-      css: (t) => `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;`,
-    };
-  }
 
   function kindLabel(kind: RandomParamKind): string {
     return randomParamKinds.find((item) => item.kind === kind)?.label ?? kind;
@@ -176,16 +150,6 @@
   function clear() {
     menu = null;
     onchange([]);
-  }
-
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
   }
 
   function applyYearDraft(kind: RandomParamKind) {

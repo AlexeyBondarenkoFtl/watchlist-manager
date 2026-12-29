@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { csvFromXlsx, rowsFromXlsx, xlsxFromRows } from "./xlsx";
+import { csvFromXlsx, xlsxFromRows } from "./xlsx";
 
 it("writes a table to xlsx and reads the same cells back", () => {
   const rows = [
@@ -9,7 +9,7 @@ it("writes a table to xlsx and reads the same cells back", () => {
     ["Фильм, второй", "2016", "true", 'он сказал "да"'],
   ];
   const packed = xlsxFromRows(rows);
-  expect(rowsFromXlsx(packed)).toEqual(rows);
-  expect(csvFromXlsx(packed)).toContain("Дюна,2021,false,фантастика");
-  expect(csvFromXlsx(packed)).toContain('"Фильм, второй"');
+  expect(csvFromXlsx(packed)).toBe(
+    'title,year,watched,tags\nДюна,2021,false,фантастика\n"Фильм, второй",2016,true,"он сказал ""да"""\n',
+  );
 });

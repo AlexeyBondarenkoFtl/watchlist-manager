@@ -1,5 +1,5 @@
 import { ok, type Result } from "./error";
-import { ratingFirst, scoreOf, type Movie } from "./movie";
+import { matchesRating, ratingFirst, type Movie } from "./movie";
 import type { MovieRepository } from "./repository";
 
 export type RandomQuery = {
@@ -62,20 +62,6 @@ function isCandidate(movie: Movie, query: RandomQuery): boolean {
     return false;
   }
   return hasTag(movie, query.tag);
-}
-
-function matchesRating(movie: Movie, rated: boolean | number | null): boolean {
-  const score = scoreOf(movie.tags);
-  if (rated === null) {
-    return true;
-  }
-  if (rated === true) {
-    return score !== null;
-  }
-  if (rated === false) {
-    return score === null;
-  }
-  return score === rated;
 }
 
 function inYears(movie: Movie, query: RandomQuery): boolean {

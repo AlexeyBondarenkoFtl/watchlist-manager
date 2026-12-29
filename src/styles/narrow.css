@@ -300,15 +300,8 @@
     min-height: 44px;
   }
 
-  .random-field,
-  .year-set,
-  .year-set label {
+  .random-field {
     width: 100%;
-  }
-
-  .year-set {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
   }
 
   .year-presets button {
@@ -316,7 +309,6 @@
   }
 
   .random-field select,
-  .year-set input,
   .filter-year {
     min-width: 0;
     height: 44px;

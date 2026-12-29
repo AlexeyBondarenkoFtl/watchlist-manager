@@ -3,6 +3,7 @@
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import type { TransitionConfig } from "svelte/transition";
+  import { motion } from "$lib/chipMotion";
   import { isScoreTag, plainTags } from "$lib/filters";
 
   let {
@@ -48,13 +49,6 @@
 
   function optionId(index: number): string {
     return `inspect-tag-option-${index}`;
-  }
-
-  function motion(ms: number): number {
-    if (typeof window === "undefined") {
-      return 0;
-    }
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
   }
 
   function reducedMotion(): boolean {

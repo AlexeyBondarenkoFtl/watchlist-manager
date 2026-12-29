@@ -4,6 +4,8 @@
   import Film from "@lucide/svelte/icons/film";
   import TagsIcon from "@lucide/svelte/icons/tags";
   import { tick } from "svelte";
+  import { clearDialogView, fitDialogView, watchDialogView } from "$lib/dialogView";
+  import { yearText } from "$lib/yearField";
 
   let {
     open,
@@ -31,16 +33,6 @@
   let titleInput = $state<HTMLInputElement | null>(null);
   let yearInput = $state<HTMLInputElement | null>(null);
 
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
-  }
-
   $effect(() => {
     const node = dialog;
     const showing = open;
@@ -49,10 +41,7 @@
     }
     if (showing && !node.open) {
       node.showModal();
-      const view = window.visualViewport;
-      if (view) {
-        node.style.setProperty("--dialog-view", `${view.height}px`);
-      }
+      fitDialogView(node);
       // A catalog pick already has the title. Focusing it would open the keyboard again.
       if (title.trim() === "") {
         void tick().then(() => titleInput?.focus());
@@ -63,7 +52,7 @@
     }
     if (!showing && node.open) {
       node.close();
-      node.style.removeProperty("--dialog-view");
+      clearDialogView(node);
     }
   });
 
@@ -72,21 +61,7 @@
     if (!open || !node) {
       return;
     }
-    const fit = () => {
-      const view = window.visualViewport;
-      if (view) {
-        node.style.setProperty("--dialog-view", `${view.height}px`);
-      }
-    };
-    const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", fit);
-    viewport?.addEventListener("scroll", fit);
-    window.addEventListener("resize", fit);
-    return () => {
-      viewport?.removeEventListener("resize", fit);
-      viewport?.removeEventListener("scroll", fit);
-      window.removeEventListener("resize", fit);
-    };
+    return watchDialogView(() => fitDialogView(node));
   });
 
   function submit(event: SubmitEvent) {

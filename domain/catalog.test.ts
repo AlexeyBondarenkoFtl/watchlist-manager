@@ -188,6 +188,33 @@ it("stops a movie data fill on cancel without treating the abort as a catalog mi
   ]);
 });
 
+it("stops an alternative poster fill on cancel without treating the abort as a catalog miss", async () => {
+  const repo = new MemoryRepo([
+    { ...film("А", 2000, false, []), imdbId: "tt0000001" },
+    { ...film("Б", 2000, true, []), imdbId: "tt0000002" },
+  ]);
+  const controller = new AbortController();
+  const fill = new FillMissingAlternativePosters(repo, {
+    async posterFor(imdbId) {
+      if (imdbId === "tt0000002") {
+        controller.abort();
+        throw new DOMException("Aborted", "AbortError");
+      }
+      return ok("https://example.org/a");
+    },
+  });
+  expect(unwrap(await fill.execute(() => {}, controller.signal))).toEqual({
+    total: 2,
+    added: 1,
+    skipped: 0,
+    failed: 0,
+  });
+  expect(unwrap(await repo.list()).movies.map((movie) => movie.alternativePosterUrl)).toEqual([
+    "https://example.org/a",
+    undefined,
+  ]);
+});
+
 it("sorts the festival catalog by every column", async () => {
   const repo = catalogRepo();
   const titles = async (sort: Sort) =>

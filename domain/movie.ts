@@ -147,8 +147,22 @@ export function scoreOf(tags: readonly string[]): number | null {
   return null;
 }
 
-export function hasRating(tags: readonly string[]): boolean {
-  return scoreOf(tags) !== null;
+/**
+ * `null` keeps every film, `false` keeps films with no score,
+ * `true` keeps any score, and a number keeps that score.
+ */
+export function matchesRating(movie: Movie, rated: boolean | number | null): boolean {
+  const score = scoreOf(movie.tags);
+  if (rated === null) {
+    return true;
+  }
+  if (rated === true) {
+    return score !== null;
+  }
+  if (rated === false) {
+    return score === null;
+  }
+  return score === rated;
 }
 
 /** One canonical score replaces every stored score. Other tags keep their order. */

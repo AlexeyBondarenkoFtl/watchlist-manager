@@ -73,9 +73,6 @@ export function fillResultText(result: FillResult): string {
   if (result.failed > 0) {
     return `Обработка завершена с ошибками. Обновлено: ${result.added}. Не найдено: ${result.skipped}. Ошибок: ${result.failed}.`;
   }
-  if (result.skipped > 0) {
-    return `Обработка завершена. Обновлено: ${result.added}. Не найдено: ${result.skipped}. Ошибок: ${result.failed}.`;
-  }
   return `Обработка завершена. Обновлено: ${result.added}. Не найдено: ${result.skipped}. Ошибок: ${result.failed}.`;
 }
 

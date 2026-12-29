@@ -1,4 +1,6 @@
-import { err, ok, type Result } from "../domain/error";
+import { ok, type Result } from "../domain/index";
+import { ioResult, requestToPromise, transactionDone } from "./idb";
+import { isRecord } from "./record";
 
 const DATABASE = "watchlist-sync";
 const STORE = "state";
@@ -186,10 +188,6 @@ function parseConflicts(value: unknown): Record<string, FileConflict> {
   return conflicts;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function openDatabase(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 1);
@@ -202,23 +200,4 @@ function openDatabase(name: string): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("indexeddb"));
   });
-}
-
-function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("indexeddb"));
-  });
-}
-
-function transactionDone(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("indexeddb"));
-    tx.onabort = () => reject(tx.error ?? new Error("indexeddb"));
-  });
-}
-
-function ioResult<T>(_caught: unknown): Result<T> {
-  return err({ kind: "io" });
 }

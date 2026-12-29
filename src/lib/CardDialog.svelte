@@ -11,7 +11,11 @@
   import { tick } from "svelte";
   import { fade } from "svelte/transition";
   import { api, ApiError, type Movie } from "$lib/api";
+  import { faceBox, flightEnd, flipEnd, paint, reducedMotion, shift } from "$lib/cardFlight";
+  import { clearDialogView, fitDialogView, watchDialogView } from "$lib/dialogView";
   import { messageFor } from "$lib/messages";
+  import { captionFor } from "$lib/posterCaption";
+  import { yearText } from "$lib/yearField";
   import KinopoiskMark from "$lib/KinopoiskMark.svelte";
   import MovieCard, { type PosterReport } from "$lib/MovieCard.svelte";
   import TagEditor from "$lib/TagEditor.svelte";
@@ -81,49 +85,6 @@
   let posterReport = $state<PosterReport | null>(null);
   const posterCaption = $derived(captionFor(posterReport));
 
-  function captionFor(report: PosterReport | null): string {
-    if (!report) {
-      return "Проверяется обложка";
-    }
-    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "loading") {
-      return "Fanart не загрузился, загружается обложка Кинопоиска";
-    }
-    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "shown") {
-      return "Fanart не загрузился, показана обложка Кинопоиска";
-    }
-    if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "failed") {
-      return "Fanart и Кинопоиск не загрузились";
-    }
-    if (report.fanart === "failed" && report.phase === "failed") {
-      return "Обложка Fanart не загрузилась";
-    }
-    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "loading") {
-      return "Обложки Fanart нет, загружается обложка Кинопоиска";
-    }
-    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "shown") {
-      return "Обложки Fanart нет, показана обложка Кинопоиска";
-    }
-    if (report.fanart === "missing" && report.source === "kinopoisk" && report.phase === "failed") {
-      return "Обложки Fanart нет, обложка Кинопоиска не загрузилась";
-    }
-    if (report.source === "fanart" && report.phase === "loading") {
-      return "Загружается обложка Fanart";
-    }
-    if (report.source === "fanart" && report.phase === "shown") {
-      return "Обложка Fanart";
-    }
-    if (report.source === "kinopoisk" && report.phase === "loading") {
-      return "Загружается обложка Кинопоиска";
-    }
-    if (report.source === "kinopoisk" && report.phase === "shown") {
-      return "Обложка Кинопоиска";
-    }
-    if (report.source === "kinopoisk" && report.phase === "failed") {
-      return "Обложка Кинопоиска не загрузилась";
-    }
-    return "Обложки нет";
-  }
-
   $effect(() => {
     if (movie) {
       held = movie;
@@ -188,24 +149,16 @@
       if (moving || closing) {
         return;
       }
-      const view = window.visualViewport;
-      if (surface && view) {
-        surface.style.setProperty("--dialog-view", `${view.height}px`);
-      }
+      fitDialogView(surface);
       place(node.getBoundingClientRect());
     };
     follow();
-    window.addEventListener("resize", follow);
     scroller?.addEventListener("scroll", follow);
-    const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", follow);
-    viewport?.addEventListener("scroll", follow);
+    const stopView = watchDialogView(follow);
     return () => {
-      window.removeEventListener("resize", follow);
       scroller?.removeEventListener("scroll", follow);
-      viewport?.removeEventListener("resize", follow);
-      viewport?.removeEventListener("scroll", follow);
-      surface?.style.removeProperty("--dialog-view");
+      stopView();
+      clearDialogView(surface);
     };
   });
 
@@ -245,94 +198,6 @@
     height = rect.height;
   }
 
-  // The fixed box sits on `to` and is translated back onto `from`, so clearing
-  // the transform carries the card to the slot without animating width.
-  function shift(from: DOMRect, to: DOMRect): string {
-    const sx = to.width === 0 ? 1 : from.width / to.width;
-    const sy = to.height === 0 ? 1 : from.height / to.height;
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
-    return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-  }
-
-  function faceBox(node: HTMLElement, back: boolean): DOMRect {
-    const selector = back ? ".card-back" : ".card:not(.card-back)";
-    const card = node.querySelector(selector);
-    if (card instanceof HTMLElement) {
-      return card.getBoundingClientRect();
-    }
-    return node.getBoundingClientRect();
-  }
-
-  function reducedMotion(): boolean {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
-  function paint(): Promise<void> {
-    return new Promise((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => resolve());
-      });
-    });
-  }
-
-  function flightEnd(): Promise<void> {
-    const node = flight;
-    if (!node) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      let done = false;
-      const stop = () => {
-        if (done) {
-          return;
-        }
-        done = true;
-        node.removeEventListener("transitionend", onEnd);
-        window.clearTimeout(timer);
-        resolve();
-      };
-      const onEnd = (event: TransitionEvent) => {
-        if (event.target !== node) {
-          return;
-        }
-        if (event.propertyName === "transform" || event.propertyName === "opacity") {
-          stop();
-        }
-      };
-      node.addEventListener("transitionend", onEnd);
-      const timer = window.setTimeout(stop, 700);
-    });
-  }
-
-  // The grid card is only the front. Turn the flying card home before it is swapped away.
-  function flipEnd(): Promise<void> {
-    const node = flight?.querySelector(".card-flip");
-    if (!(node instanceof HTMLElement)) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      let done = false;
-      const stop = () => {
-        if (done) {
-          return;
-        }
-        done = true;
-        node.removeEventListener("transitionend", onEnd);
-        window.clearTimeout(timer);
-        resolve();
-      };
-      const onEnd = (event: TransitionEvent) => {
-        if (event.target !== node || event.propertyName !== "--flip-turn") {
-          return;
-        }
-        stop();
-      };
-      node.addEventListener("transitionend", onEnd);
-      const timer = window.setTimeout(stop, 800);
-    });
-  }
-
   async function runOpen(next: Movie) {
     const node = dialog;
     if (!node || node.open) {
@@ -365,10 +230,7 @@
       }
       return;
     }
-    const view = window.visualViewport;
-    if (view) {
-      dialog.style.setProperty("--dialog-view", `${view.height}px`);
-    }
+    fitDialogView(dialog);
     if (!from || reduced) {
       const box = slot?.getBoundingClientRect();
       if (box) {
@@ -410,7 +272,7 @@
     moving = true;
     opened = true;
     transform = "none";
-    await flightEnd();
+    await flightEnd(flight);
     if (token !== motion) {
       return;
     }
@@ -456,11 +318,11 @@
       gone = true;
       transform = "scale(0.96)";
     }
-    await flightEnd();
+    await flightEnd(flight);
     if (flipped && from?.isConnected) {
       turns += 1;
       flipped = false;
-      await flipEnd();
+      await flipEnd(flight);
     }
     if (dialog) {
       finish(dialog, notify);
@@ -661,16 +523,6 @@
     return { ok: true, year: parsed };
   }
 
-  function yearText(event: Event): string {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) {
-      return "";
-    }
-    const next = input.value.replace(/\D/gu, "").slice(0, 4);
-    input.value = next;
-    return next;
-  }
-
   function keepTyping(event: FocusEvent) {
     fieldError = null;
     const field = event.currentTarget;
@@ -784,7 +636,7 @@
     }
     const nextTitle = title.trim();
     if (nextTitle.length === 0) {
-      fieldError = "Введите название.";
+      fieldError = messageFor("empty_title");
       return;
     }
     if (nextTitle === shown.title) {

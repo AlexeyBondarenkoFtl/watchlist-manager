@@ -33,6 +33,7 @@
     fillResult,
     fillEvents,
     generation = 0,
+    posterRevision = 0,
     onfill,
     oncancel,
     onretry,
@@ -51,6 +52,7 @@
     fillResult: FillResult | null;
     fillEvents: FillEvent[];
     generation?: number;
+    posterRevision?: number;
     onfill: (kind: FillKind) => void;
     oncancel: () => void;
     onretry: () => void;
@@ -205,11 +207,13 @@
   $effect(() => {
     const showing = open;
     const stamp = generation;
+    const posters = posterRevision;
     const busyFill = filling;
     if (!showing || busyFill) {
       return;
     }
     void stamp;
+    void posters;
     void loadCounts();
   });
 

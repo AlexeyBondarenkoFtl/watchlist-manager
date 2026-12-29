@@ -6,8 +6,8 @@
   import TagsIcon from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import type { TransitionConfig } from "svelte/transition";
   import { scale } from "svelte/transition";
+  import { arrive, depart, motion } from "$lib/chipMotion";
   import {
     defaultFilterValue,
     filterKinds,
@@ -50,33 +50,6 @@
   const available = $derived(filterKinds.filter((item) => !filters.some((filter) => filter.kind === item.kind)));
 
   const menuId = $derived(`${scope}-filter-menu`);
-
-  function motion(ms: number): number {
-    if (typeof window === "undefined") {
-      return 0;
-    }
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
-  }
-
-  // Width, not a transform, so the next button is pushed for the whole move.
-  function arrive(node: Element): TransitionConfig {
-    const duration = motion(280);
-    const width = node instanceof HTMLElement ? node.offsetWidth : 0;
-    return {
-      duration,
-      css: (t) =>
-        `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;transform:translateX(${(1 - t) * -8}px);`,
-    };
-  }
-
-  function depart(node: Element): TransitionConfig {
-    const duration = motion(220);
-    const width = node instanceof HTMLElement ? node.offsetWidth : 0;
-    return {
-      duration,
-      css: (t) => `width:${t * width}px;min-width:0;opacity:${t};overflow:hidden;`,
-    };
-  }
 
   function kindLabel(kind: FilterKind): string {
     return filterKinds.find((item) => item.kind === kind)?.label ?? kind;

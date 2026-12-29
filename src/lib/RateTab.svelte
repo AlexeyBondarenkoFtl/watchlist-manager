@@ -1,23 +1,18 @@
 <script lang="ts">
-  import Dices from "@lucide/svelte/icons/dices";
-  import Eraser from "@lucide/svelte/icons/eraser";
-  import Eye from "@lucide/svelte/icons/eye";
-  import Search from "@lucide/svelte/icons/search";
-  import Settings from "@lucide/svelte/icons/settings";
-  import Star from "@lucide/svelte/icons/star";
-  import TagsIcon from "@lucide/svelte/icons/tags";
-  import X from "@lucide/svelte/icons/x";
-  import { tick } from "svelte";
   import { api, ApiError, type Movie, type Rarity, type StoredRarity } from "$lib/api";
   import CardDialog from "$lib/CardDialog.svelte";
+  import { readYearSuffix } from "$lib/finder";
   import { plainTags } from "$lib/filters";
   import { messageFor } from "$lib/messages";
+  import { rarityBands } from "$lib/rarityLabels";
   import MovieCard from "$lib/MovieCard.svelte";
   import type { Overlay } from "$lib/place";
-  import RarityMark from "$lib/RarityMark.svelte";
+  import RateKeys from "$lib/RateKeys.svelte";
+  import RatePick from "$lib/RatePick.svelte";
 
   let {
     generation,
+    posterRevision,
     shown: screenShown = true,
     overlay = null,
     ratePick = null,
@@ -27,6 +22,7 @@
     alternativePosters = false,
   }: {
     generation: number;
+    posterRevision: number;
     shown?: boolean;
     overlay?: Overlay | null;
     ratePick?: Movie | null;
@@ -36,20 +32,7 @@
     alternativePosters?: boolean;
   } = $props();
 
-  const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
-  const bands: { id: Rarity; label: string }[] = [
-    { id: "common", label: "Обычная" },
-    { id: "uncommon", label: "Необычная" },
-    { id: "rare", label: "Редкая" },
-    { id: "holo_rare", label: "Голо" },
-    { id: "ultra_rare", label: "Ультра" },
-    { id: "secret_rare", label: "Секрет" },
-  ];
-
-  // A trailing four-digit token is the release year, as in the list search,
-  // so "Взвод 1964" still finds a movie named "Взвод".
-  const yearSuffix = /^(.*\S)\s+(\d{4})$/;
+  const bands = rarityBands;
 
   let query = $state("");
   let menuOpen = $state(false);
@@ -86,6 +69,7 @@
   let request = 0;
   let seenRate = 0;
   let loadedGeneration = -1;
+  let loadedPosters = -1;
   let turnToken = 0;
   let turnTimer = 0;
   let epoch = 0;
@@ -103,8 +87,9 @@
 
   $effect(() => {
     const opened = generation;
+    const posters = posterRevision;
     const title = finder.search;
-    void load(opened, title);
+    void load(opened, posters, title);
   });
 
   // A card opened on another tab asks for this movie by stamp, including the first visit.
@@ -176,11 +161,11 @@
     return () => window.removeEventListener("pointerdown", close);
   });
 
-  async function load(opened: number, title: string) {
+  async function load(opened: number, posters: number, title: string) {
     const current = ++request;
     try {
       const list = await api.listMovies("title", true, { title: title || undefined });
-      if (current !== request || opened !== generation || title !== finder.search) {
+      if (current !== request || opened !== generation || posters !== posterRevision || title !== finder.search) {
         return;
       }
       suggestions = list.movies;
@@ -188,14 +173,15 @@
       if (tag !== "" && !catalogTags.includes(tag)) {
         tag = "";
       }
-      if (loadedGeneration !== opened) {
+      if (loadedGeneration !== opened || loadedPosters !== posters) {
         loadedGeneration = opened;
+        loadedPosters = posters;
         const id = selected?.id ?? null;
         if (id !== null) {
           let pool = list.movies;
           if (title !== "") {
             const full = await api.listMovies("title", true);
-            if (current !== request || opened !== generation) {
+            if (current !== request || opened !== generation || posters !== posterRevision) {
               return;
             }
             pool = full.movies;
@@ -210,7 +196,7 @@
       }
       error = null;
     } catch (caught) {
-      if (current !== request || opened !== generation) {
+      if (current !== request || opened !== generation || posters !== posterRevision) {
         return;
       }
       suggestions = [];
@@ -221,93 +207,21 @@
 
   function readFinder(raw: string): { typed: string; search: string } {
     const typed = raw.trim();
-    const matched = yearSuffix.exec(typed);
+    const matched = readYearSuffix(typed);
     if (matched === null) {
       return { typed, search: typed };
     }
-    const title = matched[1] ?? "";
-    if (title === "") {
-      return { typed, search: typed };
-    }
-    return { typed, search: title };
+    return { typed, search: matched.title };
   }
 
-  function optionId(index: number): string {
-    return `rate-option-${index}`;
-  }
-
-  function onInput() {
-    active = 0;
-    menuOpen = query.trim() !== "";
-  }
-
-  function onFocus() {
-    if (query.trim() !== "") {
-      menuOpen = true;
-    }
+  function choose(movie: Movie) {
+    showMovie(movie);
   }
 
   function clearQuery() {
     query = "";
     menuOpen = false;
     active = 0;
-  }
-
-  function reveal(index: number) {
-    void tick().then(() => {
-      document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
-    });
-  }
-
-  function onFinderKey(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      if (menuOpen) {
-        event.preventDefault();
-        menuOpen = false;
-      }
-      return;
-    }
-    if (finder.typed === "" || suggestions.length === 0) {
-      return;
-    }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (!menuOpen) {
-        menuOpen = true;
-        active = 0;
-        reveal(0);
-        return;
-      }
-      active = (active + 1) % suggestions.length;
-      reveal(active);
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!menuOpen) {
-        menuOpen = true;
-        active = suggestions.length - 1;
-        reveal(active);
-        return;
-      }
-      active = (active - 1 + suggestions.length) % suggestions.length;
-      reveal(active);
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      choose(menuOpen ? active : 0);
-    }
-  }
-
-  function choose(index: number) {
-    const movie = suggestions[index];
-    if (movie === undefined) {
-      return;
-    }
-    menuOpen = false;
-    query = movie.title;
-    showMovie(movie);
   }
 
   function reduceMotion(): boolean {
@@ -753,125 +667,24 @@
 <section class="panel rate-panel">
   <h2>Оценка</h2>
   <div class="rate-pick">
-    <div class="finder" bind:this={finderRoot}>
-      <div class="finder-field">
-        <Search class="icon" aria-hidden="true" />
-        <input
-          bind:value={query}
-          type="text"
-          role="combobox"
-          aria-expanded={menuOpen}
-          aria-controls="rate-list"
-          aria-activedescendant={menuOpen ? optionId(active) : undefined}
-          aria-autocomplete="list"
-          aria-label="Поиск"
-          autocomplete="off"
-          placeholder="Поиск"
-          oninput={onInput}
-          onfocus={onFocus}
-          onkeydown={onFinderKey}
-        />
-        {#if query !== ""}
-          <button
-            class="finder-clear"
-            type="button"
-            aria-label="Очистить"
-            onmousedown={(event) => event.preventDefault()}
-            onclick={clearQuery}
-          >
-            <X class="icon" aria-hidden="true" />
-          </button>
-        {/if}
-      </div>
-      {#if menuOpen && finder.typed !== ""}
-        <div class="finder-list" id="rate-list" role="listbox">
-          {#each suggestions as movie, index (movie.id)}
-            <button
-              id={optionId(index)}
-              type="button"
-              role="option"
-              tabindex={-1}
-              aria-selected={active === index}
-              class:is-active={active === index}
-              onmousedown={(event) => event.preventDefault()}
-              onclick={() => choose(index)}
-            >
-              <span class="finder-title">{movie.title}</span>
-              {#if movie.year !== null}
-                <span class="finder-year">{movie.year}</span>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-    <button class="ghost" type="button" onclick={reset}>
-      <Eraser class="icon" aria-hidden="true" />
-      Сбросить
-    </button>
-    <button class="primary" type="button" disabled={busy} onclick={() => void roll()}>
-      <Dices class="icon" aria-hidden="true" />
-      Случайно
-    </button>
-    <div class="rate-gear" bind:this={gearRoot}>
-      <button
-        class="ghost icon-button"
-        type="button"
-        aria-label="Настройки случайного выбора"
-        aria-haspopup="dialog"
-        aria-expanded={gearOpen}
-        aria-controls="rate-gear"
-        onclick={() => (gearOpen = !gearOpen)}
-      >
-        <Settings class="icon" aria-hidden="true" />
-      </button>
-      {#if gearOpen}
-        <div class="rate-pop" id="rate-gear">
-          <div class="random-field">
-            <span class="with-icon" id="rate-score">
-              <Star class="icon" aria-hidden="true" />
-              Оценка
-            </span>
-            <div class="segment" role="group" aria-labelledby="rate-score">
-              <button type="button" aria-pressed={!rated} onclick={() => (rated = false)}>
-                Неоцененные
-              </button>
-              <button type="button" aria-pressed={rated} onclick={() => (rated = true)}>
-                Оцененные
-              </button>
-            </div>
-          </div>
-          <div class="random-field">
-            <span class="with-icon" id="rate-status">
-              <Eye class="icon" aria-hidden="true" />
-              Статус
-            </span>
-            <div class="segment" role="group" aria-labelledby="rate-status">
-              <button type="button" aria-pressed={!watched} onclick={() => (watched = false)}>
-                Непросмотренный
-              </button>
-              <button type="button" aria-pressed={watched} onclick={() => (watched = true)}>
-                Просмотренный
-              </button>
-            </div>
-          </div>
-          <div class="random-field">
-            <label>
-              <span class="with-icon">
-                <TagsIcon class="icon" aria-hidden="true" />
-                Тег
-              </span>
-              <select bind:value={tag}>
-                <option value="">Не выбран</option>
-                {#each catalogTags as name (name)}
-                  <option value={name}>{name}</option>
-                {/each}
-              </select>
-            </label>
-          </div>
-        </div>
-      {/if}
-    </div>
+    <RatePick
+      bind:query
+      bind:menuOpen
+      bind:active
+      bind:gearOpen
+      bind:watched
+      bind:rated
+      bind:tag
+      bind:finderRoot
+      bind:gearRoot
+      {finder}
+      {suggestions}
+      {catalogTags}
+      {busy}
+      onreset={reset}
+      onroll={() => void roll()}
+      onchoose={choose}
+    />
   </div>
   <div class="rate-scene" class:is-clearing={clearing} aria-busy={turning}>
     {#if shown}
@@ -909,60 +722,16 @@
       <p class="random-empty" ontransitionend={onResultFade}>{empty}</p>
     {/if}
   </div>
-  <div class="rate-controls">
-    <div class="rate-keys">
-      <div class="score-switch" role="group" aria-label="Оценка">
-        {#each scores as value (value)}
-          <button
-            class="score-key score-key-{value}"
-            type="button"
-            aria-pressed={score === value}
-            disabled={selected === null}
-            onclick={() => pickScore(value)}
-          >
-            {value}
-          </button>
-        {/each}
-      </div>
-      <button
-        class="rate-clear"
-        type="button"
-        aria-label="Убрать оценку"
-        disabled={selected === null || score === null}
-        onclick={clearScore}
-      >
-        <X class="icon" aria-hidden="true" />
-      </button>
-    </div>
-    <div class="rate-keys">
-      <div class="rarity-switch" role="group" aria-label="Редкость">
-        {#each bands as band (band.id)}
-          <button
-            class="rarity-key"
-            type="button"
-            data-rarity={band.id}
-            data-tip={band.label}
-            aria-pressed={chosen === band.id}
-            aria-label={band.label}
-            disabled={selected === null}
-            onclick={() => pickRarity(band.id)}
-          >
-            <RarityMark rarity={band.id} />
-          </button>
-        {/each}
-      </div>
-      <button
-        class="rate-clear"
-        type="button"
-        aria-label="Убрать редкость"
-        disabled={selected === null || chosen === null}
-        onclick={clearRarity}
-      >
-        <X class="icon" aria-hidden="true" />
-      </button>
-    </div>
-    <p class="rarity-current">{rarityName}</p>
-  </div>
+  <RateKeys
+    {selected}
+    {score}
+    {chosen}
+    {rarityName}
+    onscore={pickScore}
+    onrarity={pickRarity}
+    onclearscore={clearScore}
+    onclearrarity={clearRarity}
+  />
   {#if error}
     <p class="banner">{error}</p>
   {/if}

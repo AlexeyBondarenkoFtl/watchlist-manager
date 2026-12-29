@@ -10,7 +10,7 @@ export { FillMissingAlternativePosters } from "./fillMissingAlternativePosters";
 export { ListMovies } from "./listMovies";
 export type { CatalogQuery, MovieCatalog, Sort, SortKey } from "./listMovies";
 export { MovieId } from "./movie";
-export { dropScore, hasRating, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
+export { dropScore, imdbIdOf, kinopoiskUrlOf, replaceScore, scoreOf } from "./movie";
 export type { Movie, MovieRevision, NewMovie } from "./movie";
 export type {
   FanartAccess,
