@@ -3,7 +3,7 @@
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import type { TransitionConfig } from "svelte/transition";
-  import { isScoreTag } from "$lib/filters";
+  import { isScoreTag, plainTags } from "$lib/filters";
 
   let {
     tags,
@@ -28,7 +28,7 @@
   let armed = $state<string | null>(null);
 
   const typed = $derived(query.trim());
-  const addLabel = "Добавить";
+  const addLabel = $derived(plainTags(tags).length === 0 ? "Добавить тег" : "Добавить еще тег");
   const taken = $derived(new Set(tags));
   const matches = $derived(
     typed === ""
