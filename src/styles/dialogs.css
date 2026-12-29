@@ -67,6 +67,7 @@
 
 .card-dialog.is-open .inspect-close,
 .card-dialog.is-open .inspect-turn,
+.card-dialog.is-open .inspect-poster-source,
 .card-dialog.is-open .inspect-copy,
 .card-dialog.is-open .inspect-actions {
   opacity: 1;
@@ -159,6 +160,18 @@
 
 .inspect-turn {
   width: min(var(--poster-card), 100%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.inspect-poster-source {
+  margin: -6px 0 0;
+  width: min(var(--poster-card), 100%);
+  color: var(--muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: 1.3;
+  text-align: center;
   opacity: 0;
   transition: opacity 0.35s ease;
 }
@@ -387,6 +400,10 @@
     justify-content: center;
   }
 
+  .inspect-poster-source {
+    width: min(220px, 100%);
+  }
+
   .inspect-copy {
     gap: 12px;
     padding-top: 0;
@@ -451,6 +468,7 @@
   .inspect-panel::before,
   .inspect-copy,
   .inspect-turn,
+  .inspect-poster-source,
   .inspect-close,
   .inspect-actions,
   .card-dialog::backdrop,

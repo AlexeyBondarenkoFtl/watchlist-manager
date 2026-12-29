@@ -72,6 +72,23 @@
   const holdMs = 1000;
 
   const parsedYear = $derived(readYear(year));
+  const posterApi = $derived.by(() => {
+    const shown = held;
+    if (!shown) {
+      return null;
+    }
+    if (
+      alternativePosters &&
+      shown.alternativePosterUrl &&
+      /^https?:\/\//i.test(shown.alternativePosterUrl)
+    ) {
+      return "Fanart";
+    }
+    if (shown.posterUrl && /^https?:\/\//i.test(shown.posterUrl)) {
+      return "Кинопоиск";
+    }
+    return null;
+  });
 
   $effect(() => {
     if (movie) {
@@ -730,6 +747,9 @@
             {/if}
             {flipped ? "Лицевая сторона" : "Оборот"}
           </button>
+          {#if posterApi}
+            <p class="inspect-poster-source">Постер by {posterApi}</p>
+          {/if}
         </div>
         <div class="inspect-copy">
           <label class="inspect-field">
