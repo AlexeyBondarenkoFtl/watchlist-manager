@@ -1,0 +1,1055 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T07:36:11Z",
+  "title": "Design System: Watchlist",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Cinema Black",
+        "canonical": "#141311",
+        "tonalRamp": [
+          "#0c0b09",
+          "#23211f",
+          "#3b3a38",
+          "#5f5d5b",
+          "#81807d",
+          "#a6a4a2",
+          "#cccac7",
+          "#f0eeeb"
+        ]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Warm Panel",
+        "canonical": "#1d1c19",
+        "tonalRamp": [
+          "#0c0b08",
+          "#23221e",
+          "#3c3a37",
+          "#5f5d5a",
+          "#81807c",
+          "#a6a4a0",
+          "#cccac6",
+          "#f0eeea"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Cream Ink",
+        "canonical": "#f4efe6",
+        "tonalRamp": [
+          "#0e0b06",
+          "#25211b",
+          "#3e3a33",
+          "#615d55",
+          "#848078",
+          "#a9a49c",
+          "#cfcac1",
+          "#f3eee5"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Dust",
+        "canonical": "#b1a89c",
+        "tonalRamp": [
+          "#100a03",
+          "#272017",
+          "#41392f",
+          "#645c51",
+          "#877f73",
+          "#aca397",
+          "#d2c9bd",
+          "#f7ede0"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#34322c",
+        "tonalRamp": [
+          "#0d0b06",
+          "#23221c",
+          "#3c3a34",
+          "#605d57",
+          "#828079",
+          "#a7a49d",
+          "#cdcac3",
+          "#f1eee7"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "House Coral",
+        "canonical": "#e7a08f",
+        "tonalRamp": [
+          "#260000",
+          "#430900",
+          "#602619",
+          "#884a3b",
+          "#af6c5d",
+          "#d69080",
+          "#ffb6a5",
+          "#ffdac8"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Coral Wash",
+        "canonical": "#3a2a26",
+        "tonalRamp": [
+          "#140705",
+          "#2d1d1a",
+          "#473632",
+          "#6b5954",
+          "#8f7b76",
+          "#b49f9a",
+          "#dac5c0",
+          "#ffe9e3"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card Brown",
+        "canonical": "#24211d",
+        "tonalRamp": [
+          "#0d0b07",
+          "#24211d",
+          "#3d3a36",
+          "#605d58",
+          "#83807b",
+          "#a8a49f",
+          "#cecac4",
+          "#f2eee8"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warn Gold",
+        "canonical": "#e6c27a",
+        "tonalRamp": [
+          "#1d0200",
+          "#371a00",
+          "#533400",
+          "#785800",
+          "#9c7b32",
+          "#c29f58",
+          "#e9c57d",
+          "#ffe9a0"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "Coral Ink",
+        "canonical": "#1a120f",
+        "tonalRamp": [
+          "#110907",
+          "#281f1c",
+          "#423835",
+          "#655b57",
+          "#887e79",
+          "#ada29e",
+          "#d3c8c3",
+          "#f8ece7"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Hold Red",
+        "canonical": "#6d2c28",
+        "tonalRamp": [
+          "#270000",
+          "#440507",
+          "#62221f",
+          "#8b4741",
+          "#b16963",
+          "#d98d86",
+          "#ffb3ab",
+          "#ffd7ce"
+        ]
+      },
+      "danger-hot": {
+        "role": "tertiary",
+        "displayName": "Hold Ember",
+        "canonical": "#e15d52",
+        "tonalRamp": [
+          "#380000",
+          "#5a0000",
+          "#7b0000",
+          "#a82522",
+          "#d14f45",
+          "#fc7568",
+          "#ff9c8d",
+          "#ffc0b0"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Ready Green",
+        "canonical": "#9dcc8a",
+        "tonalRamp": [
+          "#001200",
+          "#012b00",
+          "#1d4603",
+          "#406b2d",
+          "#628e4f",
+          "#86b473",
+          "#abdb98",
+          "#ceffbb"
+        ]
+      },
+      "score-1": {
+        "role": "secondary",
+        "displayName": "Score 1 Coral",
+        "canonical": "#e7a08f",
+        "tonalRamp": [
+          "#260000",
+          "#430900",
+          "#602619",
+          "#884a3b",
+          "#af6c5d",
+          "#d69080",
+          "#ffb6a5",
+          "#ffdac8"
+        ]
+      },
+      "score-soft-1": {
+        "role": "secondary",
+        "displayName": "Score 1 Wash",
+        "canonical": "#3a2a26",
+        "tonalRamp": [
+          "#140705",
+          "#2d1d1a",
+          "#473632",
+          "#6b5954",
+          "#8f7b76",
+          "#b49f9a",
+          "#dac5c0",
+          "#ffe9e3"
+        ]
+      },
+      "score-2": {
+        "role": "secondary",
+        "displayName": "Score 2 Apricot",
+        "canonical": "#e7a98a",
+        "tonalRamp": [
+          "#240000",
+          "#400f00",
+          "#5d2a0b",
+          "#844e31",
+          "#aa7053",
+          "#d19576",
+          "#f9ba9b",
+          "#ffdebe"
+        ]
+      },
+      "score-soft-2": {
+        "role": "secondary",
+        "displayName": "Score 2 Wash",
+        "canonical": "#3a2c25",
+        "tonalRamp": [
+          "#130804",
+          "#2b1e18",
+          "#453730",
+          "#6a5a52",
+          "#8d7c74",
+          "#b2a098",
+          "#d9c6bd",
+          "#fdeae1"
+        ]
+      },
+      "score-3": {
+        "role": "secondary",
+        "displayName": "Score 3 Amber",
+        "canonical": "#e7b185",
+        "tonalRamp": [
+          "#220000",
+          "#3d1300",
+          "#5a2d00",
+          "#815126",
+          "#a67449",
+          "#cd986d",
+          "#f5be91",
+          "#ffe2b4"
+        ]
+      },
+      "score-soft-3": {
+        "role": "secondary",
+        "displayName": "Score 3 Wash",
+        "canonical": "#3a2e23",
+        "tonalRamp": [
+          "#130902",
+          "#2a1f15",
+          "#44382d",
+          "#685b4f",
+          "#8c7d71",
+          "#b0a294",
+          "#d7c7ba",
+          "#fbebdd"
+        ]
+      },
+      "score-4": {
+        "role": "secondary",
+        "displayName": "Score 4 Honey",
+        "canonical": "#e6ba7f",
+        "tonalRamp": [
+          "#1f0100",
+          "#3a1700",
+          "#563100",
+          "#7c5516",
+          "#a1783d",
+          "#c79c62",
+          "#eec287",
+          "#ffe6aa"
+        ]
+      },
+      "score-soft-4": {
+        "role": "secondary",
+        "displayName": "Score 4 Wash",
+        "canonical": "#3a3022",
+        "tonalRamp": [
+          "#120901",
+          "#292012",
+          "#43392a",
+          "#675c4d",
+          "#8a7e6e",
+          "#afa392",
+          "#d5c8b7",
+          "#faecdb"
+        ]
+      },
+      "score-5": {
+        "role": "secondary",
+        "displayName": "Score 5 Gold",
+        "canonical": "#e6c27a",
+        "tonalRamp": [
+          "#1d0200",
+          "#371a00",
+          "#533400",
+          "#785800",
+          "#9c7b32",
+          "#c29f58",
+          "#e9c57d",
+          "#ffe9a0"
+        ]
+      },
+      "score-soft-5": {
+        "role": "secondary",
+        "displayName": "Score 5 Wash",
+        "canonical": "#3a3220",
+        "tonalRamp": [
+          "#110a00",
+          "#28210f",
+          "#423a27",
+          "#655d49",
+          "#887f6b",
+          "#ada48f",
+          "#d4cab4",
+          "#f8eed7"
+        ]
+      },
+      "score-6": {
+        "role": "secondary",
+        "displayName": "Score 6 Straw",
+        "canonical": "#ddc37d",
+        "tonalRamp": [
+          "#1a0500",
+          "#331d00",
+          "#4e3700",
+          "#725a0b",
+          "#967d38",
+          "#bca25d",
+          "#e2c882",
+          "#ffeca5"
+        ]
+      },
+      "score-soft-6": {
+        "role": "secondary",
+        "displayName": "Score 6 Wash",
+        "canonical": "#373221",
+        "tonalRamp": [
+          "#0f0b00",
+          "#262111",
+          "#3f3a29",
+          "#635e4b",
+          "#86806d",
+          "#aaa590",
+          "#d1cbb6",
+          "#f5efd9"
+        ]
+      },
+      "score-7": {
+        "role": "secondary",
+        "displayName": "Score 7 Chartreuse",
+        "canonical": "#d3c580",
+        "tonalRamp": [
+          "#160800",
+          "#2d2000",
+          "#473a00",
+          "#6b5e15",
+          "#8e813d",
+          "#b3a561",
+          "#dacc86",
+          "#fef0a9"
+        ]
+      },
+      "score-soft-7": {
+        "role": "secondary",
+        "displayName": "Score 7 Wash",
+        "canonical": "#343222",
+        "tonalRamp": [
+          "#0d0b01",
+          "#242213",
+          "#3d3b2b",
+          "#605e4d",
+          "#83816f",
+          "#a8a692",
+          "#cecbb8",
+          "#f2f0db"
+        ]
+      },
+      "score-8": {
+        "role": "secondary",
+        "displayName": "Score 8 Leaf",
+        "canonical": "#cac684",
+        "tonalRamp": [
+          "#120a00",
+          "#282200",
+          "#423c00",
+          "#65601e",
+          "#888343",
+          "#aca867",
+          "#d2ce8c",
+          "#f6f3af"
+        ]
+      },
+      "score-soft-8": {
+        "role": "secondary",
+        "displayName": "Score 8 Wash",
+        "canonical": "#303322",
+        "tonalRamp": [
+          "#0a0d01",
+          "#212313",
+          "#393d2b",
+          "#5c604d",
+          "#7f836f",
+          "#a3a793",
+          "#c9cdb8",
+          "#edf1dc"
+        ]
+      },
+      "score-9": {
+        "role": "secondary",
+        "displayName": "Score 9 Sage",
+        "canonical": "#c0c887",
+        "tonalRamp": [
+          "#0c0d00",
+          "#222500",
+          "#3a3f00",
+          "#5d6324",
+          "#7f8647",
+          "#a4ab6b",
+          "#c9d190",
+          "#edf6b3"
+        ]
+      },
+      "score-soft-9": {
+        "role": "secondary",
+        "displayName": "Score 9 Wash",
+        "canonical": "#2d3323",
+        "tonalRamp": [
+          "#080d02",
+          "#1e2415",
+          "#373d2d",
+          "#5a614f",
+          "#7c8371",
+          "#a0a895",
+          "#c6ceba",
+          "#eaf2de"
+        ]
+      },
+      "score-10": {
+        "role": "secondary",
+        "displayName": "Score 10 Olive",
+        "canonical": "#b7c98a",
+        "tonalRamp": [
+          "#070f00",
+          "#1c2700",
+          "#344100",
+          "#566529",
+          "#78884c",
+          "#9cad6f",
+          "#c2d494",
+          "#e5f8b7"
+        ]
+      },
+      "score-soft-10": {
+        "role": "secondary",
+        "displayName": "Score 10 Wash",
+        "canonical": "#2a3324",
+        "tonalRamp": [
+          "#070e03",
+          "#1c2516",
+          "#353e2e",
+          "#576151",
+          "#7a8473",
+          "#9ea997",
+          "#c3cfbc",
+          "#e7f3df"
+        ]
+      },
+      "foil-1": {
+        "role": "secondary",
+        "displayName": "Foil Copper",
+        "canonical": "#c46a45",
+        "tonalRamp": [
+          "#2e0000",
+          "#4d0000",
+          "#6c1800",
+          "#964019",
+          "#bd643f",
+          "#e68963",
+          "#ffaf88",
+          "#ffd2ab"
+        ]
+      },
+      "foil-2": {
+        "role": "secondary",
+        "displayName": "Foil Cream",
+        "canonical": "#f4efe2",
+        "tonalRamp": [
+          "#0e0b04",
+          "#252118",
+          "#3e3a30",
+          "#625d52",
+          "#848074",
+          "#a9a498",
+          "#cfcabe",
+          "#f3eee1"
+        ]
+      },
+      "foil-3": {
+        "role": "secondary",
+        "displayName": "Foil Teal",
+        "canonical": "#3f8f8a",
+        "tonalRamp": [
+          "#001312",
+          "#002c2a",
+          "#004743",
+          "#116c67",
+          "#3f8f8a",
+          "#66b5af",
+          "#8cdbd5",
+          "#b0fffa"
+        ]
+      },
+      "foil-4": {
+        "role": "secondary",
+        "displayName": "Foil Violet",
+        "canonical": "#7a5ea8",
+        "tonalRamp": [
+          "#150033",
+          "#2c0a4f",
+          "#45286c",
+          "#684c94",
+          "#8b6fbb",
+          "#b094e2",
+          "#d6b9ff",
+          "#faddff"
+        ]
+      },
+      "foil-5": {
+        "role": "secondary",
+        "displayName": "Foil Gold",
+        "canonical": "#d4a24a",
+        "tonalRamp": [
+          "#230000",
+          "#3e1300",
+          "#5a2f00",
+          "#815300",
+          "#a67610",
+          "#cd9b42",
+          "#f5c16a",
+          "#ffe58e"
+        ]
+      },
+      "metal-steel": {
+        "role": "secondary",
+        "displayName": "Scene Steel",
+        "canonical": "#8e98a3",
+        "tonalRamp": [
+          "#050c13",
+          "#1b222b",
+          "#333b45",
+          "#555f69",
+          "#78818c",
+          "#9ca6b1",
+          "#c1ccd7",
+          "#e5f0fc"
+        ]
+      },
+      "metal-copper": {
+        "role": "secondary",
+        "displayName": "Rare Copper",
+        "canonical": "#b5683d",
+        "tonalRamp": [
+          "#2a0000",
+          "#480000",
+          "#672100",
+          "#904618",
+          "#b6693e",
+          "#df8e63",
+          "#ffb487",
+          "#ffd8aa"
+        ]
+      },
+      "metal-bronze": {
+        "role": "secondary",
+        "displayName": "Rare Bronze",
+        "canonical": "#a07848",
+        "tonalRamp": [
+          "#1e0100",
+          "#391700",
+          "#553100",
+          "#7b5524",
+          "#a07848",
+          "#c69c6b",
+          "#edc290",
+          "#ffe6b3"
+        ]
+      },
+      "metal-olive": {
+        "role": "secondary",
+        "displayName": "Rare Olive",
+        "canonical": "#8a7a3a",
+        "tonalRamp": [
+          "#160700",
+          "#2e1f00",
+          "#483900",
+          "#6d5d1a",
+          "#908040",
+          "#b5a564",
+          "#dbcb89",
+          "#ffefac"
+        ]
+      },
+      "metal-dark-brass": {
+        "role": "secondary",
+        "displayName": "Rare Dark Brass",
+        "canonical": "#6e542c",
+        "tonalRamp": [
+          "#1a0500",
+          "#331c00",
+          "#4e350a",
+          "#735931",
+          "#977b53",
+          "#bca076",
+          "#e3c69b",
+          "#ffe9bd"
+        ]
+      },
+      "ultra-ground": {
+        "role": "secondary",
+        "displayName": "Ultra Ground",
+        "canonical": "#202329",
+        "tonalRamp": [
+          "#090b10",
+          "#1f2228",
+          "#373b41",
+          "#5a5e65",
+          "#7c8088",
+          "#a1a5ac",
+          "#c6cbd3",
+          "#eaeff7"
+        ]
+      },
+      "ultra-inner": {
+        "role": "secondary",
+        "displayName": "Ultra Well",
+        "canonical": "#17191e",
+        "tonalRamp": [
+          "#090b10",
+          "#1f2227",
+          "#383a40",
+          "#5b5d64",
+          "#7d8087",
+          "#a2a4ab",
+          "#c7cad1",
+          "#ebeef6"
+        ]
+      },
+      "ultra-hi": {
+        "role": "secondary",
+        "displayName": "Ultra Steel",
+        "canonical": "#aab4c2",
+        "tonalRamp": [
+          "#050b15",
+          "#1b222d",
+          "#333b47",
+          "#555e6b",
+          "#78818e",
+          "#9ca5b3",
+          "#c1cbda",
+          "#e5effe"
+        ]
+      },
+      "secret-ground": {
+        "role": "secondary",
+        "displayName": "Secret Night",
+        "canonical": "#19151e",
+        "tonalRamp": [
+          "#0d0911",
+          "#241f29",
+          "#3d3842",
+          "#605b66",
+          "#837e89",
+          "#a7a2ae",
+          "#cdc8d5",
+          "#f1ecf9"
+        ]
+      },
+      "secret-inner": {
+        "role": "secondary",
+        "displayName": "Secret Well",
+        "canonical": "#100f15",
+        "tonalRamp": [
+          "#0b0a10",
+          "#222127",
+          "#3a3941",
+          "#5e5c64",
+          "#807f87",
+          "#a4a3ac",
+          "#cac9d2",
+          "#eeedf6"
+        ]
+      },
+      "secret-ink": {
+        "role": "secondary",
+        "displayName": "Secret Ink",
+        "canonical": "#f4efe6",
+        "tonalRamp": [
+          "#0e0b06",
+          "#25211b",
+          "#3e3a33",
+          "#615d55",
+          "#848078",
+          "#a9a49c",
+          "#cfcac1",
+          "#f3eee5"
+        ]
+      },
+      "secret-purple": {
+        "role": "secondary",
+        "displayName": "Secret Purple",
+        "canonical": "#a58bcb",
+        "tonalRamp": [
+          "#14002b",
+          "#2b1147",
+          "#452c63",
+          "#684f8a",
+          "#8b72b0",
+          "#b096d7",
+          "#d7bcff",
+          "#fbe0ff"
+        ]
+      },
+      "secret-blue": {
+        "role": "secondary",
+        "displayName": "Secret Blue",
+        "canonical": "#728ec7",
+        "tonalRamp": [
+          "#000331",
+          "#091d4d",
+          "#21386a",
+          "#435c91",
+          "#647fb7",
+          "#87a4df",
+          "#accaff",
+          "#cfefff"
+        ]
+      },
+      "secret-gold": {
+        "role": "secondary",
+        "displayName": "Secret Gold",
+        "canonical": "#c4a66b",
+        "tonalRamp": [
+          "#1b0400",
+          "#341b00",
+          "#4f3500",
+          "#74591c",
+          "#987c41",
+          "#bea065",
+          "#e5c68a",
+          "#ffeaad"
+        ]
+      },
+      "clay": {
+        "role": "secondary",
+        "displayName": "Uncommon Clay",
+        "canonical": "#c4a48a",
+        "tonalRamp": [
+          "#1a0500",
+          "#331b04",
+          "#4e341d",
+          "#74573f",
+          "#987961",
+          "#bd9e84",
+          "#e4c3a9",
+          "#ffe7cc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Wordmark and stats figures in Space Grotesk."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Inspect movie title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Screen headings and settings pane titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface copy, buttons, and inputs in Manrope."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Catalog count, years, captions, and badges."
+      }
+    },
+    "shadows": [
+      {
+        "name": "contact-edge",
+        "value": "0 1px 0 rgb(0 0 0 / 30%)",
+        "purpose": "Tables, finder, menus, stats, poster notice."
+      },
+      {
+        "name": "card-drop",
+        "value": "blurred black oval under the 2:3 stage, blur(14px + lift)",
+        "purpose": "Rest and hover lift on movie cards."
+      },
+      {
+        "name": "metal-emboss",
+        "value": "inset 1px 1px 0 rgb(255 255 255 / 24%), inset -1px -1px 0 rgb(0 0 0 / 48%)",
+        "purpose": "Rare card frames and random/rate scenes."
+      },
+      {
+        "name": "selected-ring",
+        "value": "0 0 0 2px color-mix(in srgb, #f4efe6 28%, transparent)",
+        "purpose": "Pressed score and rarity keys."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Button press scale."
+      },
+      {
+        "name": "press-scale",
+        "value": "transform 160ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Buttons scale to 0.97 while pressed."
+      },
+      {
+        "name": "control-state",
+        "value": "background 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease",
+        "purpose": "Hover and selection on buttons, tabs, and links."
+      },
+      {
+        "name": "card-tilt-rest",
+        "value": "--tilt-x 0.45s ease, --tilt-y 0.45s ease, --lift 0.45s ease",
+        "purpose": "Card returns to rest after pointer leave."
+      },
+      {
+        "name": "card-arrive",
+        "value": "0.45s ease, opacity and translateY(12px)",
+        "purpose": "Rate-scene card entrance."
+      },
+      {
+        "name": "dialog-fade",
+        "value": "opacity 0.35s ease, transform 0.35s ease",
+        "purpose": "Inspect and settings panels."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "720px"
+      },
+      {
+        "name": "fill-grid",
+        "value": "860px"
+      },
+      {
+        "name": "ui-scale-start",
+        "value": "1800px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Coral fill for the main action on a screen or dialog.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Добавить</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;padding:8px 12px;background:var(--accent,#e7a08f);color:var(--on-accent,#1a120f);font:600 14px/1.25 Manrope,sans-serif;cursor:pointer;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),background 140ms ease,color 140ms ease,opacity 140ms ease}.ds-btn-primary:hover{background:color-mix(in srgb,var(--accent,#e7a08f) 88%,white)}.ds-btn-primary:active{transform:scale(0.97)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}.ds-btn-primary:disabled{opacity:.55;cursor:default}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Hairline secondary action; hover fills coral wash.",
+      "html": "<button class=\"ds-btn-ghost\" type=\"button\">Отмена</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line,#34322c);border-radius:8px;padding:8px 12px;background:transparent;color:var(--ink,#f4efe6);font:600 14px/1.25 Manrope,sans-serif;cursor:pointer;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),background 140ms ease,color 140ms ease}.ds-btn-ghost:hover{background:var(--accent-soft,#3a2a26);color:var(--accent,#e7a08f)}.ds-btn-ghost:active{transform:scale(0.97)}.ds-btn-ghost:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}"
+    },
+    {
+      "name": "Nav Tab",
+      "kind": "nav",
+      "refersTo": "nav-tab-current",
+      "description": "Sidebar section link; current page uses coral wash.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-tab\" href=\"#\">Фильмы</a><a class=\"ds-tab is-current\" href=\"#\" aria-current=\"page\">Оценка</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:4px;width:204px;padding:8px;background:var(--bg,#141311)}.ds-tab{display:flex;align-items:center;border-radius:8px;padding:10px 12px;background:transparent;color:var(--ink,#f4efe6);font:600 14px/1.25 Manrope,sans-serif;text-decoration:none;transition:background 140ms ease,color 140ms ease,transform 160ms cubic-bezier(0.23,1,0.32,1)}.ds-tab:hover{background:color-mix(in srgb,var(--ink,#f4efe6) 6%,transparent)}.ds-tab.is-current,.ds-tab[aria-current=page]{background:var(--accent-soft,#3a2a26);color:var(--accent,#e7a08f)}.ds-tab:active{transform:scale(0.97)}.ds-tab:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}"
+    },
+    {
+      "name": "Finder Field",
+      "kind": "input",
+      "refersTo": "finder-field",
+      "description": "Catalog search and add field.",
+      "html": "<label class=\"ds-finder\"><svg class=\"ds-finder-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"m20 20-3.5-3.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg><input class=\"ds-finder-input\" type=\"text\" placeholder=\"Поиск/Добавить\" /></label>",
+      "css": ".ds-finder{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 8px 0 14px;border:1px solid var(--line,#34322c);border-radius:12px;background:var(--card,#24211d);box-shadow:0 1px 0 rgb(0 0 0 / 30%);color:var(--muted,#b1a89c)}.ds-finder:focus-within{border-color:var(--accent,#e7a08f)}.ds-finder-icon{width:16px;height:16px;flex:none}.ds-finder-input{flex:1;min-width:0;height:48px;border:0;padding:0;background:transparent;color:var(--ink,#f4efe6);font:600 17px/1.3 Manrope,sans-serif}.ds-finder-input:focus{outline:none}"
+    },
+    {
+      "name": "Tag Chip",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Catalog tag and rating chip.",
+      "html": "<span class=\"ds-tags\"><span class=\"ds-tag\">нуар</span><span class=\"ds-tag ds-tag-8\">8/10</span></span>",
+      "css": ".ds-tags{display:flex;flex-wrap:wrap;gap:6px}.ds-tag{display:inline-flex;padding:2px 8px;border-radius:10px;background:var(--accent-soft,#3a2a26);color:var(--accent,#e7a08f);font:700 12px/1.2 Manrope,sans-serif}.ds-tag-8{background:var(--score-soft-8,#303322);color:var(--score-8,#cac684)}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip-set",
+      "description": "List filter; set state uses coral wash.",
+      "html": "<div class=\"ds-filters\"><button class=\"ds-filter\" type=\"button\">Фильтр</button><button class=\"ds-filter is-set\" type=\"button\">Просмотрено</button></div>",
+      "css": ".ds-filters{display:flex;gap:6px}.ds-filter{display:inline-flex;align-items:center;border:1px solid var(--line,#34322c);border-radius:8px;padding:6px 10px;background:transparent;color:var(--ink,#f4efe6);font:600 14px/1.25 Manrope,sans-serif;cursor:pointer;transition:background 140ms ease,color 140ms ease,transform 160ms cubic-bezier(0.23,1,0.32,1)}.ds-filter:hover{background:color-mix(in srgb,var(--ink,#f4efe6) 6%,transparent)}.ds-filter.is-set{background:var(--accent-soft,#3a2a26);color:var(--accent,#e7a08f)}.ds-filter:active{transform:scale(0.97)}.ds-filter:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}"
+    },
+    {
+      "name": "Movie Card",
+      "kind": "card",
+      "refersTo": "movie-card",
+      "description": "Collectible 2:3 catalog card with year, rarity badge, and poster well.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-frame\"><header class=\"ds-card-head\"><p class=\"ds-card-year\">1999</p><p class=\"ds-card-rarity\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\"/></svg><span>Обычная</span></p></header><div class=\"ds-card-art\"><h3>Матрица</h3></div></div></article>",
+      "css": ".ds-card{display:flex;flex-direction:column;width:280px;aspect-ratio:2/3;padding:7px;overflow:clip;border:1px solid #35322c;border-radius:18px;background:#22201c;color:var(--ink,#f4efe6);font-family:Manrope,sans-serif}.ds-card-frame{display:flex;flex:1;flex-direction:column;gap:12px;min-height:0;padding:14px 14px 12px;border:1px solid #3a3730;border-radius:12px}.ds-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.ds-card-year{margin:0;color:var(--muted,#b1a89c);font:500 12px/1.3 Manrope,sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums}.ds-card-rarity{display:inline-flex;align-items:center;gap:6px;margin:0;padding:2px 6px;border:1px solid #3f3c35;border-radius:999px;color:var(--muted,#b1a89c);font:700 11px/1.2 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase}.ds-card-rarity svg{width:10px;height:10px}.ds-card-art{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:72px;padding:22px 16px 20px;border:1px solid #3a3730;border-radius:10px;background:#1a1815;text-align:center}.ds-card-art h3{margin:0;font:600 17px/1.3 Manrope,sans-serif;letter-spacing:.03em}"
+    },
+    {
+      "name": "Score Keys",
+      "kind": "custom",
+      "refersTo": "score-key",
+      "description": "Ten rating keys with caption, selected ring, and clear control.",
+      "html": "<div class=\"ds-rate\"><p class=\"ds-rate-caption\">Оценка</p><div class=\"ds-score-row\"><button class=\"ds-score ds-score-1\" type=\"button\">1</button><button class=\"ds-score ds-score-5\" type=\"button\">5</button><button class=\"ds-score ds-score-8 is-on\" type=\"button\" aria-pressed=\"true\">8</button><button class=\"ds-score ds-score-10\" type=\"button\">10</button></div></div>",
+      "css": ".ds-rate{display:flex;flex-direction:column;gap:6px;width:min(100%,480px);font-family:Manrope,sans-serif}.ds-rate-caption{margin:0;color:var(--muted,#b1a89c);font:400 12px/1.35 Manrope,sans-serif}.ds-score-row{display:flex;gap:4px}.ds-score{flex:1;height:40px;border:2px solid currentColor;border-radius:8px;padding:0;font:600 14px/1 Manrope,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),filter 140ms ease,background 140ms ease}.ds-score-1{background:var(--score-soft-1,#3a2a26);color:var(--score-1,#e7a08f)}.ds-score-5{background:var(--score-soft-5,#3a3220);color:var(--score-5,#e6c27a)}.ds-score-8{background:var(--score-soft-8,#303322);color:var(--score-8,#cac684)}.ds-score-10{background:var(--score-soft-10,#2a3324);color:var(--score-10,#b7c98a)}.ds-score-8.is-on{background:var(--score-8,#cac684);color:var(--score-soft-8,#303322);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink,#f4efe6) 28%,transparent)}.ds-score:hover{filter:brightness(1.06)}.ds-score:active{transform:scale(0.97)}.ds-score:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}"
+    },
+    {
+      "name": "Rarity Keys",
+      "kind": "custom",
+      "refersTo": "rarity-key",
+      "description": "Six rarity marks with the current name always visible.",
+      "html": "<div class=\"ds-rate\"><div class=\"ds-rate-head\"><p class=\"ds-rate-caption\">Редкость</p><p class=\"ds-rarity-current\">Редкая</p></div><div class=\"ds-rarity-row\"><button class=\"ds-rarity is-rare is-on\" type=\"button\" aria-pressed=\"true\" aria-label=\"Редкая\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 4 38.5 25.5 60 32 38.5 38.5 32 60 25.5 38.5 4 32 25.5 25.5Z\" fill=\"currentColor\"/></svg></button><button class=\"ds-rarity is-holo\" type=\"button\" aria-label=\"Голо\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 4 40 24 60 32 40 40 32 60 24 40 4 32 24 24Z\" fill=\"currentColor\"/></svg></button></div></div>",
+      "css": ".ds-rate{display:flex;flex-direction:column;gap:6px;width:min(100%,480px);font-family:Manrope,sans-serif}.ds-rate-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.ds-rate-caption,.ds-rarity-current{margin:0;color:var(--muted,#b1a89c);font:400 12px/1.35 Manrope,sans-serif}.ds-rarity-current{text-align:right}.ds-rarity-row{display:flex;gap:4px}.ds-rarity{flex:1;height:40px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line,#34322c);border-radius:8px;background:var(--card,#24211d);color:var(--muted,#b1a89c);cursor:pointer;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),filter 140ms ease,background 140ms ease}.ds-rarity svg{width:14px;height:14px}.ds-rarity.is-rare{border-color:var(--metal-copper,#b5683d);color:var(--metal-copper,#b5683d)}.ds-rarity.is-holo{border-color:transparent;background:linear-gradient(var(--card,#24211d),var(--card,#24211d)) padding-box,linear-gradient(120deg,var(--foil-1,#c46a45),var(--foil-3,#3f8f8a),var(--foil-4,#7a5ea8),var(--foil-5,#d4a24a)) border-box;color:var(--foil-4,#7a5ea8)}.ds-rarity.is-rare.is-on{background:var(--metal-copper,#b5683d);color:var(--card,#24211d);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink,#f4efe6) 28%,transparent)}.ds-rarity:hover{filter:brightness(1.06)}.ds-rarity:active{transform:scale(0.97)}.ds-rarity:focus-visible{outline:2px solid var(--accent,#e7a08f);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Screening Room",
+    "overview": "Watchlist is a personal movie library that stays in the browser. The shipped interface is a dark, warm cinema: near-black brown grounds, cream ink, a coral accent, and collectible cards whose rarity is carried by clay, metal, foil, steel, and secret-night finishes. The work is operate-mode. Scan the catalog, mark a watch, pick the next film, record a score. Expression lives on the cards and the metal scenes; chrome stays quiet so the list remains the truth of the library.\n\nThe page is locked to a dark scheme. A light system preference does not repaint the shell. Density is compact: 14px body, 8px control radii, 11×14 table cells, and a 232px sidebar. Past 1800px the chrome grows a little (`--ui-scale` up to 1.1) and posters grow more. At 720px the sidebar becomes a top bar, the table becomes stacked rows, and hit targets rise to 44px.\n\nThe Russian copy is part of the surface. Controls name the action (`Поиск/Добавить`, `Список`, `Коллекция`, `Оценка`). Empty states name the gap. The product has no marketing set; this system records only what the shipped UI already uses.",
+    "keyCharacteristics": [
+      "Dark warm cinema grounds with cream ink and a single coral accent",
+      "Manrope for the interface; Space Grotesk only for the wordmark and stats figures",
+      "Collectible 2:3 cards with rarity foils, metal scenes, and a coral-to-olive score ramp",
+      "Compact operate chrome: sidebar, finder, table or poster grid, rating keys",
+      "Dark scheme locked; phone layout at 720px with 44px targets"
+    ],
+    "rules": [
+      {
+        "name": "The Locked Dark Rule",
+        "body": "`color-scheme` stays dark. A light OS scheme does not restyle the shell.",
+        "section": "colors"
+      },
+      {
+        "name": "The Coral Voice Rule",
+        "body": "House coral marks current place, primary action, and focus. Rarity and score colors stay on cards, keys, tags, and stats; they do not become a second chrome accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Material Rarity Rule",
+        "body": "Each rarity keeps its own face, well, edge, and metal. Common is warm charcoal; uncommon is clay; rare is metal; holo is a five-stop foil; ultra is cool steel; secret is purple-night with gold.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Face Rule",
+        "body": "Manrope is the interface. Space Grotesk is reserved for the wordmark and stats figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Scale Rule",
+        "body": "Type sizes multiply by `--ui-scale`, which stays 1 until 1800px and eases toward 1.1.",
+        "section": "typography"
+      },
+      {
+        "name": "The Catalog Column Rule",
+        "body": "The list stays in a capped column; leftover width is gutter, not stretched table.",
+        "section": "layout"
+      },
+      {
+        "name": "The Phone Hit Rule",
+        "body": "Below 720px, primary controls and row actions keep a 44px minimum.",
+        "section": "layout"
+      },
+      {
+        "name": "The Card Lift Rule",
+        "body": "Only the movie card leaves the page plane. Chrome stays on the contact edge.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Scene Metal Rule",
+        "body": "Random and rate plates keep a bronze hairline and inset emboss; steel wash for random, bronze wash for rate.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Nested Card Rule",
+        "body": "An 18px card holds a 12px frame and a 10px well. Do not flatten that nest into a single radius.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Key Stroke Rule",
+        "body": "Rating keys keep a 2px hue stroke; rarity keys keep the rarity metal or foil edge.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep the page on cinema black `#141311` with cream ink `#f4efe6` and dust `#b1a89c` for secondary copy.",
+      "Do use house coral `#e7a08f` for primary actions, current nav, selection, and the 2px focus ring.",
+      "Do set interface type in Manrope and reserve Space Grotesk for the wordmark and stats figures.",
+      "Do keep movie cards at 2:3 with the nested 18 / 12 / 10 radii and the rarity material of that band.",
+      "Do show rating captions, the selected key ring, and the current rarity name together.",
+      "Do put the catalog count on the list heading row in muted 12px / 500.",
+      "Do raise phone targets to 44px and input type to 16px below 720px.",
+      "Do honor `prefers-reduced-motion` by dropping tilt, press scale, reel spin, and card arrive."
+    ],
+    "donts": [
+      "Don't restyle the shell for a light system color scheme.",
+      "Don't use score or rarity colors as general chrome accents.",
+      "Don't set body, table, or button type in Space Grotesk.",
+      "Don't invent a new score hue or rarity metal outside the shipped ramps.",
+      "Don't drop the rarity name from the card badge except in slots narrower than 150px, where the mark remains.",
+      "Don't replace Lucide stroke icons (16px, stroke 2) with a second icon style in chrome.",
+      "Don't stretch the catalog table edge-to-edge; leftover width stays as gutter."
+    ]
+  }
+}
