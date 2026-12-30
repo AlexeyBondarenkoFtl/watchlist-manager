@@ -21,7 +21,7 @@
   /* Laptop widths stay at the current size. Past 1800px the chrome grows a little and posters grow more. */
   --ui-scale: clamp(1, calc(1 + (100vw - 1800px) / 7600px), 1.1);
   --poster-min: clamp(198px, calc(198px + (100vw - 1800px) * 82 / 760), 320px);
-  --poster-card: max(280px, calc(var(--poster-min) * 1.15));
+  --poster-card: max(240px, calc(var(--poster-min) * 1.15));
   --scene-card: max(240px, calc(var(--poster-min) * 240 / 198));
   --reel-max: max(210px, calc(var(--poster-min) * 210 / 198));
   --sidebar-w: calc(232px * var(--ui-scale));

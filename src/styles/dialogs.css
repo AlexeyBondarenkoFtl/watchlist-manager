@@ -29,7 +29,7 @@
 
 .inspect-panel {
   position: relative;
-  width: min(calc(920px + (var(--poster-card) - 280px)), calc(100vw - 32px));
+  width: min(calc(852px + (var(--poster-card) - 240px)), calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   border-radius: 16px;
   color: inherit;
@@ -77,8 +77,8 @@
 .inspect-actions {
   position: absolute;
   z-index: 4;
-  right: 16px;
-  bottom: 16px;
+  right: 14px;
+  bottom: 14px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -153,10 +153,10 @@
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, var(--poster-card)) minmax(0, 1fr);
-  gap: 28px;
+  gap: 20px;
   align-items: start;
   max-height: calc(100dvh - 32px);
-  padding: 16px 16px 64px;
+  padding: 14px 16px 56px;
   overflow: auto;
 }
 
@@ -164,7 +164,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .inspect-slot {
@@ -182,7 +182,7 @@
   position: relative;
   margin: -6px 0 0;
   width: min(var(--poster-card), 100%);
-  min-height: calc(3 * 1.35em);
+  min-height: calc(2 * 1.35em);
   color: color-mix(in srgb, var(--muted) 68%, transparent);
   font-size: var(--text-caption-size);
   font-weight: var(--text-caption-weight);
@@ -248,9 +248,9 @@
 .inspect-copy {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding-top: 36px;
+  padding-top: 28px;
   padding-right: 4px;
   opacity: 0;
   transition: opacity 0.35s ease;
