@@ -60,6 +60,7 @@
   let warnings = $state<string[]>([]);
   let catalogTags = $state<string[]>([]);
   let total = $state(0);
+  let watchedCount = $state(0);
   let filters = $state<ActiveFilter[]>([]);
   let error = $state<string | null>(null);
   let ready = $state(false);
@@ -196,6 +197,7 @@
       warnings = list.warnings;
       catalogTags = plainTags(list.catalog_tags);
       total = list.total;
+      watchedCount = list.watched_count;
       error = null;
       ready = true;
     } catch (caught) {
@@ -206,6 +208,7 @@
       warnings = [];
       catalogTags = [];
       total = 0;
+      watchedCount = 0;
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
       ready = true;
     }
@@ -422,9 +425,25 @@
     patchCollection({ movie: updated });
   }
 
+  function filmCount(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) {
+      return `${count} фильм`;
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return `${count} фильма`;
+    }
+    return `${count} фильмов`;
+  }
+
   function forget(movie: Movie) {
     movies = movies.filter((item) => item.id !== movie.id);
     collectionMovies = collectionMovies.filter((item) => item.id !== movie.id);
+    total = Math.max(0, total - 1);
+    if (movie.watched) {
+      watchedCount = Math.max(0, watchedCount - 1);
+    }
     if (selected?.id === movie.id) {
       selected = null;
       origin = null;
@@ -436,6 +455,9 @@
   async function toggle(movie: Movie, watched: boolean) {
     const previous = movie.watched;
     replace(movie.id, watched);
+    if (previous !== watched) {
+      watchedCount = Math.max(0, watchedCount + (watched ? 1 : -1));
+    }
     patchCollection({ watched: { id: movie.id, watched } });
     try {
       const updated = await api.setWatched(movie.id, watched);
@@ -448,6 +470,9 @@
       error = null;
     } catch (caught) {
       replace(movie.id, previous);
+      if (previous !== watched) {
+        watchedCount = Math.max(0, watchedCount + (previous ? 1 : -1));
+      }
       patchCollection({ watched: { id: movie.id, watched: previous } });
       error = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
@@ -624,7 +649,12 @@
 </script>
 
 <section class="panel" class:collection={view === "collection"} bind:this={panel}>
-  <h2>Список</h2>
+  <div class="list-head">
+    <h2>Фильмы</h2>
+    {#if ready && total > 0}
+      <p class="list-count">{filmCount(total)} · {watchedCount} просмотрено</p>
+    {/if}
+  </div>
   <div class="finder" bind:this={finderRoot}>
     <div class="finder-field">
       <Search class="icon" aria-hidden="true" />
@@ -791,9 +821,7 @@
                   <td class="cell-title">{movie.title}</td>
                   <td class="cell-year">{movie.year ?? "—"}</td>
                   <td class="cell-tags">
-                    {#if movie.tags.length === 0}
-                      —
-                    {:else}
+                    {#if movie.tags.length > 0}
                       <Tags tags={movie.tags} />
                     {/if}
                   </td>

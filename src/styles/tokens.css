@@ -59,6 +59,7 @@
   --score-10: #b7c98a;
   --score-soft-10: #2a3324;
   --shadow: 0 1px 0 rgb(0 0 0 / 30%);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --foil-1: #c46a45;
   --foil-2: #f4efe2;
   --foil-3: #3f8f8a;

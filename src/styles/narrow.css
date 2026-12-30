@@ -399,9 +399,3 @@
     overflow: auto;
   }
 }
-
-@media (max-width: 720px) and (hover: none) {
-  .rarity-current {
-    display: block;
-  }
-}

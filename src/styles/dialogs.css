@@ -153,7 +153,7 @@
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, var(--poster-card)) minmax(0, 1fr);
-  gap: 36px;
+  gap: 28px;
   align-items: start;
   max-height: calc(100dvh - 32px);
   padding: 16px 16px 64px;
@@ -248,9 +248,9 @@
 .inspect-copy {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
-  padding-top: 48px;
+  padding-top: 36px;
   padding-right: 4px;
   opacity: 0;
   transition: opacity 0.35s ease;
