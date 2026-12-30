@@ -344,33 +344,31 @@
     height: 44px;
   }
 
-  .stats-panel {
-    gap: 22px;
+  .stats-metrics {
+    grid-template-columns: 1fr;
   }
 
-  .stats-fraction {
-    font-size: 44px;
+  .stats-metric + .stats-metric {
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 
-  .stats-block {
-    padding-top: 22px;
+  .stats-metric,
+  .stats-card {
+    padding: 16px 14px 14px;
   }
 
-  .stats-hist {
-    gap: 4px;
+  .stats-metric-value {
+    font-size: 28px;
   }
 
-  .stats-hist-plot {
-    height: 112px;
-  }
-
-  .stats-hist-bar {
-    width: min(18px, 100%);
-  }
-
-  .stats-rarity-row {
-    grid-template-columns: minmax(0, 1fr) 1.8em 2.8em;
+  .stats-score {
+    grid-template-columns: 48px minmax(0, 1fr) 1.8em 2.8em;
     gap: 8px;
+  }
+
+  .stats-rarity {
+    grid-template-columns: 96px minmax(0, 1fr) 1.8em 2.8em;
   }
 
   .rate-scene {

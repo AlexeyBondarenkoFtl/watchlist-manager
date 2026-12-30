@@ -846,13 +846,16 @@
 .stats-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
 }
 
 .stats-metric,
 .stats-card {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--card);
   box-shadow: var(--shadow);
 }
@@ -860,8 +863,16 @@
 .stats-metric {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 18px 16px 16px;
+  gap: 6px;
+  padding: 16px 18px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.stats-metric + .stats-metric {
+  border-left: 1px solid var(--line);
 }
 
 .stats-metric-label,
@@ -885,7 +896,7 @@
 }
 
 .stats-metric-value {
-  font-size: calc(32px * var(--ui-scale));
+  font-size: calc(28px * var(--ui-scale));
 }
 
 .stats-metric-value.is-watched {
@@ -896,7 +907,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px 18px 16px;
+  padding: 16px 18px 14px;
 }
 
 .stats-card-head {
@@ -914,8 +925,8 @@
 }
 
 .stats-progress-value {
-  color: var(--accent);
-  font-size: calc(22px * var(--ui-scale));
+  color: var(--ink);
+  font-size: calc(17px * var(--ui-scale));
 }
 
 .stats-progress,
@@ -926,7 +937,7 @@
 }
 
 .stats-progress {
-  height: 12px;
+  height: 8px;
 }
 
 .stats-progress-fill,
@@ -962,7 +973,7 @@
 }
 
 .stats-score-track {
-  height: 10px;
+  height: 8px;
 }
 
 .stats-score-fill.rating-1 {
