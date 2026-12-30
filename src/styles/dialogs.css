@@ -891,8 +891,14 @@
   .inspect-box,
   .card-dialog::backdrop,
   .settings-panel,
-  .settings-dialog::backdrop {
+  .settings-dialog::backdrop,
+  .settings-pane-body,
+  .settings-nav,
+  .settings-pane,
+  .integration-form,
+  .integration-confirm {
     transition: none;
+    animation: none;
   }
 
   .card-tilt {
@@ -948,6 +954,14 @@
 .banner {
   margin: 0;
   color: var(--accent);
+}
+
+.banner.is-error {
+  color: #e15d52;
+}
+
+.banner.is-warn {
+  color: var(--warn);
 }
 
 .status {
@@ -1062,7 +1076,7 @@
 
 .settings-dialog::backdrop {
   background: rgb(20 16 12 / 0%);
-  transition: background 0.35s ease;
+  transition: background 200ms var(--ease-out);
 }
 
 .settings-dialog.is-open::backdrop {
@@ -1072,7 +1086,7 @@
 .settings-panel {
   display: flex;
   flex-direction: column;
-  width: min(1140px, calc(100vw - 48px));
+  width: min(960px, calc(100vw - 48px));
   height: min(780px, calc(100dvh - 48px));
   overflow: hidden;
   border: 1px solid var(--line);
@@ -1082,8 +1096,8 @@
   opacity: 0;
   transform: scale(0.98);
   transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
 }
 
 .settings-dialog.is-open .settings-panel {
@@ -1163,11 +1177,28 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 14px;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 24px 28px 32px;
+}
+
+.settings-pane-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  animation: settings-pane-in 160ms var(--ease-out);
+}
+
+@keyframes settings-pane-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .settings-pane h3 {
@@ -1302,7 +1333,7 @@
 
 .export-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   align-items: stretch;
   gap: 8px;
   width: 100%;
@@ -1316,6 +1347,20 @@
 
 .library-block .settings-actions {
   width: min(100%, 320px);
+}
+
+.library-block > .primary,
+.library-block > .ghost,
+.sync-connect {
+  align-self: flex-start;
+}
+
+.wipe-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-caption-size);
 }
 
 .import-prompt-row {
@@ -1427,7 +1472,7 @@
 
 .import-wizard .picker-actions button {
   justify-content: center;
-  width: 7.5rem;
+  min-width: 7.5rem;
 }
 
 .import-wizard-head {
@@ -1661,6 +1706,11 @@
 
 .integration-actions {
   flex: none;
+}
+
+.integration-form,
+.integration-confirm {
+  animation: settings-pane-in 160ms var(--ease-out);
 }
 
 .integration-form {

@@ -280,9 +280,22 @@ option {
 }
 
 .ghost,
-.primary {
+.primary,
+.danger {
   border-radius: 8px;
   padding: 8px 12px;
+}
+
+.danger {
+  border: 0;
+  background: #6d2c28;
+  color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .danger:hover:not(:disabled) {
+    background: #e15d52;
+  }
 }
 
 .icon-button {
