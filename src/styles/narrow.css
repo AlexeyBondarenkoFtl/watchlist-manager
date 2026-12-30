@@ -16,6 +16,12 @@
     padding-left: calc(18px + env(safe-area-inset-left));
   }
 
+  .settings-back,
+  .settings-close {
+    width: 44px;
+    height: 44px;
+  }
+
   .settings-nav {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
@@ -26,12 +32,33 @@
 
   .settings-body {
     grid-template-columns: 1fr;
+    overflow: hidden;
   }
 
   /* The list and the open section take turns; a side column does not fit. */
-  .settings-dialog.is-pane .settings-nav,
-  .settings-dialog:not(.is-pane) .settings-pane {
-    display: none;
+  .settings-nav,
+  .settings-pane {
+    grid-area: 1 / 1;
+    transition:
+      transform 200ms var(--ease-out),
+      opacity 200ms var(--ease-out),
+      visibility 0s linear 200ms;
+  }
+
+  .settings-dialog:not(.is-pane) .settings-pane,
+  .settings-dialog.is-pane .settings-nav {
+    transform: translateX(16px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .settings-dialog.is-pane .settings-pane {
+    transform: none;
+  }
+
+  .settings-dialog.is-pane .settings-nav {
+    transform: translateX(-16px);
   }
 
   .settings-dialog.is-pane .settings-back {
@@ -43,6 +70,9 @@
   }
 
   .settings-actions button,
+  .library-block > .primary,
+  .library-block > .ghost,
+  .sync-connect,
   .export-row button,
   .library-block > .ghost,
   .import-prompt-row .ghost,
@@ -107,7 +137,7 @@
   }
 
   .import-wizard .picker-actions button {
-    width: 7.5rem;
+    min-width: 7.5rem;
     min-height: 44px;
   }
 
@@ -318,6 +348,11 @@
     grid-template-columns: 1fr;
   }
 
+  .stats-metric + .stats-metric {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
   .stats-metric,
   .stats-card {
     padding: 16px 14px 14px;
@@ -400,8 +435,10 @@
   }
 }
 
-@media (max-width: 720px) and (hover: none) {
-  .rarity-current {
-    display: block;
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .settings-nav,
+  .settings-pane {
+    transition: none;
+    transform: none;
   }
 }

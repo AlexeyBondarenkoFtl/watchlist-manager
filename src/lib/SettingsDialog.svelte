@@ -100,6 +100,7 @@
   let libraryNotice = $state<string | null>(null);
   let wiping = $state(false);
   let wipeWord = $state("");
+  let movieCount = $state<number | null>(null);
   let dropbox = $state<DropboxLink>({
     link: "off",
     choicePending: false,
@@ -130,6 +131,27 @@
     }
   }
 
+  async function loadMovieCount() {
+    try {
+      const list = await api.listMovies("title", true);
+      movieCount = list.total;
+    } catch {
+      movieCount = null;
+    }
+  }
+
+  function moviesCopy(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) {
+      return `${count} фильм`;
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return `${count} фильма`;
+    }
+    return `${count} фильмов`;
+  }
+
   $effect(() => {
     const query = window.matchMedia("(max-width: 720px)");
     const apply = () => {
@@ -150,6 +172,7 @@
       const token = ++motion;
       closing = false;
       void loadDropbox();
+      void loadMovieCount();
       if (!node.open) {
         const reduced = reducedMotion();
         shown = reduced;
@@ -253,7 +276,7 @@
         stop();
       };
       panelNode.addEventListener("transitionend", onEnd);
-      const timer = window.setTimeout(stop, 500);
+      const timer = window.setTimeout(stop, 280);
     });
   }
 
@@ -278,7 +301,8 @@
   }
 
   function back() {
-    onleave();
+    // History still holds the section from the previous pane. Swap keeps this section on the list.
+    onswap({ kind: "settings", section, pane: false });
   }
 
   function cancel(event: Event) {
@@ -291,6 +315,9 @@
   }
 
   function outside(event: MouseEvent) {
+    if (wipeOpen || wizardOpen) {
+      return;
+    }
     const surface = panel;
     if (!(event.target instanceof Node) || surface === null) {
       return;
@@ -348,7 +375,7 @@
         bind:this={backButton}
         class="ghost icon-button settings-back"
         type="button"
-        aria-label="Настройки"
+        aria-label="К разделам"
         onclick={back}
       >
         <ChevronLeft class="icon" aria-hidden="true" />
@@ -364,7 +391,12 @@
       </button>
     </header>
     <div class="settings-body">
-      <nav class="settings-nav" aria-label="Разделы настроек" bind:this={nav}>
+      <nav
+        class="settings-nav"
+        aria-label="Разделы настроек"
+        bind:this={nav}
+        inert={narrow && showPane ? true : undefined}
+      >
         {#each sections as item (item.id)}
           {@const Icon = item.icon}
           <button
@@ -377,7 +409,13 @@
           </button>
         {/each}
       </nav>
-      <div class="settings-pane" id="settings-pane">
+      <div
+        class="settings-pane"
+        id="settings-pane"
+        inert={narrow && !showPane ? true : undefined}
+      >
+        {#key section}
+        <div class="settings-pane-body">
         {#if section === "integrations"}
           <IntegrationsPane
             {open}
@@ -410,8 +448,17 @@
             {onlibrary}
           />
         {:else if section === "library"}
-          <LibraryPane {importing} {filling} {wiping} bind:libraryNotice {onplace} />
+          <LibraryPane
+            {importing}
+            {filling}
+            {wiping}
+            dropboxOn={dropbox.link === "on"}
+            bind:libraryNotice
+            {onplace}
+          />
         {/if}
+        </div>
+        {/key}
       </div>
     </div>
   </div>
@@ -446,18 +493,28 @@
       void wipeLibrary();
     }}
   >
-    <h2 id="wipe-title">Вы уверены?</h2>
-    <p class="source-path">Введите «уверен», чтобы стереть все фильмы.</p>
-    <input
-      bind:this={wipeInput}
-      bind:value={wipeWord}
-      type="text"
-      autocomplete="off"
-      aria-label="Подтверждение удаления"
-    />
+    <h2 id="wipe-title">Стереть все фильмы?</h2>
+    <p class="source-path">
+      {#if movieCount !== null}
+        Сейчас в библиотеке {moviesCopy(movieCount)}.
+      {/if}
+      Назад пути не будет.
+      {#if dropbox.link === "on"}
+        Копия в облаке тоже будет стёрта.
+      {/if}
+    </p>
+    <label class="wipe-label">
+      <span>Введите «уверен»</span>
+      <input
+        bind:this={wipeInput}
+        bind:value={wipeWord}
+        type="text"
+        autocomplete="off"
+      />
+    </label>
     <div class="picker-actions">
-      <button class="ghost" type="button" disabled={wiping} onclick={dismissWipe}>Нет</button>
-      <button class="primary" type="submit" disabled={wiping || wipeWord.trim() !== "уверен"}>Да</button>
+      <button class="ghost" type="button" disabled={wiping} onclick={dismissWipe}>Отмена</button>
+      <button class="danger" type="submit" disabled={wiping || wipeWord.trim() !== "уверен"}>Стереть</button>
     </div>
   </form>
 </dialog>

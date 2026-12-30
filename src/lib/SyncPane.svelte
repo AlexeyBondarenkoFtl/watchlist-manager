@@ -9,6 +9,7 @@
     type LibraryChoice,
   } from "$lib/api";
   import { messageFor } from "$lib/messages";
+  import { syncStatusCopy } from "$lib/syncCopy";
 
   let {
     dropbox = $bindable(),
@@ -27,6 +28,9 @@
     alternativePosters: boolean;
     onlibrary: () => void;
   } = $props();
+
+  let confirmDisconnect = $state(false);
+  const status = $derived(syncStatusCopy(dropbox));
 
   async function loadDropbox() {
     try {
@@ -59,6 +63,7 @@
     dropboxError = null;
     try {
       await api.disconnectDropbox();
+      confirmDisconnect = false;
       await loadDropbox();
       onlibrary();
     } catch (caught) {
@@ -161,17 +166,35 @@
 </script>
 
 <div class="kinopoisk-heading">
-  <h3>Dropbox</h3>
+  <h3>Синхронизация</h3>
   <span role="status" class:is-on={dropbox.link === "on"}>
-    {dropbox.link === "on" ? "Подключено" : "Не подключено"}
+    {dropbox.link === "on" ? status.title : "Не подключено"}
   </span>
 </div>
+{#if dropbox.link === "on" && status.detail}
+  <p class="source-path">{status.detail}</p>
+{/if}
 {#if dropbox.link === "off"}
-  <button class="primary" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
+  <p class="source-path">
+    Без Dropbox библиотека остаётся в этом браузере. Подключение нужно только чтобы открыть тот же список на другом устройстве.
+  </p>
+  <button class="primary sync-connect" type="button" disabled={dropboxBusy} onclick={() => void connectDropbox()}>
     Подключить Dropbox
   </button>
+{:else if confirmDisconnect}
+  <div class="integration-confirm" role="alertdialog" aria-labelledby="dropbox-off-title">
+    <p id="dropbox-off-title">
+      Список останется в этом браузере. Синхронизация с Dropbox остановится, пока вы снова его не подключите.
+    </p>
+    <div class="integration-confirm-actions">
+      <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => (confirmDisconnect = false)}>Отмена</button>
+      <button class="danger" type="button" disabled={dropboxBusy} onclick={() => void disconnectDropbox()}>
+        Отключить
+      </button>
+    </div>
+  </div>
 {:else}
-  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => void disconnectDropbox()}>
+  <button class="ghost" type="button" disabled={dropboxBusy} onclick={() => (confirmDisconnect = true)}>
     Отключить Dropbox
   </button>
 {/if}

@@ -60,11 +60,31 @@
   gap: 18px;
 }
 
+.rate-panel {
+  gap: 12px;
+}
+
 h2 {
   margin: 0;
   font-size: var(--text-section-size);
   font-weight: var(--text-section-weight);
   line-height: 1.25;
+}
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.list-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: 1.35;
 }
 
 .muted,
@@ -161,12 +181,22 @@ tbody tr {
   cursor: pointer;
 }
 
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+}
+
 tr:last-child td {
   border-bottom: 0;
 }
 
-tr.is-picked td {
+tr.is-picked td,
+tr.is-picked:hover td {
   background: var(--accent-soft);
+}
+
+.cell-year {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 th button {
@@ -392,6 +422,17 @@ input[type="checkbox"]:focus-visible {
 .filter-add[aria-expanded="true"] {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filter-add:hover {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+
+  .filter-add[aria-expanded="true"]:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 
 .filter-chip {

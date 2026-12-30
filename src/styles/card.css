@@ -851,8 +851,17 @@
   background: transparent;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .sorts button:hover,
+  .view-modes button:hover {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+}
+
 .sorts button[aria-pressed="true"],
-.view-modes button[aria-pressed="true"] {
+.view-modes button[aria-pressed="true"],
+.sorts button[aria-pressed="true"]:hover,
+.view-modes button[aria-pressed="true"]:hover {
   background: var(--accent-soft);
   color: var(--accent);
 }

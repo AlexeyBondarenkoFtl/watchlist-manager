@@ -25,7 +25,7 @@
     {
       id: "list",
       kind: "list",
-      label: "Список в одном md файле",
+      label: "Список в одном .md файле",
       hint: "Один Markdown-файл со списком. Можно вставить текст.",
       sample: `# Фильмы
 
@@ -38,7 +38,7 @@
     {
       id: "folder",
       kind: "folder",
-      label: "Папка с md файлами",
+      label: "Папка с .md файлами",
       hint: "Каждый фильм — отдельный Markdown с шапкой YAML.",
       sample: `---
 title: Дюна
@@ -98,6 +98,7 @@ tags:
   let error = $state<string | null>(null);
   let parsing = $state(false);
   let applying = $state(false);
+  let movieCount = $state<number | null>(null);
 
   const chosen = $derived(formats.find((item) => item.id === format) ?? null);
   const kind = $derived(chosen?.kind ?? null);
@@ -120,6 +121,7 @@ tags:
     }
     if (showing && !node.open) {
       reset();
+      void loadMovieCount();
       node.showModal();
       return;
     }
@@ -138,6 +140,27 @@ tags:
     parsing = false;
     applying = false;
     busy = false;
+  }
+
+  async function loadMovieCount() {
+    try {
+      const list = await api.listMovies("title", true);
+      movieCount = list.total;
+    } catch {
+      movieCount = null;
+    }
+  }
+
+  function moviesCopy(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) {
+      return `${count} фильм`;
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return `${count} фильма`;
+    }
+    return `${count} фильмов`;
   }
 
   function cancel(event: Event) {
@@ -291,6 +314,7 @@ tags:
     </header>
 
     {#if step === 1}
+      <p class="banner is-warn" role="status">Текущая библиотека будет заменена.</p>
       <p class="source-path">В каком виде у вас хранятся фильмы?</p>
       <div class="format-choices">
         {#each formats as item (item.id)}
@@ -361,7 +385,12 @@ tags:
         {#if preview.imported === 0}
           <p class="banner">Нет фильмов, которые можно записать. Библиотека не изменится.</p>
         {:else}
-          <p class="source-path">По кнопке «Готово» библиотека заменится этими фильмами.</p>
+          <p class="source-path">
+            {#if movieCount !== null}
+              Сейчас в библиотеке {moviesCopy(movieCount)}.
+            {/if}
+            После замены будет {moviesCopy(preview.imported)}.
+          </p>
         {/if}
       {/if}
     {/if}
@@ -385,7 +414,7 @@ tags:
           disabled={parsing || applying || preview === null || preview.imported === 0}
           onclick={() => void finish()}
         >
-          Готово
+          Заменить библиотеку
         </button>
       {/if}
     </div>

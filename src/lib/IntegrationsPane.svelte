@@ -65,6 +65,7 @@
   let kinopoiskForm = $state(false);
   let fanartForm = $state(false);
   let confirmKinopoiskOff = $state(false);
+  let confirmFanartOff = $state(false);
   let movieTotal = $state(0);
   let dataFilled = $state<number | null>(null);
   let dataPending = $state(0);
@@ -153,6 +154,7 @@
       fanart = { status: key === null ? "off" : "connected", alternativePosters };
       fanartKey = "";
       fanartForm = false;
+      confirmFanartOff = false;
     } catch (caught) {
       fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
@@ -224,6 +226,7 @@
       kinopoiskForm = false;
       fanartForm = false;
       confirmKinopoiskOff = false;
+      confirmFanartOff = false;
     }
   });
 </script>
@@ -313,7 +316,7 @@
         </p>
         <div class="integration-confirm-actions">
           <button class="ghost" type="button" disabled={busy} onclick={() => (confirmKinopoiskOff = false)}>Отмена</button>
-          <button class="primary" type="button" disabled={busy} onclick={() => void saveKey(null)}>Отключить</button>
+          <button class="danger" type="button" disabled={busy} onclick={() => void saveKey(null)}>Отключить</button>
         </div>
       </div>
     {/if}
@@ -393,11 +396,22 @@
           Отмена
         </button>
         {#if fanart.status !== "off"}
-          <button class="ghost" type="button" disabled={busy} onclick={() => void saveFanart(null)}>
+          <button class="ghost" type="button" disabled={busy} onclick={() => (confirmFanartOff = true)}>
             Удалить ключ
           </button>
         {/if}
       </form>
+    {/if}
+    {#if confirmFanartOff}
+      <div class="integration-confirm" role="alertdialog" aria-labelledby="fanart-off-title">
+        <p id="fanart-off-title">
+          Ключ Fanart.tv будет удалён. Уже загруженные альтернативные обложки останутся.
+        </p>
+        <div class="integration-confirm-actions">
+          <button class="ghost" type="button" disabled={busy} onclick={() => (confirmFanartOff = false)}>Отмена</button>
+          <button class="danger" type="button" disabled={busy} onclick={() => void saveFanart(null)}>Удалить ключ</button>
+        </div>
+      </div>
     {/if}
     {#if fanartReady}
       <label class="fanart-toggle">
