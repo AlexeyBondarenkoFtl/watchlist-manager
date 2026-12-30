@@ -40,6 +40,7 @@
     writeState,
     type Overlay,
     type Place,
+    type SettingsSection,
     type Stamp,
     type Tab,
   } from "$lib/place";
@@ -74,7 +75,7 @@
   let generation = $state(0);
   let posterRevision = $state(0);
   let settingsOpen = $state(false);
-  let settingsSection = $state<"library" | "sync" | "integrations">("library");
+  let settingsSection = $state<SettingsSection>("library");
   let settingsPane = $state(false);
   let kinopoisk = $state<KinopoiskStatus>("off");
   let kinopoiskError = $state<string | null>(null);
@@ -197,8 +198,30 @@
     }
   }
 
-  function openSettings(section: "library" | "sync" | "integrations" = "library", pane = false) {
+  function openSettings(section: SettingsSection = rememberedSettingsSection(), pane = false) {
+    rememberSettingsSection(section);
     go({ tab: place.tab, overlay: { kind: "settings", section, pane } });
+  }
+
+  // sessionStorage lasts for this tab only; a new visit starts on Library again.
+  function rememberedSettingsSection(): SettingsSection {
+    try {
+      const held = sessionStorage.getItem("watchlist.settings.section");
+      if (held === "library" || held === "sync" || held === "integrations") {
+        return held;
+      }
+    } catch {
+      return "library";
+    }
+    return "library";
+  }
+
+  function rememberSettingsSection(section: SettingsSection) {
+    try {
+      sessionStorage.setItem("watchlist.settings.section", section);
+    } catch {
+      // Private mode can refuse sessionStorage; the dialog still opens.
+    }
   }
 
   async function refreshKinopoisk() {
@@ -343,6 +366,7 @@
       settingsSection = overlay.section;
       settingsPane = overlay.pane;
       settingsOpen = true;
+      rememberSettingsSection(overlay.section);
       return;
     }
     if (overlay?.kind === "import" || overlay?.kind === "wipe") {
