@@ -1,6 +1,8 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import FaceSlightlySmiling from "@lucide/svelte/icons/face-slightly-smiling";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -24,19 +26,25 @@
   let {
     movie,
     origin,
+    prev = null,
+    next = null,
     onclose,
     onwatched,
     onrevised,
     ondeleted,
     onrate,
+    onstep,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
+    prev?: Movie | null;
+    next?: Movie | null;
     onclose: () => void;
     onwatched: (movie: Movie, watched: boolean) => void;
     onrevised: (movie: Movie) => void;
     ondeleted: (movie: Movie) => void;
     onrate?: (movie: Movie) => void;
+    onstep?: (movie: Movie) => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -76,9 +84,25 @@
   let holdToken = 0;
   let holdTimer = 0;
   let pressOutside = false;
+  let stepping = $state(false);
+  let stepX = $state(0);
+  let stepFade = $state(false);
+  let stepCut = $state(false);
+  let neighborLock = $state(false);
+  let lockedPrev = $state<Movie | null>(null);
+  let lockedNext = $state<Movie | null>(null);
+  let pendingStep: { id: string; direction: 1 | -1 } | null = null;
+  let stepPrev = $state<HTMLButtonElement | null>(null);
+  let stepNext = $state<HTMLButtonElement | null>(null);
+  let focusSink = $state<HTMLDivElement | null>(null);
+  const stepPrevMovie = $derived(neighborLock ? lockedPrev : prev);
+  const stepNextMovie = $derived(neighborLock ? lockedNext : next);
+  const hasStep = $derived(stepPrevMovie !== null || stepNextMovie !== null);
 
   // The fill and the delete share this one second.
   const holdMs = 1000;
+  const stepMs = 280;
+  const stepShift = 64;
 
   const parsedYear = $derived(readYear(year));
   const posters = getPosters();
@@ -92,7 +116,10 @@
   });
 
   $effect(() => {
-    if (movie) {
+    if (!movie) {
+      return;
+    }
+    if (!held || held.id === movie.id) {
       held = movie;
     }
   });
@@ -152,7 +179,7 @@
       return;
     }
     const follow = () => {
-      if (moving || closing) {
+      if (moving || closing || stepping) {
         return;
       }
       fitDialogView(surface);
@@ -166,6 +193,15 @@
       stopView();
       clearDialogView(surface);
     };
+  });
+
+  $effect(() => {
+    if (!opened || !dialog?.open) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => onDialogKey(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   });
 
   $effect(() => {
@@ -185,8 +221,8 @@
         opened = false;
         settled = false;
         moving = false;
-        for (const source of document.querySelectorAll(".is-source")) {
-          source.classList.remove("is-source");
+        for (const source of document.querySelectorAll(".is-source, .is-source-cut")) {
+          source.classList.remove("is-source", "is-source-cut");
         }
       }
       return;
@@ -194,6 +230,12 @@
     if (!node.open) {
       dismiss = false;
       void runOpen(next);
+      return;
+    }
+    if (held && next.id !== held.id && !stepping && !closing) {
+      const direction = pendingStep?.id === next.id ? pendingStep.direction : 1;
+      pendingStep = null;
+      void runStep(next, direction);
     }
   });
 
@@ -229,6 +271,10 @@
       return;
     }
     dialog.showModal();
+    holdDialogFocus();
+    if (flight) {
+      flight.style.visibility = "";
+    }
     from?.classList.add("is-source");
     if (token !== motion || movie?.id !== next.id) {
       if (dialog.open) {
@@ -256,6 +302,7 @@
       }
       opened = true;
       settled = true;
+      holdDialogFocus();
       return;
     }
     await paint();
@@ -266,6 +313,7 @@
     if (!box || box.width === 0 || box.height === 0) {
       opened = true;
       settled = true;
+      holdDialogFocus();
       return;
     }
     const source = faceBox(from, false);
@@ -288,11 +336,12 @@
     }
     moving = false;
     settled = true;
+    holdDialogFocus();
   }
 
   async function runClose(notify = true) {
     const node = dialog;
-    if (!node || !node.open || closing) {
+    if (!node || !node.open || closing || stepping) {
       return;
     }
     closing = true;
@@ -335,16 +384,169 @@
     }
   }
 
+  function markSource(node: HTMLElement | null): void {
+    for (const source of document.querySelectorAll(".is-source, .is-source-cut")) {
+      source.classList.remove("is-source", "is-source-cut");
+    }
+    node?.classList.add("is-source");
+  }
+
+  function stepWait(): Promise<void> {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, stepMs);
+    });
+  }
+
+  function flightTransform(): string {
+    if (stepX === 0) {
+      return transform;
+    }
+    const slide = `translateX(${stepX}px)`;
+    return transform === "none" ? slide : `${transform} ${slide}`;
+  }
+
+  function holdDialogFocus(): void {
+    // The dialog fills the window, so its focus ring reads as a frame around the page.
+    (focusSink ?? dialog)?.focus({ preventScroll: true });
+  }
+
+  function dropCardFocus(): void {
+    // close() returns focus to the opener. Escape is keyboard, so the card keeps a ring.
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) {
+      return;
+    }
+    const card = active.closest(".card-open");
+    if (card instanceof HTMLElement) {
+      card.blur();
+    }
+  }
+
+  function onDialogFocusIn(event: FocusEvent): void {
+    if (event.target === dialog) {
+      holdDialogFocus();
+    }
+  }
+
+  function placeSlot(): void {
+    const box = slot?.getBoundingClientRect();
+    if (box) {
+      place(box);
+    }
+  }
+
+  function clearStepMotion(): void {
+    stepping = false;
+    stepX = 0;
+    stepFade = false;
+    stepCut = false;
+    neighborLock = false;
+  }
+
+  async function runStep(nextMovie: Movie, direction: 1 | -1) {
+    const node = dialog;
+    if (!node?.open || stepping || closing) {
+      return;
+    }
+    const token = ++motion;
+    stepping = true;
+    settled = false;
+    const reduced = reducedMotion();
+    // Parent already pointed origin at the next card, so the grid can crossfade with the exit.
+    markSource(origin);
+    if (!reduced) {
+      stepFade = true;
+      stepX = direction === 1 ? -stepShift : stepShift;
+      await stepWait();
+      if (token !== motion) {
+        clearStepMotion();
+        return;
+      }
+    }
+    if (flipped) {
+      turns += 1;
+      flipped = false;
+    }
+    // Jump without a transition so the slot is measured at rest, not mid-slide.
+    // Stay faded until the incoming offset is set, otherwise the new card flashes in place.
+    stepCut = true;
+    stepX = 0;
+    stepFade = !reduced;
+    held = nextMovie;
+    seenId = nextMovie.id;
+    fieldError = null;
+    editingTitle = false;
+    editingYear = false;
+    neighborLock = false;
+    await tick();
+    if (token !== motion || !dialog?.open) {
+      clearStepMotion();
+      return;
+    }
+    placeSlot();
+    transform = "none";
+    if (reduced) {
+      clearStepMotion();
+      settled = true;
+      opened = true;
+      holdDialogFocus();
+      return;
+    }
+    stepFade = true;
+    stepX = direction === 1 ? stepShift : -stepShift;
+    await paint();
+    if (token !== motion) {
+      clearStepMotion();
+      return;
+    }
+    stepCut = false;
+    await paint();
+    if (token !== motion) {
+      clearStepMotion();
+      return;
+    }
+    stepX = 0;
+    stepFade = false;
+    await stepWait();
+    if (token !== motion) {
+      clearStepMotion();
+      return;
+    }
+    placeSlot();
+    stepping = false;
+    settled = true;
+    opened = true;
+    holdDialogFocus();
+    if (movie && movie.id !== nextMovie.id) {
+      const direction = pendingStep?.id === movie.id ? pendingStep.direction : 1;
+      pendingStep = null;
+      void runStep(movie, direction);
+    }
+  }
+
   function finish(node: HTMLDialogElement, notify = true): void {
     // The grid card is hidden for the whole flight. Clear every source: the
     // prop can already point at a later card if the list rendered again.
     const closedId = held?.id;
+    // Hide the flying card before the grid card returns, and skip the fade so
+    // the cell is never empty and the two cards never sit on top of each other.
+    if (flight) {
+      flight.style.visibility = "hidden";
+    }
     for (const source of document.querySelectorAll(".is-source")) {
+      source.classList.add("is-source-cut");
       source.classList.remove("is-source");
     }
     if (node.open) {
       node.close();
     }
+    dropCardFocus();
+    requestAnimationFrame(() => {
+      for (const source of document.querySelectorAll(".is-source-cut")) {
+        source.classList.remove("is-source-cut");
+      }
+      dropCardFocus();
+    });
     moving = false;
     settled = false;
     gone = false;
@@ -358,6 +560,12 @@
     releaseHold();
     removing = false;
     closing = false;
+    stepping = false;
+    stepX = 0;
+    stepFade = false;
+    stepCut = false;
+    neighborLock = false;
+    pendingStep = null;
     if (notify) {
       onclose();
     }
@@ -387,6 +595,15 @@
         return true;
       }
     }
+    for (const button of [stepPrev, stepNext]) {
+      if (!button || button.disabled) {
+        continue;
+      }
+      const box = button.getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return true;
+      }
+    }
     return false;
   }
 
@@ -411,6 +628,50 @@
 
   function onDialogPointerCancel() {
     pressOutside = false;
+  }
+
+  function tagListOpen(): boolean {
+    return dialog?.querySelector("#inspect-tag-list") != null;
+  }
+
+  function typingTarget(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && target.closest("input, textarea, [contenteditable='true']") !== null;
+  }
+
+  function requestStep(direction: 1 | -1) {
+    if (!onstep || stepping || closing || removing || !settled) {
+      return;
+    }
+    if (editingTitle || editingYear) {
+      return;
+    }
+    const target = direction === 1 ? next : prev;
+    if (!target) {
+      return;
+    }
+    lockedPrev = prev;
+    lockedNext = next;
+    neighborLock = true;
+    pendingStep = { id: target.id, direction };
+    onstep(target);
+  }
+
+  function onDialogKey(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+      return;
+    }
+    if (event.repeat || editingTitle || editingYear || tagListOpen() || typingTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    holdDialogFocus();
+    if (event.key === "ArrowLeft" && prev) {
+      requestStep(-1);
+      return;
+    }
+    if (event.key === "ArrowRight" && next) {
+      requestStep(1);
+    }
   }
 
   // Each turn adds half a rotation, so the way back keeps turning the same way.
@@ -750,6 +1011,8 @@
   bind:this={dialog}
   class="card-dialog"
   class:is-open={opened}
+  class:has-step={hasStep}
+  tabindex="-1"
   aria-label={held?.title ?? "Карточка"}
   oncancel={(event) => {
     event.preventDefault();
@@ -766,9 +1029,34 @@
   onpointerdown={onDialogPointerDown}
   onpointerup={onDialogPointerUp}
   onpointercancel={onDialogPointerCancel}
+  onfocusin={onDialogFocusIn}
 >
   {#if held}
-    <div class="inspect-panel" bind:this={panel}>
+    <div class="inspect-focus" tabindex="-1" bind:this={focusSink}></div>
+    <div
+      class="inspect-frame"
+      class:is-stepping={stepping && !reducedMotion()}
+      class:is-step-cut={stepCut}
+      style:transform={stepX === 0 ? undefined : `translateX(${stepX}px)`}
+      style:opacity={stepFade ? 0 : undefined}
+    >
+    {#if hasStep}
+      <button
+        bind:this={stepPrev}
+        class="inspect-step inspect-step-prev"
+        class:is-away={stepPrevMovie === null}
+        type="button"
+        aria-label="Предыдущий фильм"
+        disabled={stepPrevMovie === null}
+        onclick={() => requestStep(-1)}
+      >
+        <ChevronLeft class="icon" aria-hidden="true" />
+      </button>
+    {/if}
+    <div
+      class="inspect-panel"
+      bind:this={panel}
+    >
       <button
         class="ghost icon-button inspect-close"
         type="button"
@@ -971,16 +1259,33 @@
         </div>
       </div>
     </div>
+    {#if hasStep}
+      <button
+        bind:this={stepNext}
+        class="inspect-step inspect-step-next"
+        class:is-away={stepNextMovie === null}
+        type="button"
+        aria-label="Следующий фильм"
+        disabled={stepNextMovie === null}
+        onclick={() => requestStep(1)}
+      >
+        <ChevronRight class="icon" aria-hidden="true" />
+      </button>
+    {/if}
+    </div>
     <div
       class="inspect-flight"
       class:is-quiet={origin === null}
       class:is-moving={moving}
       class:is-gone={gone}
+      class:is-stepping={stepping && !reducedMotion()}
+      class:is-step-cut={stepCut}
       style:--flight-top="{top}px"
       style:--flight-left="{left}px"
       style:--flight-width="{width}px"
       style:--flight-height="{height}px"
-      style:transform
+      style:transform={flightTransform()}
+      style:opacity={stepFade ? 0 : undefined}
       bind:this={flight}
     >
       {#key held.id}

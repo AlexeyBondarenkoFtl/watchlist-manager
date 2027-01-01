@@ -540,6 +540,7 @@
           <button
             class="card-open"
             type="button"
+            data-id={shown.id}
             aria-label={shown.title}
             disabled={cell.role !== "land" || !openable}
             onclick={cell.role === "land" ? onopen : undefined}
