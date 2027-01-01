@@ -30,8 +30,6 @@
     onchange,
     onopen,
     active = true,
-    alternativePosters = false,
-    posterSourceReady = true,
   }: {
     generation: number;
     revision: number;
@@ -46,8 +44,6 @@
     onchange: (filters: ActiveFilter[]) => void;
     onopen: (movie: Movie, origin: HTMLElement) => void;
     active?: boolean;
-    alternativePosters?: boolean;
-    posterSourceReady?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -209,7 +205,7 @@
       </button>
     {/each}
   </div>
-  {#if !ready || !posterSourceReady}
+  {#if !ready}
     <p class="muted">Загрузка…</p>
   {:else}
     {#if error}
@@ -230,8 +226,7 @@
             data-id={movie.id}
             onclick={(event) => open(movie, event)}
           >
-            <!-- The list keeps this grid hidden, and a lazy poster in a hidden pane never starts. -->
-            <MovieCard {movie} {alternativePosters} eager={!active} />
+            <MovieCard {movie} {active} />
             <span class="card-title">{movie.title}</span>
           </button>
         {/each}

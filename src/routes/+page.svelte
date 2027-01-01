@@ -29,6 +29,7 @@
   import { canStartFill, runFillJob, viewOf } from "$lib/fillJob";
   import ListTab from "$lib/ListTab.svelte";
   import { messageFor } from "$lib/messages";
+  import { createPosters, setPosters, type PosterView } from "$lib/posters";
   import RandomTab from "$lib/RandomTab.svelte";
   import { pickQuote } from "$lib/quotes";
   import {
@@ -81,9 +82,15 @@
   let kinopoiskError = $state<string | null>(null);
   let fanart = $state<FanartStatus>({ status: "off", alternativePosters: false });
   let fanartError = $state<string | null>(null);
-  let alternativePosters = $state(false);
-  // Cards wait for this: the first paint must already know which poster URL to use.
+  let fanartRequest = 0;
+  let savingAlternative = $state(false);
   let posterSourceReady = $state(false);
+  const posterViews = $state<Record<string, PosterView>>({});
+  setPosters(createPosters(posterViews, () => ({
+    ready: posterSourceReady,
+    enabled: fanart.alternativePosters,
+    generation,
+  })));
   let importing = $state(false);
   let filling = $state(false);
   let fillKind = $state<FillKind | null>(null);
@@ -233,13 +240,43 @@
   }
 
   async function refreshFanart() {
+    const request = ++fanartRequest;
+    const before = fanart;
     try {
-      fanart = await api.fanartStatus();
-      alternativePosters = fanart.alternativePosters;
+      const next = await api.fanartStatus();
+      if (request === fanartRequest && before === fanart && !savingAlternative) {
+        fanart = next;
+      }
     } catch (caught) {
+      if (request === fanartRequest && before === fanart) {
+        fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
+      }
+    } finally {
+      if (request === fanartRequest) {
+        posterSourceReady = true;
+      }
+    }
+  }
+
+  async function toggleAlternative(enabled: boolean) {
+    if (savingAlternative || filling) {
+      return;
+    }
+    const previous = fanart.alternativePosters;
+    const request = ++fanartRequest;
+    savingAlternative = true;
+    fanartError = null;
+    fanart = { ...fanart, alternativePosters: enabled };
+    try {
+      await api.saveAlternativePosters(enabled);
+    } catch (caught) {
+      fanart = { ...fanart, alternativePosters: previous };
       fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
-      posterSourceReady = true;
+      savingAlternative = false;
+      if (request !== fanartRequest) {
+        void refreshFanart();
+      }
     }
   }
 
@@ -587,8 +624,6 @@
         shown={tab === "list"}
         overlay={place.overlay}
         kinopoiskEnabled={kinopoisk === "connected" && !settingsOpen}
-        {alternativePosters}
-        {posterSourceReady}
         oninvalidkey={() => (kinopoisk = "invalid")}
         onrate={rateMovie}
         onplace={placeOverlay}
@@ -610,7 +645,6 @@
           onrate={rateMovie}
           onplace={placeOverlay}
           onleave={leave}
-          {alternativePosters}
         />
       </div>
     {/if}
@@ -628,7 +662,6 @@
           overlay={place.overlay}
           {ratePick}
           {rateStamp}
-          {alternativePosters}
           onplace={placeOverlay}
           onleave={leave}
         />
@@ -657,7 +690,8 @@
   bind:kinopoiskError
   bind:fanart
   bind:fanartError
-  bind:alternativePosters
+  {savingAlternative}
+  ontogglealternative={toggleAlternative}
   bind:importing
   {filling}
   {fillKind}

@@ -19,7 +19,6 @@
     rateStamp = 0,
     onplace,
     onleave,
-    alternativePosters = false,
   }: {
     generation: number;
     posterRevision: number;
@@ -29,7 +28,6 @@
     rateStamp?: number;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
-    alternativePosters?: boolean;
   } = $props();
 
   const bands = rarityBands;
@@ -705,12 +703,12 @@
             >
               {#if faceA}
                 <div class="rate-face" class:is-back={spin % 2 === 1}>
-                  <MovieCard movie={faceA} {alternativePosters} />
+                  <MovieCard movie={faceA} active={screenShown} />
                 </div>
               {/if}
               {#if faceB}
                 <div class="rate-face rate-face-next" class:is-back={spin % 2 === 0}>
-                  <MovieCard movie={faceB} {alternativePosters} />
+                  <MovieCard movie={faceB} active={screenShown} />
                 </div>
               {/if}
             </div>
@@ -742,6 +740,5 @@
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
-    {alternativePosters}
   />
 </section>

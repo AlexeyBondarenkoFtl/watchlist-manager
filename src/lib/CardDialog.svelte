@@ -15,9 +15,10 @@
   import { clearDialogView, fitDialogView, watchDialogView } from "$lib/dialogView";
   import { messageFor } from "$lib/messages";
   import { captionFor } from "$lib/posterCaption";
+  import { getPosters } from "$lib/posters";
   import { yearText } from "$lib/yearField";
   import KinopoiskMark from "$lib/KinopoiskMark.svelte";
-  import MovieCard, { type PosterReport } from "$lib/MovieCard.svelte";
+  import MovieCard from "$lib/MovieCard.svelte";
   import TagEditor from "$lib/TagEditor.svelte";
 
   let {
@@ -28,7 +29,6 @@
     onrevised,
     ondeleted,
     onrate,
-    alternativePosters = false,
   }: {
     movie: Movie | null;
     origin: HTMLElement | null;
@@ -37,7 +37,6 @@
     onrevised: (movie: Movie) => void;
     ondeleted: (movie: Movie) => void;
     onrate?: (movie: Movie) => void;
-    alternativePosters?: boolean;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -82,8 +81,15 @@
   const holdMs = 1000;
 
   const parsedYear = $derived(readYear(year));
-  let posterReport = $state<PosterReport | null>(null);
-  const posterCaption = $derived(captionFor(posterReport));
+  const posters = getPosters();
+  const posterKey = $derived(held && posters.request(held)?.key);
+  const posterCaption = $derived(captionFor(posterKey ? posters.views[posterKey] : null));
+
+  $effect.pre(() => {
+    if (posterKey && !settled) {
+      return posters.freeze(posterKey);
+    }
+  });
 
   $effect(() => {
     if (movie) {
@@ -212,7 +218,6 @@
     held = next;
     moving = false;
     opened = reduced;
-    from?.classList.add("is-source");
     settled = false;
     if (from && !reduced) {
       const source = faceBox(from, false);
@@ -224,6 +229,7 @@
       return;
     }
     dialog.showModal();
+    from?.classList.add("is-source");
     if (token !== motion || movie?.id !== next.id) {
       if (dialog.open) {
         dialog.close();
@@ -983,8 +989,7 @@
           flippable
           {flipped}
           {turns}
-          {alternativePosters}
-          onposter={(report) => (posterReport = report)}
+          eager
         />
       {/key}
     </div>

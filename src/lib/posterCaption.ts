@@ -1,8 +1,11 @@
-import type { PosterReport } from "$lib/MovieCard.svelte";
+import type { PosterReport } from "$lib/posters";
 
 export function captionFor(report: PosterReport | null): string {
   if (!report) {
     return "Проверяется обложка";
+  }
+  if (report.fanart === "pending" && report.source === "kinopoisk" && report.phase === "shown") {
+    return "Показана обложка Кинопоиска, повторная загрузка Fanart";
   }
   if (report.fanart === "failed" && report.source === "kinopoisk" && report.phase === "loading") {
     return "Fanart не загрузился, загружается обложка Кинопоиска";

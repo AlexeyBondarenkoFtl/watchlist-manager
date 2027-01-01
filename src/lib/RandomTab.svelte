@@ -18,7 +18,6 @@
     onrate,
     onplace,
     onleave,
-    alternativePosters = false,
   }: {
     generation: number;
     posterRevision: number;
@@ -27,7 +26,6 @@
     onrate: (movie: Movie) => void;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
-    alternativePosters?: boolean;
   } = $props();
 
   let params = $state<RandomParam[]>([]);
@@ -117,10 +115,8 @@
       // A cover refresh keeps the current draw and its order.
       for (const movie of movies) {
         const fresh = catalog.find((item) => item.id === movie.id);
-        if (fresh?.posterUrl) {
+        if (fresh) {
           movie.posterUrl = fresh.posterUrl;
-        }
-        if (fresh?.alternativePosterUrl) {
           movie.alternativePosterUrl = fresh.alternativePosterUrl;
         }
         if (fresh?.imdbId) {
@@ -443,7 +439,7 @@
             column={index}
             onstop={reelStopped}
             onopen={(event) => open(movie, event)}
-            {alternativePosters}
+            active={shown}
           />
         {/each}
       </div>
@@ -492,6 +488,5 @@
     onrevised={adopt}
     ondeleted={forget}
     {onrate}
-    {alternativePosters}
   />
 </section>
