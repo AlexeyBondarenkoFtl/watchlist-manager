@@ -17,6 +17,7 @@
     overlay = null,
     onrate,
     onplace,
+    onswap,
     onleave,
   }: {
     generation: number;
@@ -25,6 +26,7 @@
     overlay?: Overlay | null;
     onrate: (movie: Movie) => void;
     onplace: (overlay: Overlay) => void;
+    onswap: (overlay: Overlay) => void;
     onleave: () => void;
   } = $props();
 
@@ -60,6 +62,13 @@
 
   const openedMovie = $derived(
     openedId === null ? null : (movies.find((movie) => movie.id === openedId) ?? null),
+  );
+  const openedIndex = $derived(
+    openedId === null ? -1 : movies.findIndex((movie) => movie.id === openedId),
+  );
+  const randomPrev = $derived(movies.length > 1 && openedIndex > 0 ? movies[openedIndex - 1] : null);
+  const randomNext = $derived(
+    movies.length > 1 && openedIndex >= 0 && openedIndex < movies.length - 1 ? movies[openedIndex + 1] : null,
   );
 
   $effect(() => {
@@ -386,6 +395,25 @@
     onplace({ kind: "card", source: "random", movieId: movie.id });
   }
 
+  function randomOrigin(id: string): HTMLElement | null {
+    const index = movies.findIndex((movie) => movie.id === id);
+    if (index < 0) {
+      return null;
+    }
+    const reel = document.querySelectorAll(".reels .reel")[index];
+    const button = reel?.querySelector(".reel-cell.is-result .card-open");
+    return button instanceof HTMLElement ? button : null;
+  }
+
+  function stepRandom(movie: Movie) {
+    const button = randomOrigin(movie.id);
+    if (button) {
+      origin = button;
+    }
+    openedId = movie.id;
+    onswap({ kind: "card", source: "random", movieId: movie.id });
+  }
+
   function close() {
     openedId = null;
     origin = null;
@@ -483,10 +511,13 @@
   <CardDialog
     movie={openedMovie}
     {origin}
+    prev={randomPrev}
+    next={randomNext}
     onclose={close}
     onwatched={(movie, next) => void toggle(movie, next)}
     onrevised={adopt}
     ondeleted={forget}
+    onstep={stepRandom}
     {onrate}
   />
 </section>

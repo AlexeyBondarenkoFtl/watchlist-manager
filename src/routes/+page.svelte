@@ -627,6 +627,7 @@
         oninvalidkey={() => (kinopoisk = "invalid")}
         onrate={rateMovie}
         onplace={placeOverlay}
+        onswap={(overlay) => swap({ tab: place.tab, overlay })}
         onleave={leave}
       />
     </div>
@@ -644,6 +645,7 @@
           overlay={place.overlay}
           onrate={rateMovie}
           onplace={placeOverlay}
+          onswap={(overlay) => swap({ tab: place.tab, overlay })}
           onleave={leave}
         />
       </div>

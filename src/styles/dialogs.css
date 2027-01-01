@@ -16,6 +16,30 @@
   border: 0;
   background: transparent;
   color: inherit;
+  --inspect-poster: calc(var(--poster-card) * 1.18);
+}
+
+.card-dialog:focus,
+.card-dialog:focus-visible {
+  outline: none;
+}
+
+.inspect-focus {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+.inspect-focus:focus,
+.inspect-focus:focus-visible {
+  outline: none;
+}
+
+.card-dialog.has-step[open] {
+  padding-left: 68px;
+  padding-right: 68px;
 }
 
 .card-dialog::backdrop {
@@ -27,12 +51,82 @@
   background: rgb(20 16 12 / 55%);
 }
 
+.inspect-frame {
+  position: relative;
+  width: min(calc(682px + (var(--inspect-poster) - 283px)), calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+}
+
+.card-dialog.has-step .inspect-frame {
+  width: min(calc(682px + (var(--inspect-poster) - 283px)), calc(100vw - 136px));
+}
+
 .inspect-panel {
   position: relative;
-  width: min(calc(852px + (var(--poster-card) - 240px)), calc(100vw - 32px));
+  width: 100%;
   max-height: calc(100dvh - 32px);
   border-radius: 16px;
   color: inherit;
+}
+
+.inspect-step {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.35s ease;
+}
+
+.card-dialog.is-open .inspect-step:not(.is-away) {
+  opacity: 1;
+}
+
+.inspect-step.is-away {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inspect-step-prev {
+  right: calc(100% + 12px);
+}
+
+.inspect-step-next {
+  left: calc(100% + 12px);
+}
+
+.inspect-step:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.inspect-frame.is-stepping,
+.inspect-flight.is-stepping {
+  transition:
+    transform 280ms var(--ease-out),
+    opacity 280ms var(--ease-out);
+}
+
+.inspect-frame.is-stepping .inspect-step {
+  /* Hide or show a missing neighbor while the frame is faded, so it does not flash on arrival. */
+  transition: none;
+}
+
+.inspect-frame.is-step-cut,
+.inspect-flight.is-step-cut,
+.inspect-flight.is-quiet.is-step-cut {
+  transition: none;
 }
 
 .inspect-panel::before {
@@ -152,7 +246,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, var(--poster-card)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--inspect-poster)) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
   max-height: calc(100dvh - 32px);
@@ -168,12 +262,12 @@
 }
 
 .inspect-slot {
-  width: min(var(--poster-card), 100%);
+  width: min(var(--inspect-poster), 100%);
   aspect-ratio: 2 / 3;
 }
 
 .inspect-turn {
-  width: min(var(--poster-card), 100%);
+  width: min(var(--inspect-poster), 100%);
   opacity: 0;
   transition: opacity 0.35s ease;
 }
@@ -181,7 +275,7 @@
 .inspect-poster-source {
   position: relative;
   margin: -6px 0 0;
-  width: min(var(--poster-card), 100%);
+  width: min(var(--inspect-poster), 100%);
   min-height: calc(2 * 1.35em);
   color: color-mix(in srgb, var(--muted) 68%, transparent);
   font-size: var(--text-caption-size);
@@ -218,6 +312,17 @@
 
 .card-dialog.is-open .inspect-flight.is-quiet {
   opacity: 1;
+}
+
+.inspect-flight.is-quiet.is-stepping {
+  transition:
+    transform 280ms var(--ease-out),
+    opacity 280ms var(--ease-out);
+}
+
+.inspect-flight.is-quiet.is-stepping.is-step-cut {
+  /* Same specificity as the quiet step rule above, so this has to follow it. */
+  transition: none;
 }
 
 .inspect-flight.is-moving {
@@ -706,15 +811,40 @@
       max(8px, env(safe-area-inset-left));
   }
 
-  .inspect-panel {
-    display: flex;
-    flex-direction: column;
+  .card-dialog.has-step[open] {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .inspect-frame,
+  .card-dialog.has-step .inspect-frame {
     width: 100%;
     height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     height: calc(var(--dialog-view, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height: calc(var(--dialog-view, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .inspect-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-height: none;
     overflow: hidden;
+  }
+
+  .inspect-step-prev {
+    right: auto;
+    left: 8px;
+  }
+
+  .inspect-step-next {
+    left: auto;
+    right: 8px;
   }
 
   .inspect-close {
@@ -743,17 +873,17 @@
   }
 
   .inspect-slot {
-    width: min(188px, 52vw);
+    width: min(222px, 58vw);
   }
 
   .inspect-turn {
-    width: min(220px, 100%);
+    width: min(260px, 100%);
     min-height: 44px;
     justify-content: center;
   }
 
   .inspect-poster-source {
-    width: min(220px, 100%);
+    width: min(260px, 100%);
   }
 
   .inspect-copy {
@@ -871,12 +1001,15 @@
   .rate-face,
   .import-tip,
   .inspect-flight,
+  .inspect-frame,
+  .inspect-panel,
   .inspect-panel::before,
   .inspect-copy,
   .inspect-turn,
   .inspect-poster-source,
   .inspect-close,
   .inspect-actions,
+  .inspect-step,
   .inspect-tag-remove,
   .inspect-tag-name,
   .inspect-tag-morph,

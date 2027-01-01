@@ -38,6 +38,7 @@
     oninvalidkey,
     onrate,
     onplace,
+    onswap,
     onleave,
   }: {
     generation: number;
@@ -48,6 +49,7 @@
     oninvalidkey: () => void;
     onrate: (movie: Movie) => void;
     onplace: (overlay: Overlay) => void;
+    onswap: (overlay: Overlay) => void;
     onleave: () => void;
   } = $props();
 
@@ -113,6 +115,32 @@
   const local = $derived(view === "collection" ? collectionMovies : movies);
   const suggestions = $derived<(Movie | MovieSuggestion)[]>(remote.length ? [...local, ...remote] : local);
   const dialogOpen = $derived((shown && overlay?.kind === "add") || adding);
+  const collectionIndex = $derived.by(() => {
+    const movie = selected;
+    return movie === null ? -1 : collectionMovies.findIndex((item) => item.id === movie.id);
+  });
+  const collectionNeighbors = $derived(
+    overlay?.kind === "card" && overlay.source === "collection" && collectionMovies.length > 1,
+  );
+  const collectionPrev = $derived(
+    collectionNeighbors && collectionIndex > 0 ? collectionMovies[collectionIndex - 1] : null,
+  );
+  const collectionNext = $derived(
+    collectionNeighbors && collectionIndex >= 0 && collectionIndex < collectionMovies.length - 1
+      ? collectionMovies[collectionIndex + 1]
+      : null,
+  );
+  const listIndex = $derived.by(() => {
+    const movie = selected;
+    return movie === null ? -1 : movies.findIndex((item) => item.id === movie.id);
+  });
+  const listNeighbors = $derived(overlay?.kind === "card" && overlay.source === "list" && movies.length > 1);
+  const listPrev = $derived(listNeighbors && listIndex > 0 ? movies[listIndex - 1] : null);
+  const listNext = $derived(
+    listNeighbors && listIndex >= 0 && listIndex < movies.length - 1 ? movies[listIndex + 1] : null,
+  );
+  const dialogPrev = $derived(listNeighbors ? listPrev : collectionPrev);
+  const dialogNext = $derived(listNeighbors ? listNext : collectionNext);
 
   $effect(() => {
     const { search, year } = finder;
@@ -384,6 +412,41 @@
     origin = button;
     selected = movie;
     onplace({ kind: "card", source: "collection", movieId: movie.id });
+  }
+
+  function collectionOrigin(id: string): HTMLElement | null {
+    const button = document.querySelector(`.card-grid [data-id="${CSS.escape(id)}"]`);
+    return button instanceof HTMLElement ? button : null;
+  }
+
+  function listOrigin(id: string): HTMLElement | null {
+    const row = tableWrap?.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    return row instanceof HTMLElement ? row : null;
+  }
+
+  function revealNode(node: HTMLElement): void {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+  }
+
+  function stepDialog(movie: Movie) {
+    if (overlay?.kind === "card" && overlay.source === "list") {
+      const row = listOrigin(movie.id);
+      if (row) {
+        revealNode(row);
+      }
+      origin = null;
+      selected = movie;
+      onswap({ kind: "card", source: "list", movieId: movie.id });
+      return;
+    }
+    const button = collectionOrigin(movie.id);
+    if (button) {
+      origin = button;
+      revealNode(button);
+    }
+    selected = movie;
+    onswap({ kind: "card", source: "collection", movieId: movie.id });
   }
 
   function patchCollection(next: {
@@ -856,10 +919,13 @@
   <CardDialog
     movie={selected}
     {origin}
+    prev={dialogPrev}
+    next={dialogNext}
     onclose={closeCard}
     onwatched={(movie, watched) => void toggle(movie, watched)}
     onrevised={adopt}
     ondeleted={forget}
+    onstep={stepDialog}
     {onrate}
   />
   <AddMovieDialog
