@@ -25,6 +25,7 @@
     type AppliedFilters,
   } from "$lib/filters";
   import { readYearSuffix } from "$lib/finder";
+  import KinopoiskMark from "$lib/KinopoiskMark.svelte";
   import { messageFor } from "$lib/messages";
   import type { Overlay } from "$lib/place";
   import Tags from "$lib/Tags.svelte";
@@ -74,6 +75,8 @@
   let active = $state(0);
   let remote = $state<MovieSuggestion[]>([]);
   let searchError = $state<string | null>(null);
+  let searching = $state(false);
+  let searched = $state(false);
   let dialogTitle = $state("");
   let dialogYear = $state("");
   let dialogPoster = $state<string | undefined>();
@@ -114,6 +117,11 @@
   const finder = $derived(readFinder(query));
   const local = $derived(view === "collection" ? collectionMovies : movies);
   const suggestions = $derived<(Movie | MovieSuggestion)[]>(remote.length ? [...local, ...remote] : local);
+  const kinopoiskQuery = $derived(kinopoiskEnabled && finder.search.length >= 3);
+  const finderFooter = $derived(
+    searching ? "searching" : searchError ? "error" : searched && suggestions.length === 0 ? "empty" : null,
+  );
+  let finderFooterView = $state<"searching" | "error" | "empty" | null>(null);
   const dialogOpen = $derived((shown && overlay?.kind === "add") || adding);
   const collectionIndex = $derived.by(() => {
     const movie = selected;
@@ -144,22 +152,30 @@
 
   $effect(() => {
     const { search, year } = finder;
-    remote = [];
     searchError = null;
     if (!kinopoiskEnabled || !shown || !menuOpen || search.length < 3) {
+      remote = [];
+      searched = false;
+      searching = false;
       return;
     }
+    searching = true;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
         const results = await api.searchKinopoisk(search, year ? Number(year) : null, controller.signal);
         if (!controller.signal.aborted) {
           remote = results.slice(0, 5);
+          searching = false;
+          searched = true;
         }
       } catch (caught) {
         if (controller.signal.aborted) {
           return;
         }
+        searching = false;
+        remote = [];
+        searched = true;
         const code = caught instanceof ApiError ? caught.code : "kinopoisk_unavailable";
         if (code === "kinopoisk_key") {
           oninvalidkey();
@@ -172,6 +188,12 @@
       window.clearTimeout(timer);
       controller.abort();
     };
+  });
+
+  $effect(() => {
+    if (finderFooter) {
+      finderFooterView = finderFooter;
+    }
   });
 
   const columns: { key: SortKey; label: string; icon: LucideIcon; iconOnly?: boolean }[] = [
@@ -725,6 +747,7 @@
         aria-controls="finder-list"
         aria-activedescendant={menuOpen ? optionId(active) : undefined}
         aria-autocomplete="list"
+        aria-busy={searching}
         aria-label="Поиск/Добавить"
         autocomplete="off"
         placeholder="Поиск/Добавить"
@@ -746,44 +769,67 @@
     </div>
     {#if menuOpen && finder.typed !== ""}
       <div class="finder-drop">
-        <div class="finder-list" id="finder-list" role="listbox">
-          <button
-            id={optionId(0)}
-            type="button"
-            role="option"
-            tabindex={-1}
-            aria-selected={active === 0}
-            class:is-active={active === 0}
-            onmousedown={(event) => event.preventDefault()}
-            onclick={() => choose(0)}
-          >
-            <Plus class="icon" aria-hidden="true" />
-            <span class="finder-title">Добавить фильм «{finder.year === "" ? finder.title : `${finder.title} ${finder.year}`}»?</span>
-          </button>
-          {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
+        <div class="finder-panel">
+          <div class="finder-list" id="finder-list" role="listbox">
             <button
-              id={optionId(index + 1)}
+              id={optionId(0)}
               type="button"
               role="option"
               tabindex={-1}
-              aria-selected={active === index + 1}
-              class:is-active={active === index + 1}
+              aria-selected={active === 0}
+              class:is-active={active === 0}
               onmousedown={(event) => event.preventDefault()}
-              onclick={() => choose(index + 1)}
+              onclick={() => choose(0)}
             >
-              {#if !("id" in movie)}
-                <span class="finder-kinopoisk">Кинопоиск</span>
-              {/if}
-              <span class="finder-title">{movie.title}</span>
-              {#if movie.year !== null}
-                <span class="finder-year">{movie.year}</span>
-              {/if}
+              <Plus class="icon" aria-hidden="true" />
+              <span class="finder-title">Добавить фильм «{finder.year === "" ? finder.title : `${finder.title} ${finder.year}`}»?</span>
             </button>
-          {/each}
+            {#each suggestions as movie, index ("id" in movie ? movie.id : `kinopoisk-${index}`)}
+              <button
+                id={optionId(index + 1)}
+                type="button"
+                role="option"
+                tabindex={-1}
+                aria-selected={active === index + 1}
+                class:is-active={active === index + 1}
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => choose(index + 1)}
+              >
+                {#if !("id" in movie)}
+                  <span class="finder-kinopoisk">Кинопоиск</span>
+                {/if}
+                <span class="finder-title">{movie.title}</span>
+                {#if movie.year !== null}
+                  <span class="finder-year">{movie.year}</span>
+                {/if}
+              </button>
+            {/each}
+          </div>
+          {#if kinopoiskEnabled}
+            <div
+              class="finder-status-slot"
+              class:is-open={kinopoiskQuery && finderFooter !== null}
+              aria-hidden={!(kinopoiskQuery && finderFooter !== null)}
+            >
+              <div class="finder-status-inner">
+                {#if finderFooterView}
+                  <p class="finder-status" role="status">
+                    <KinopoiskMark
+                      class={finderFooterView === "searching" ? "icon finder-status-mark" : "icon"}
+                    />
+                    {#if finderFooterView === "searching"}
+                      <span>Ищем на Кинопоиске</span>
+                    {:else if finderFooterView === "error"}
+                      <span>{searchError}</span>
+                    {:else}
+                      <span>Ничего не нашли (</span>
+                    {/if}
+                  </p>
+                {/if}
+              </div>
+            </div>
+          {/if}
         </div>
-        {#if searchError}
-          <p class="source-path" role="status">{searchError}</p>
-        {/if}
       </div>
     {/if}
   </div>
