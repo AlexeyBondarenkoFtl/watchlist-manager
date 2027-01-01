@@ -8,6 +8,7 @@ import {
   disconnectDropbox,
   dropboxStatus,
   exportLibrary,
+  checkFanart,
   fillMissingAlternativePosters,
   fillMissingMovieData,
   fanartStatus,
@@ -101,6 +102,7 @@ export const api = {
   fillMissingAlternativePosters: (progress: (report: PosterProgress) => void, signal?: AbortSignal) =>
     unwrap(fillMissingAlternativePosters(progress, signal)),
   fanartStatus: () => unwrap(fanartStatus()),
+  checkFanart: () => unwrap(checkFanart()),
   saveFanartKey: (key: string | null) => unwrap(saveFanartKey(key)),
   saveAlternativePosters: (alternativePosters: boolean) => unwrap(saveAlternativePosters(alternativePosters)),
   searchKinopoisk: (title: string, year: number | null, signal: AbortSignal) =>

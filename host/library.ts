@@ -204,6 +204,33 @@ export async function fanartStatus(): Promise<Answer<FanartStatus>> {
   return { ok: true, value: { status, alternativePosters: value?.alternativePosters === true } };
 }
 
+export async function checkFanart(): Promise<Answer<FanartStatus>> {
+  const access = await fanartSettings.readFanart();
+  if (!access.ok) {
+    return coded(access);
+  }
+  const value = access.value;
+  if (value === null || value.key === "" || !value.valid) {
+    return fanartStatus();
+  }
+  const checked = await new Fanart(value.key).validate();
+  if (!checked.ok && checked.error.kind === "fanart_key") {
+    const saved = await fanartSettings.saveFanart({
+      key: value.key,
+      valid: false,
+      alternativePosters: value.alternativePosters,
+    });
+    if (!saved.ok) {
+      return coded(saved);
+    }
+    return fanartStatus();
+  }
+  if (!checked.ok) {
+    return coded(checked);
+  }
+  return fanartStatus();
+}
+
 export async function saveFanartKey(key: string | null): Promise<Answer<void>> {
   const current = await fanartSettings.readFanart();
   if (!current.ok) {
