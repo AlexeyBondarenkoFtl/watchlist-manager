@@ -424,7 +424,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .score-key:hover:not(:disabled) {
+  .score-key:hover:not(:disabled):not([aria-pressed="true"]) {
     background: color-mix(in srgb, currentColor 22%, var(--card));
   }
 
