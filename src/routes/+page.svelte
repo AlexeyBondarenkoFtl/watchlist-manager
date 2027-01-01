@@ -83,12 +83,16 @@
   let fanart = $state<FanartStatus>({ status: "off", alternativePosters: false });
   let fanartError = $state<string | null>(null);
   let fanartRequest = 0;
+  let fanartProbe = 0;
+  let fanartProbed = false;
+  let fanartReachable = $state(false);
+  let fanartChecking = $state(false);
   let savingAlternative = $state(false);
   let posterSourceReady = $state(false);
   const posterViews = $state<Record<string, PosterView>>({});
   setPosters(createPosters(posterViews, () => ({
     ready: posterSourceReady,
-    enabled: fanart.alternativePosters,
+    enabled: fanart.alternativePosters && fanart.status === "connected" && fanartReachable,
     generation,
   })));
   let importing = $state(false);
@@ -254,8 +258,64 @@
     } finally {
       if (request === fanartRequest) {
         posterSourceReady = true;
+        if (fanart.status === "connected") {
+          void probeFanart();
+        } else {
+          fanartReachable = false;
+          fanartChecking = false;
+        }
       }
     }
+  }
+
+  async function probeFanart() {
+    if (fanart.status !== "connected" || fanartProbed || fanartChecking) {
+      return;
+    }
+    const request = ++fanartProbe;
+    const postersOn = fanart.alternativePosters;
+    fanartChecking = true;
+    fanartReachable = false;
+    try {
+      const next = await api.checkFanart();
+      if (request !== fanartProbe) {
+        return;
+      }
+      if (!savingAlternative) {
+        fanart = next;
+      } else {
+        fanart = { ...next, alternativePosters: fanart.alternativePosters };
+      }
+      fanartReachable = next.status === "connected";
+      if (!fanartReachable && (postersOn || next.alternativePosters)) {
+        noteFanartFallback();
+      }
+    } catch {
+      if (request !== fanartProbe) {
+        return;
+      }
+      fanartReachable = false;
+      if (postersOn || fanart.alternativePosters) {
+        noteFanartFallback();
+      }
+    } finally {
+      if (request === fanartProbe) {
+        fanartChecking = false;
+        fanartProbed = true;
+      }
+    }
+  }
+
+  function noteFanartFallback() {
+    posterNotice = "Fanart.tv не загрузится. Будут использованы обложки Кинопоиска.";
+    showPosterNotice = !settingsOpen;
+  }
+
+  function fanartKeySaved(connected: boolean) {
+    fanartProbe += 1;
+    fanartChecking = false;
+    fanartProbed = connected;
+    fanartReachable = connected;
   }
 
   async function toggleAlternative(enabled: boolean) {
@@ -512,7 +572,7 @@
   }
 
   async function runFill(kind: FillKind) {
-    if (!canStartFill(kind, kinopoisk, fanart, filling, importing)) {
+    if (!canStartFill(kind, kinopoisk, fanart, filling, importing, fanartReachable)) {
       return;
     }
     const controller = new AbortController();
@@ -692,6 +752,9 @@
   bind:kinopoiskError
   bind:fanart
   bind:fanartError
+  {fanartReachable}
+  {fanartChecking}
+  onfanartkey={fanartKeySaved}
   {savingAlternative}
   ontogglealternative={toggleAlternative}
   bind:importing

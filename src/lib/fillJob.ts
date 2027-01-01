@@ -54,9 +54,10 @@ export function canStartFill(
   fanart: FanartStatus,
   filling: boolean,
   importing: boolean,
+  fanartReachable: boolean,
 ): boolean {
   const kinopoiskReady = kinopoisk === "connected";
-  const fanartReady = kinopoiskReady && fanart.status === "connected";
+  const fanartReady = kinopoiskReady && fanart.status === "connected" && fanartReachable;
   if (filling || importing) {
     return false;
   }

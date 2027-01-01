@@ -38,6 +38,9 @@
     kinopoiskError = $bindable(),
     fanart = $bindable(),
     fanartError = $bindable(),
+    fanartReachable,
+    fanartChecking,
+    onfanartkey,
     savingAlternative,
     ontogglealternative,
     importing = $bindable(false),
@@ -67,6 +70,9 @@
     kinopoiskError: string | null;
     fanart: FanartStatus;
     fanartError: string | null;
+    fanartReachable: boolean;
+    fanartChecking: boolean;
+    onfanartkey: (connected: boolean) => void;
     savingAlternative: boolean;
     ontogglealternative: (enabled: boolean) => void;
     importing?: boolean;
@@ -425,6 +431,9 @@
             bind:kinopoiskError
             bind:fanart
             bind:fanartError
+            {fanartReachable}
+            {fanartChecking}
+            {onfanartkey}
             {savingAlternative}
             {ontogglealternative}
             {importing}

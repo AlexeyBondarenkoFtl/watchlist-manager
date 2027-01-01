@@ -24,6 +24,9 @@
     kinopoiskError = $bindable(),
     fanart = $bindable(),
     fanartError = $bindable(),
+    fanartReachable,
+    fanartChecking,
+    onfanartkey,
     savingAlternative,
     ontogglealternative,
     importing = false,
@@ -44,6 +47,9 @@
     kinopoiskError: string | null;
     fanart: FanartStatus;
     fanartError: string | null;
+    fanartReachable: boolean;
+    fanartChecking: boolean;
+    onfanartkey: (connected: boolean) => void;
     savingAlternative: boolean;
     ontogglealternative: (enabled: boolean) => void;
     importing?: boolean;
@@ -81,7 +87,9 @@
   let eventDetail = $state<number | null>(null);
 
   const kinopoiskReady = $derived(kinopoisk === "connected");
-  const fanartReady = $derived(kinopoiskReady && fanart.status === "connected");
+  const fanartConnected = $derived(kinopoiskReady && fanart.status === "connected");
+  const fanartReady = $derived(fanartConnected && fanartReachable && !fanartChecking);
+  const fanartBlocked = $derived(fanartConnected && !fanartChecking && !fanartReachable);
   const busy = $derived(checking || checkingFanart || filling);
   const shownEvents = $derived(eventsOpen ? fillEvents : fillEvents.slice(0, 3));
   const canFillAll = $derived(kinopoiskReady && fanartReady && (dataPending > 0 || altPending > 0));
@@ -154,6 +162,7 @@
     try {
       await api.saveFanartKey(key);
       fanart = { ...fanart, status: key === null ? "off" : "connected" };
+      onfanartkey(key !== null);
       fanartKey = "";
       fanartForm = false;
       confirmFanartOff = false;
@@ -181,8 +190,11 @@
     if (!kinopoiskReady) {
       return fanart.status === "off" ? "Не подключено" : "Ожидает Кинопоиск API";
     }
-    if (checkingFanart) {
+    if (checkingFanart || fanartChecking) {
       return "Проверка…";
+    }
+    if (fanart.status === "connected" && !fanartReachable) {
+      return "Не загружается";
     }
     if (fanart.status === "connected") {
       return "Подключено";
@@ -325,13 +337,16 @@
           <span
             class="integration-status"
             class:is-on={fanartReady && !checkingFanart}
-            class:is-warn={fanart.status === "invalid" && kinopoiskReady}
+            class:is-warn={(fanart.status === "invalid" || fanartBlocked) && kinopoiskReady}
             role="status"
           >
             {fanartStatusText()}
           </span>
         </div>
         <p class="source-path">Альтернативные обложки для фильмов из вашей библиотеки.</p>
+        {#if fanartBlocked}
+          <p class="source-path">Fanart.tv не загружается, используются обложки Кинопоиска.</p>
+        {/if}
       </div>
       <div class="integration-actions">
         {#if fanart.status === "connected" && kinopoiskReady}
@@ -400,7 +415,7 @@
         </div>
       </div>
     {/if}
-    {#if fanartReady}
+    {#if fanartConnected}
       <label class="fanart-toggle">
         <input
           type="checkbox"
@@ -462,7 +477,9 @@
             {/if}
           </div>
         </div>
-        {#if !fanartReady}
+        {#if fanartBlocked}
+          <p class="source-path">Fanart.tv не загружается, используются обложки Кинопоиска.</p>
+        {:else if !fanartReady}
           <p class="source-path">Нужны Кинопоиск API и Fanart.tv.</p>
         {:else if altPending === 0}
           <p class="fill-done">Все доступные обложки загружены</p>
