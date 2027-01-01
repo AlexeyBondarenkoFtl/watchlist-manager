@@ -39,8 +39,6 @@
     onrate,
     onplace,
     onleave,
-    alternativePosters = false,
-    posterSourceReady = true,
   }: {
     generation: number;
     posterRevision: number;
@@ -51,8 +49,6 @@
     onrate: (movie: Movie) => void;
     onplace: (overlay: Overlay) => void;
     onleave: () => void;
-    alternativePosters?: boolean;
-    posterSourceReady?: boolean;
   } = $props();
 
   let movies = $state<Movie[]>([]);
@@ -855,8 +851,6 @@
       onchange={(next) => (filters = next)}
       onopen={openCollectionCard}
       active={shown && view === "collection"}
-      {alternativePosters}
-      {posterSourceReady}
     />
   </div>
   <CardDialog
@@ -867,7 +861,6 @@
     onrevised={adopt}
     ondeleted={forget}
     {onrate}
-    {alternativePosters}
   />
   <AddMovieDialog
     bind:title={dialogTitle}

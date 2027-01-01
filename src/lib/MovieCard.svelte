@@ -1,57 +1,64 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { Movie } from "$lib/api";
+  import { getPosters } from "$lib/posters";
   import { rarityLabels } from "$lib/rarityLabels";
   import RarityMark from "$lib/RarityMark.svelte";
-
-  export type PosterReport = {
-    phase: "none" | "loading" | "shown" | "failed";
-    source: "fanart" | "kinopoisk" | null;
-    fanart: "off" | "missing" | "pending" | "shown" | "failed";
-  };
 
   let {
     movie,
     flippable = false,
     flipped = false,
     turns = 0,
-    alternativePosters = false,
+    active = true,
     eager = false,
-    onposter,
   }: {
     movie: Movie;
     flippable?: boolean;
     flipped?: boolean;
     turns?: number;
-    alternativePosters?: boolean;
+    active?: boolean;
     eager?: boolean;
-    onposter?: (report: PosterReport) => void;
   } = $props();
 
   let stage = $state<HTMLDivElement | null>(null);
   let shownId = "";
   let tiltFrame = 0;
   let pendingTilt: { node: HTMLElement; x: number; y: number } | null = null;
-  let failedAlternative = $state(false);
-  let loadedSrc = $state<string | null>(null);
-  let failedSrc = $state<string | null>(null);
-  const alternativePoster = $derived.by(() => {
-    if (
-      alternativePosters &&
-      movie.alternativePosterUrl &&
-      /^https?:\/\//i.test(movie.alternativePosterUrl)
-    ) {
-      return movie.alternativePosterUrl;
-    }
-    return null;
-  });
-  const kinopoiskPoster = $derived(
-    movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null,
+  const posters = getPosters();
+  const input = $derived(posters.request(movie));
+  const key = $derived(input?.key);
+  const view = $derived(key ? posters.views[key] : undefined);
+  let nearby = $state(false);
+  let previous = $state<{ id: string; generation: number; src: string } | null>(null);
+  const previousSrc = $derived(
+    previous && previous.id === input?.id && previous.generation === input.generation ? previous.src : null,
   );
-  const poster = $derived.by(() => {
-    if (alternativePoster && !failedAlternative) {
-      return alternativePoster;
+  const poster = $derived(view ? view.src : previousSrc);
+
+  $effect(() => {
+    if (stage && active && !eager) {
+      return posters.observe(stage, (visible) => (nearby = visible));
     }
-    return kinopoiskPoster;
+    nearby = false;
+  });
+
+  $effect(() => {
+    // Catalog edits replace the movie object, but do not necessarily change its URLs.
+    if (key && active && (eager || nearby)) {
+      const request = untrack(() => input);
+      if (request) {
+        return posters.watch(request, untrack(() => previousSrc));
+      }
+    }
+  });
+
+  $effect.pre(() => {
+    if (view?.src && input) {
+      previous = { id: input.id, generation: input.generation, src: view.src };
+    } else if (view?.phase === "none" || view?.phase === "failed") {
+      previous = null;
+    }
   });
 
   const labels = rarityLabels;
@@ -61,73 +68,6 @@
   function finishAngle(pattern: number): string {
     return `${angles[pattern] ?? 18}deg`;
   }
-
-  // A cached poster is already complete on mount. Waiting for load leaves one frame of the empty face.
-  function revealPoster(node: HTMLImageElement): void {
-    if (node.complete && node.naturalWidth > 0) {
-      node.classList.add("is-loaded");
-      loadedSrc = node.getAttribute("src");
-    }
-  }
-
-  function posterShown(event: Event): void {
-    const node = event.currentTarget;
-    if (node instanceof HTMLImageElement) {
-      node.classList.add("is-loaded");
-      loadedSrc = node.getAttribute("src");
-    }
-  }
-
-  // Svelte rewrites every dynamic attribute of this img together. Putting src
-  // there reloads the file when loading flips, and Fanart then drops the burst.
-  function bindPoster(node: HTMLImageElement, src: string) {
-    node.setAttribute("src", src);
-    return {
-      update(next: string) {
-        if (node.getAttribute("src") !== next) {
-          node.setAttribute("src", next);
-        }
-      },
-    };
-  }
-
-  function posterFailed(event: Event): void {
-    const node = event.currentTarget;
-    if (node instanceof HTMLImageElement) {
-      node.classList.remove("is-loaded");
-      failedSrc = node.getAttribute("src");
-    }
-    if (alternativePoster && poster === alternativePoster && kinopoiskPoster && kinopoiskPoster !== alternativePoster) {
-      failedAlternative = true;
-    }
-  }
-
-  const posterReport = $derived.by((): PosterReport => {
-    const fanart = !alternativePosters
-      ? "off"
-      : failedAlternative
-        ? "failed"
-        : alternativePoster
-          ? poster === alternativePoster && loadedSrc === alternativePoster
-            ? "shown"
-            : "pending"
-          : "missing";
-    if (!poster) {
-      return {
-        phase: alternativePoster && failedSrc === alternativePoster ? "failed" : "none",
-        source: alternativePoster && failedSrc === alternativePoster ? "fanart" : null,
-        fanart: alternativePoster && failedSrc === alternativePoster ? "failed" : fanart,
-      };
-    }
-    const source = poster === alternativePoster ? "fanart" : "kinopoisk";
-    if (failedSrc === poster) {
-      return { phase: "failed", source, fanart: source === "fanart" ? "failed" : fanart };
-    }
-    if (loadedSrc === poster) {
-      return { phase: "shown", source, fanart: source === "fanart" ? "shown" : fanart };
-    }
-    return { phase: "loading", source, fanart };
-  });
 
   // The angle is written on the stage so the tilt and the foil share it without rerendering the card.
   // The rect is the stage, not the card: the card's box moves as it turns.
@@ -257,17 +197,6 @@
   $effect(() => {
     return () => cancelTilt();
   });
-
-  $effect(() => {
-    movie.id;
-    alternativePoster;
-    alternativePosters;
-    failedAlternative = false;
-  });
-
-  $effect(() => {
-    onposter?.(posterReport);
-  });
 </script>
 
 <div
@@ -308,18 +237,13 @@
                 </header>
                 <div class="card-art">
                   {#if poster}
-                    {#key `${movie.id}:${poster}`}
+                    {#key movie.id}
                       <img
-                        class="card-poster"
+                        class="card-poster is-loaded"
                         alt=""
-                        loading={eager ? "eager" : "lazy"}
-                        fetchpriority={eager ? "low" : "auto"}
                         referrerpolicy="no-referrer"
                         draggable="false"
-                        use:bindPoster={poster}
-                        use:revealPoster
-                        onload={posterShown}
-                        onerror={posterFailed}
+                        src={poster}
                       />
                     {/key}
                   {/if}

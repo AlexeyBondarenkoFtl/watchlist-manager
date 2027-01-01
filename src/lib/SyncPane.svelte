@@ -4,8 +4,6 @@
     ApiError,
     type ConflictChoice,
     type DropboxLink,
-    type FanartStatus,
-    type KinopoiskStatus,
     type LibraryChoice,
   } from "$lib/api";
   import { messageFor } from "$lib/messages";
@@ -15,17 +13,11 @@
     dropbox = $bindable(),
     dropboxError = $bindable(),
     dropboxBusy = $bindable(),
-    kinopoisk = $bindable(),
-    fanart = $bindable(),
-    alternativePosters = $bindable(),
     onlibrary,
   }: {
     dropbox: DropboxLink;
     dropboxError: string | null;
     dropboxBusy: boolean;
-    kinopoisk: KinopoiskStatus;
-    fanart: FanartStatus;
-    alternativePosters: boolean;
     onlibrary: () => void;
   } = $props();
 
@@ -85,11 +77,6 @@
       if (report.libraryChanged || report.settingsChanged) {
         onlibrary();
       }
-      if (report.settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
-      }
     } catch (caught) {
       dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
@@ -108,11 +95,6 @@
       await loadDropbox();
       if (report.libraryChanged || report.settingsChanged) {
         onlibrary();
-      }
-      if (report.settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
       }
     } catch (caught) {
       dropboxError = messageFor(caught instanceof ApiError ? caught.code : "io");
@@ -144,11 +126,6 @@
       await loadDropbox();
       if (libraryChanged || settingsChanged) {
         onlibrary();
-      }
-      if (settingsChanged) {
-        kinopoisk = await api.kinopoiskStatus();
-        fanart = await api.fanartStatus();
-        alternativePosters = fanart.alternativePosters;
       }
     } catch (caught) {
       dropboxError = resolveError ?? messageFor(caught instanceof ApiError ? caught.code : "io");

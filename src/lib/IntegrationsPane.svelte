@@ -24,7 +24,8 @@
     kinopoiskError = $bindable(),
     fanart = $bindable(),
     fanartError = $bindable(),
-    alternativePosters = $bindable(),
+    savingAlternative,
+    ontogglealternative,
     importing = false,
     filling,
     fillKind,
@@ -43,7 +44,8 @@
     kinopoiskError: string | null;
     fanart: FanartStatus;
     fanartError: string | null;
-    alternativePosters: boolean;
+    savingAlternative: boolean;
+    ontogglealternative: (enabled: boolean) => void;
     importing?: boolean;
     filling: boolean;
     fillKind: FillKind | null;
@@ -151,7 +153,7 @@
     fanartError = null;
     try {
       await api.saveFanartKey(key);
-      fanart = { status: key === null ? "off" : "connected", alternativePosters };
+      fanart = { ...fanart, status: key === null ? "off" : "connected" };
       fanartKey = "";
       fanartForm = false;
       confirmFanartOff = false;
@@ -159,21 +161,6 @@
       fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
     } finally {
       checkingFanart = false;
-    }
-  }
-
-  async function toggleAlternative(enabled: boolean) {
-    if (filling || !fanartReady) {
-      return;
-    }
-    const previous = alternativePosters;
-    alternativePosters = enabled;
-    try {
-      await api.saveAlternativePosters(enabled);
-      fanart = { ...fanart, alternativePosters: enabled };
-    } catch (caught) {
-      alternativePosters = previous;
-      fanartError = messageFor(caught instanceof ApiError ? caught.code : "io");
     }
   }
 
@@ -417,9 +404,9 @@
       <label class="fanart-toggle">
         <input
           type="checkbox"
-          checked={alternativePosters}
-          disabled={filling}
-          onchange={(event) => void toggleAlternative(event.currentTarget.checked)}
+          checked={fanart.alternativePosters}
+          disabled={filling || savingAlternative}
+          onchange={(event) => ontogglealternative(event.currentTarget.checked)}
         />
         Использовать альтернативные обложки
       </label>

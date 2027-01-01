@@ -38,7 +38,8 @@
     kinopoiskError = $bindable(),
     fanart = $bindable(),
     fanartError = $bindable(),
-    alternativePosters = $bindable(),
+    savingAlternative,
+    ontogglealternative,
     importing = $bindable(false),
     filling,
     fillKind,
@@ -66,7 +67,8 @@
     kinopoiskError: string | null;
     fanart: FanartStatus;
     fanartError: string | null;
-    alternativePosters: boolean;
+    savingAlternative: boolean;
+    ontogglealternative: (enabled: boolean) => void;
     importing?: boolean;
     filling: boolean;
     fillKind: FillKind | null;
@@ -423,7 +425,8 @@
             bind:kinopoiskError
             bind:fanart
             bind:fanartError
-            bind:alternativePosters
+            {savingAlternative}
+            {ontogglealternative}
             {importing}
             {filling}
             {fillKind}
@@ -442,9 +445,6 @@
             bind:dropbox
             bind:dropboxError
             bind:dropboxBusy
-            bind:kinopoisk
-            bind:fanart
-            bind:alternativePosters
             {onlibrary}
           />
         {:else if section === "library"}
