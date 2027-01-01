@@ -111,6 +111,11 @@
   color: var(--accent);
 }
 
+.inspect-step:active:not(:disabled):not(.card-open) {
+  /* The press scale replaces transform, and this button is centered with translateY(-50%). */
+  transform: translateY(-50%) scale(0.97);
+}
+
 .inspect-frame.is-stepping,
 .inspect-flight.is-stepping {
   transition:
@@ -1032,6 +1037,10 @@
   .integration-confirm {
     transition: none;
     animation: none;
+  }
+
+  .inspect-step:active:not(:disabled):not(.card-open) {
+    transform: translateY(-50%);
   }
 
   .card-tilt {
